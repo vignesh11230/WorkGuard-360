@@ -1,0 +1,17 @@
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: workguard-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: workguard360
+      POSTGRES_USER: workguard
+      POSTGRES_PASSWORD: newLine123
+    ports:
+      - "5432:5432"
+    volumes:
+      - workguard_pgdata:/var/lib/postgresql
+
+volumes:
+  workguard_pgdata:
