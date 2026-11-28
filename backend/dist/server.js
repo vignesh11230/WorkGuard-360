@@ -3,6 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const fiveS_1 = __importDefault(require("./fiveS"));
 require("dotenv/config");
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
@@ -22,6 +23,8 @@ app.use(express_1.default.json());
 app.use("/api/auth", auth_1.default);
 // Notifications API
 app.use("/api/notifications", notifications_1.default);
+// 5S Policy Management
+app.use("/api/5s", fiveS_1.default);
 // API health check
 app.get("/api/health", (_req, res) => {
     return res.json({

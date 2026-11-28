@@ -28,7 +28,13 @@ const uploadProfilePhoto = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, callback) => {
     const allowed = ["image/jpeg", "image/png", "image/webp"];
-    callback(allowed.includes(file.mimetype) ? null : new Error("Only JPG, PNG, and WEBP images are allowed."), allowed.includes(file.mimetype));
+    
+if (allowed.includes(file.mimetype)) {
+  callback(null, true);
+} else {
+  callback(null, false);
+}
+
   },
 });
 
@@ -159,12 +165,8 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Employee self-service profile update.
-// Employees may update only their own personal, contact and emergency details.
-// Employment fields are deliberately excluded from this allowlist.
-// Employee self-service profile update.
-// Employees may update only their own personal, contact and emergency details.
-// Employment fields are deliberately excluded from this allowlist.
+// Employee self-service: personal and contact details only.
+// Username, employee code and employment fields are not editable here.
 const EMPLOYEE_SELF_EDIT_FIELDS = [
   "first_name",
   "middle_name",
@@ -197,10 +199,25 @@ router.put("/:id/profile", async (req, res) => {
   }
 
   const body = req.body as Record<string, unknown>;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return res.status(400).json({ success: false, message: "Invalid profile data." });
+  }
+
+  // Reject protected or unexpected fields rather than silently ignoring them.
+  const submittedFields = Object.keys(body);
+  const forbiddenFields = submittedFields.filter(
+    (field) => !(EMPLOYEE_SELF_EDIT_FIELDS as readonly string[]).includes(field)
+  );
+  if (forbiddenFields.length > 0) {
+    return res.status(403).json({
+      success: false,
+      message: `You cannot edit: ${forbiddenFields.join(", ")}.`,
+    });
+  }
+
   const fields = EMPLOYEE_SELF_EDIT_FIELDS.filter((field) =>
     Object.prototype.hasOwnProperty.call(body, field)
   );
-
   if (fields.length === 0) {
     return res.status(400).json({
       success: false,
@@ -222,7 +239,14 @@ router.put("/:id/profile", async (req, res) => {
 
   for (const field of fields) {
     const value = body[field];
-    if (value !== null && typeof value !== "string") {
+    if (field === "age") {
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 120) {
+        return res.status(400).json({
+          success: false,
+          message: "Age must be a whole number between 0 and 120.",
+        });
+      }
+    } else if (value !== null && typeof value !== "string") {
       return res.status(400).json({
         success: false,
         message: `Invalid value for ${field}.`,
@@ -230,12 +254,21 @@ router.put("/:id/profile", async (req, res) => {
     }
   }
 
+  if (Object.prototype.hasOwnProperty.call(body, "first_name") &&
+      (typeof body.first_name !== "string" || !body.first_name.trim())) {
+    return res.status(400).json({
+      success: false,
+      message: "First name is required.",
+    });
+  }
+
   try {
-    const values: (string | null)[] = [];
+    const values: (string | number | null)[] = [];
     const assignments = fields.map((field, index) => {
       const rawValue = body[field];
-      const value = typeof rawValue === "string" ? rawValue.trim() : "";
-      values.push(value || null);
+      values.push(field === "age"
+        ? (rawValue as number)
+        : typeof rawValue === "string" ? (rawValue.trim() || null) : null);
       return `"${field}" = $${index + 1}`;
     });
 
@@ -569,36 +602,112 @@ router.patch("/:id/status", async (req, res) => {
   }
 });
 
-// DELETE: Remove an employee.
+// DELETE: Permanently remove an employee and their linked records.
+// Admin-only: requireRole("admin") is applied above.
 router.delete("/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
+  const { id } = req.params;
 
-    const result = await pool.query(
-      `DELETE FROM public.employees
-       WHERE id = $1
-       RETURNING id`,
+  if (req.body?.confirmation !== "DELETE") {
+    return res.status(400).json({
+      success: false,
+      message: "Type DELETE to confirm permanent removal.",
+    });
+  }
+
+  if (String(req.user?.employeeId ?? "") === id) {
+    return res.status(403).json({
+      success: false,
+      message: "You cannot delete your own employee record while signed in.",
+    });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const employee = await client.query(
+      "SELECT id FROM public.employees WHERE id = $1 FOR UPDATE",
       [id]
     );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Employee not found.",
-      });
+    if (employee.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "Employee not found." });
     }
 
+    // Preserve other employees' requests reviewed by the deleted account.
+    // The reviewer reference must be cleared before deleting app_users.
+    const regularizations = await client.query(
+      "SELECT to_regclass('public.attendance_regularizations') AS table_name"
+    );
+    if (regularizations.rows[0].table_name) {
+      await client.query(
+        `UPDATE public.attendance_regularizations
+         SET reviewed_by = NULL
+         WHERE reviewed_by IN (
+           SELECT id FROM public.app_users WHERE employee_id = $1
+         ) AND employee_id <> $1`,
+        [id]
+      );
+
+      await client.query(
+        "DELETE FROM public.attendance_regularizations WHERE employee_id = $1",
+        [id]
+      );
+    }
+
+    // Remove employee-owned attendance and leave records.
+    await client.query("DELETE FROM public.attendance_breaks WHERE employee_id = $1", [id]);
+    await client.query("DELETE FROM public.attendance WHERE employee_id = $1", [id]);
+    await client.query("DELETE FROM public.leave_requests WHERE employee_id = $1", [id]);
+    await client.query("DELETE FROM public.leave_balances WHERE employee_id = $1", [id]);
+
+    // Delete records referencing login accounts before deleting the accounts.
+    await client.query(
+      `DELETE FROM public.notifications
+       WHERE user_id IN (SELECT id FROM public.app_users WHERE employee_id = $1)`,
+      [id]
+    );
+    await client.query(
+      `DELETE FROM public.password_reset_otps
+       WHERE user_id IN (SELECT id FROM public.app_users WHERE employee_id = $1)`,
+      [id]
+    );
+    await client.query("DELETE FROM public.app_users WHERE employee_id = $1", [id]);
+
+    const deleted = await client.query(
+      "DELETE FROM public.employees WHERE id = $1 RETURNING id",
+      [id]
+    );
+    if (deleted.rowCount !== 1) {
+      throw new Error("Employee disappeared during deletion.");
+    }
+
+    await client.query("COMMIT");
     return res.json({
       success: true,
-      message: "Employee deleted successfully.",
+      message: "Employee and linked records permanently deleted.",
     });
   } catch (error) {
-    console.error("Error deleting employee:", error);
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Employee deletion rollback failed:", rollbackError);
+    }
+    console.error("Permanent employee deletion failed:", error);
+    const dbError = error as { code?: string; constraint?: string; detail?: string };
 
+    if (dbError.code === "23503" || dbError.code === "23502") {
+      return res.status(409).json({
+        success: false,
+        message: "A linked record prevents deletion. No changes were saved. Check the backend terminal for the constraint name.",
+      });
+    }
     return res.status(500).json({
       success: false,
-      message: "Failed to delete employee.",
+      message: "Deletion failed. All database changes were rolled back.",
     });
+  } finally {
+    client.release();
   }
 });
 

@@ -1,0 +1,514 @@
+
+/* WorkGuard 360 — Final Reference Calendar */
+
+.attendance-calendar-section .attendance-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  padding: 0;
+  background: #ffffff;
+}
+
+/* Weekday headers */
+
+.attendance-calendar-section
+.attendance-calendar-grid .calendar-weekday {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0;
+  background: #edf2f9;
+  color: #58749c;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  border-radius: 0;
+}
+
+.attendance-calendar-grid
+.calendar-weekday:first-child {
+  color: #d50055 !important;
+}
+
+/* Rectangular date cells */
+
+.attendance-calendar-section
+.attendance-calendar-grid .wg-premium-day {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 2.15 / 1;
+
+  box-sizing: border-box;
+  padding: 7px 9px;
+  gap: 3px;
+
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    #f0f4fa
+  ) !important;
+
+  border: 1px solid #cbdaf3 !important;
+  border-radius: 4px !important;
+
+  color: #102c54 !important;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+
+  transform: none !important;
+  box-shadow: none !important;
+  transition: border-color 0.15s ease;
+}
+
+/* Internal interactive lighting */
+
+.attendance-calendar-section
+.attendance-calendar-grid .wg-premium-day:hover {
+  background: radial-gradient(
+    circle at var(--glow-x, 50%) var(--glow-y, 50%),
+    #ffffff,
+    #e2edff
+  ) !important;
+
+  border-color: #8aaeff !important;
+  transform: none !important;
+  box-shadow: inset 0 0 8px #2463eb15 !important;
+}
+
+/* Date number */
+
+.attendance-calendar-grid .wg-day-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 4px;
+}
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day .calendar-day-number {
+  color: #102c54 !important;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+/* Sunday cells */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.sunday-day {
+  background: linear-gradient(
+    145deg,
+    #fff7fa,
+    #fceef4
+  ) !important;
+
+  border: 1px solid #f2b4d1 !important;
+}
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.sunday-day .calendar-day-number {
+  color: #d00055 !important;
+}
+
+/* Company holidays */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.company-holiday-day {
+  background: #fff0f6 !important;
+  border-color: #ee9ec4 !important;
+}
+
+.attendance-calendar-grid .calendar-holiday-name {
+  font-size: 10px;
+  color: #be185d !important;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Hide Sunday label */
+
+.attendance-calendar-grid .wg-day-holiday {
+  display: none !important;
+}
+
+/* Selected date */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.selected {
+  border-color: #245cff !important;
+  outline: 1px solid #245cff !important;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #245cff !important;
+}
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.selected::after {
+  content: "✓";
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #245cff;
+  pointer-events: none;
+}
+
+/* Attendance count row */
+
+.attendance-calendar-grid .wg-day-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+  margin-top: auto;
+  min-width: 0;
+}
+
+.attendance-calendar-grid .wg-day-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--status-tone);
+  font-size: 10px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.attendance-calendar-grid .wg-day-count::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--status-tone);
+}
+
+.attendance-calendar-grid .wg-day-count b {
+  font-size: inherit;
+  font-weight: 700;
+}
+
+/* Attendance colours */
+
+.attendance-calendar-grid .present {
+  --status-tone: #15966c;
+  --bar-tone: #18c18a;
+}
+
+.attendance-calendar-grid .absent {
+  --status-tone: #e44b69;
+  --bar-tone: #ff6280;
+}
+
+.attendance-calendar-grid .leave {
+  --status-tone: #c38a13;
+  --bar-tone: #e9b339;
+}
+
+.attendance-calendar-grid .half_day {
+  --status-tone: #3779dd;
+  --bar-tone: #619bff;
+}
+
+.attendance-calendar-grid .special-present {
+  --status-tone: #8055d9;
+  --bar-tone: #a78bfa;
+}
+
+/* Thin distribution bar */
+
+.attendance-calendar-grid .wg-day-track {
+  display: flex;
+  width: 100%;
+  height: 3px;
+  min-height: 3px;
+  border-radius: 2px;
+  background: #e1e9f4;
+  overflow: hidden;
+  gap: 0;
+  margin: 0;
+}
+
+.attendance-calendar-grid .wg-day-track > span {
+  flex-basis: 0;
+  min-width: 0;
+  background: var(--bar-tone);
+}
+
+/* Total records */
+
+.attendance-calendar-grid .wg-day-total {
+  display: block;
+  color: #607da4;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* Empty grid spaces */
+
+.attendance-calendar-grid .calendar-empty {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Special day attendance */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.special-present-day {
+  background: #f4efff !important;
+  border-color: #bca8f5 !important;
+}
+
+/* Keyboard accessibility */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day:focus-visible {
+  outline: 2px solid #245cff !important;
+  outline-offset: -2px;
+}
+
+/* Smaller screens */
+
+@media (max-width: 900px) {
+  .attendance-calendar-section
+  .attendance-calendar-grid .wg-premium-day {
+    padding: 5px;
+    min-height: 60px;
+  }
+
+  .attendance-calendar-section
+  .attendance-calendar-grid
+  .wg-premium-day .calendar-day-number {
+    font-size: 14px;
+  }
+
+  .attendance-calendar-grid .wg-day-count {
+    font-size: 8px;
+  }
+
+  .attendance-calendar-grid .wg-day-total {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attendance-calendar-grid .wg-premium-day {
+    transition: none !important;
+  }
+}
+/* Subtle curved corners */
+.attendance-calendar-section
+.attendance-calendar-grid .wg-premium-day {
+  border-radius: 4px !important;
+  overflow: hidden;
+}
+
+/* ==========================================
+   INDIVIDUAL EMPLOYEE CALENDAR
+   ========================================== */
+
+/* Hide attendance counts in individual view */
+
+.attendance-calendar-grid
+.wg-premium-day[class*="attendance-filled-"]
+.wg-day-counts,
+
+.attendance-calendar-grid
+.wg-premium-day[class*="attendance-filled-"]
+.wg-day-track,
+
+.attendance-calendar-grid
+.wg-premium-day[class*="attendance-filled-"]
+.wg-day-total {
+  display: none !important;
+}
+
+/* Present */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.attendance-filled-present {
+  background: #e5f7ed !important;
+  border-color: #a5d8b9 !important;
+}
+
+/* Absent */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.attendance-filled-absent {
+  background: #ffe8ec !important;
+  border-color: #f3a8b6 !important;
+}
+
+/* Leave */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.attendance-filled-leave {
+  background: #fff5dc !important;
+  border-color: #ecd08a !important;
+}
+
+/* Half day */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.attendance-filled-half_day {
+  background: #e4efff !important;
+  border-color: #a5c4f5 !important;
+}
+
+/* Sunday */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.sunday-day {
+  background: linear-gradient(
+    145deg,
+    #fff7fa,
+    #fceef4
+  ) !important;
+
+  border-color: #f2b4d1 !important;
+}
+
+/* Hide Sunday text */
+
+.attendance-calendar-grid
+.sunday-day .calendar-holiday-name,
+
+.attendance-calendar-grid
+.sunday-day .wg-day-holiday {
+  display: none !important;
+}
+
+/* Company holiday */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.company-holiday-day {
+  background: #fff0f6 !important;
+  border-color: #ee9ec4 !important;
+}
+
+/* Special day present */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.special-present-day {
+  background: #f0e8ff !important;
+  border-color: #c5a9f5 !important;
+}
+
+/* Selected date */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.selected {
+  border-color: #245cff !important;
+  border-radius: 4px !important;
+  outline: 1px solid #245cff !important;
+  outline-offset: -2px;
+
+  box-shadow:
+    inset 0 0 0 1px #245cff !important;
+}
+/* Hide Apply on unselected dates */
+
+.attendance-calendar-grid
+.wg-date-slot .wg-reg-action {
+  display: none !important;
+}
+
+/* Show Apply only on the selected date */
+
+.attendance-calendar-grid
+.wg-date-slot:has(.wg-premium-day.selected)
+.wg-reg-action {
+  display: inline-flex !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #245cff !important;
+}
+
+/* Keep Applied and Approved status visible */
+
+.attendance-calendar-grid .wg-reg-state {
+  display: inline-flex !important;
+}
+/* ==========================================
+   ATTENDANCE — TABLE TEXT VISIBILITY FIX
+   ========================================== */
+
+/* Table headings */
+
+.wg-module-page table thead th {
+  color: #526b8e !important;
+  -webkit-text-fill-color: #526b8e !important;
+  font-weight: 700;
+  opacity: 1 !important;
+}
+
+/* Table values */
+
+.wg-module-page table tbody td {
+  color: #243b5a !important;
+  -webkit-text-fill-color: #243b5a !important;
+  opacity: 1 !important;
+}
+
+/* Employee names and working hours */
+
+.wg-module-page table tbody td strong,
+.wg-module-page table tbody td b {
+  color: #10264b !important;
+  -webkit-text-fill-color: #10264b !important;
+  font-weight: 700;
+  opacity: 1 !important;
+}
+
+/* Employee codes and secondary information */
+
+.wg-module-page table tbody td small {
+  color: #526b8e !important;
+  -webkit-text-fill-color: #526b8e !important;
+  opacity: 1 !important;
+}
+
+/* Interactive row highlight */
+
+.wg-module-page table tbody tr:hover {
+  background: #f0f5ff;
+  transition: background 180ms ease;
+}
+
+/* Text selection visibility */
+
+.wg-module-page table ::selection {
+  background: #c7dbff;
+  color: #10264b;
+}

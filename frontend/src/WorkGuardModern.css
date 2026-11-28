@@ -1,0 +1,42 @@
+/* WorkGuard 360 · Attendance, PTO and filtering visual upgrade.
+   Import AFTER App.css to override legacy dark-theme rules. */
+:root{--wg-blue:#2563eb;--wg-blue-soft:#eff6ff;--wg-ink:#10213c;--wg-muted:#64748b;--wg-border:#e2e8f0;--wg-surface:#fff;--wg-bg:#f5f8fd}
+.attendance-calendar-section,.leave-management-section{color:var(--wg-ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}
+.attendance-calendar-section,.leave-management-section{background:var(--wg-surface)!important;border:1px solid var(--wg-border)!important;border-radius:20px!important;box-shadow:0 10px 40px rgba(25,50,90,.045)!important;padding:clamp(18px,2.5vw,30px)!important}
+.attendance-calendar-heading,.leave-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.attendance-calendar-heading h2,.leave-heading h2{font-size:clamp(20px,2vw,26px);letter-spacing:-.035em;color:var(--wg-ink)!important;font-weight:750}
+.attendance-view-switch,.leave-section-tabs{display:inline-flex;align-items:center;gap:4px;padding:5px!important;background:#f1f5f9!important;border:1px solid var(--wg-border)!important;border-radius:12px!important}
+.attendance-view-switch button,.leave-section-tabs button{background:transparent!important;color:#52637b!important;border:0!important;border-radius:9px!important;padding:10px 16px!important;font-weight:650!important;transition:background .2s,color .2s,transform .2s,box-shadow .2s}
+.attendance-view-switch button:hover,.leave-section-tabs button:hover{color:var(--wg-blue)!important;background:#e8efff!important}
+.attendance-view-switch button.active,.leave-section-tabs button.active,.attendance-view-switch button[aria-pressed="true"]{background:#fff!important;color:var(--wg-blue)!important;box-shadow:0 2px 9px rgba(16,33,60,.10)!important}
+.calendar-month-navigation{display:flex;flex-wrap:wrap;align-items:center;gap:10px!important;margin:14px 0 20px!important}
+.calendar-month-navigation button,.calendar-today-button,.leave-refresh-button{min-height:38px!important;border-radius:10px!important;background:#fff!important;color:var(--wg-ink)!important;border:1px solid var(--wg-border)!important;padding:8px 14px!important;box-shadow:0 1px 2px rgba(16,33,60,.035)!important;transition:all .18s ease!important}
+.calendar-month-navigation button:hover,.calendar-today-button:hover,.leave-refresh-button:hover{background:var(--wg-blue-soft)!important;border-color:#a9c5ff!important;color:var(--wg-blue)!important;transform:translateY(-1px)}
+.calendar-month-navigation h3,.calendar-month-navigation strong{color:var(--wg-ink)!important;font-weight:750!important;letter-spacing:-.02em}
+.attendance-calendar-grid{border:1px solid var(--wg-border)!important;border-radius:15px!important;overflow:hidden;background:#fff!important}
+.calendar-weekday{background:#f7faff!important;color:#64748b!important;font-size:11px!important;font-weight:750!important;letter-spacing:.08em;text-transform:uppercase}
+.calendar-day{background:#fff!important;border-color:#edf1f7!important;border-radius:0!important;min-height:95px;transition:background .16s ease,box-shadow .16s ease!important}
+.calendar-day:hover{background:#f0f6ff!important;box-shadow:inset 0 0 0 1px #bfdbfe!important}
+.calendar-day:focus-visible,.attendance-calendar-section button:focus-visible,.leave-management-section button:focus-visible{outline:3px solid #93c5fd!important;outline-offset:2px}
+.calendar-day-number{font-weight:700!important;color:var(--wg-ink)!important}
+.calendar-statistics,.leave-stat-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:20px 0!important}
+.calendar-stat,.leave-stat-card{background:#fff!important;border:1px solid var(--wg-border)!important;border-radius:15px!important;padding:20px!important;box-shadow:0 3px 14px rgba(15,23,42,.035)!important;transition:transform .2s,box-shadow .2s!important}
+.calendar-stat:hover,.leave-stat-card:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(15,23,42,.075)!important}
+.calendar-stat strong,.leave-stat-card strong{font-size:clamp(23px,2.6vw,32px)!important;font-weight:800!important;letter-spacing:-.04em}
+.leave-stat-card.pending{border-top:3px solid #f59e0b!important}.leave-stat-card.approved{border-top:3px solid #10b981!important}.leave-stat-card.rejected{border-top:3px solid #f87171!important}
+.leave-requests-card,.leave-form-card,.selected-date-attendance,.employee-attendance-report{background:#fff!important;border:1px solid var(--wg-border)!important;border-radius:16px!important;padding:clamp(16px,2vw,24px)!important;box-shadow:0 3px 18px rgba(15,23,42,.025)!important}
+.leave-filters,.calendar-employee-filter{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.leave-management-section select,.attendance-calendar-section select,.leave-management-section input,.attendance-calendar-section input,.leave-management-section textarea{background:#fff!important;color:var(--wg-ink)!important;border:1px solid #cbd5e1!important;border-radius:10px!important;min-height:43px!important;padding:9px 12px!important;outline:none!important;transition:border-color .2s,box-shadow .2s!important;color-scheme:light}
+.leave-management-section select:focus,.attendance-calendar-section select:focus,.leave-management-section input:focus,.attendance-calendar-section input:focus,.leave-management-section textarea:focus{border-color:var(--wg-blue)!important;box-shadow:0 0 0 3px rgba(37,99,235,.12)!important}
+.leave-management-section select option,.attendance-calendar-section select option{background:#fff!important;color:#10213c!important}
+.leave-request-item{background:#fff!important;border:1px solid var(--wg-border)!important;border-radius:13px!important;padding:16px!important;transition:border-color .2s,box-shadow .2s}
+.leave-request-item:hover{border-color:#bfdbfe!important;box-shadow:0 5px 18px rgba(37,99,235,.055)!important}
+.leave-empty-state,.calendar-empty{background:#f8fbff!important;border:1px dashed #cbdcf4!important;border-radius:14px!important;padding:35px 18px!important;text-align:center!important;color:var(--wg-muted)!important}
+.leave-submit-button,.calendar-save-button{background:var(--wg-blue)!important;color:#fff!important;border:1px solid var(--wg-blue)!important;border-radius:10px!important;min-height:42px!important;padding:10px 17px!important;font-weight:700!important;transition:background .2s,transform .2s!important}
+.leave-submit-button:hover,.calendar-save-button:hover{background:#1d4ed8!important;transform:translateY(-1px)}
+.leave-approve-button{background:#ecfdf5!important;color:#047857!important;border:1px solid #a7f3d0!important;border-radius:9px!important}
+.leave-reject-button{background:#fff1f2!important;color:#be123c!important;border:1px solid #fecdd3!important;border-radius:9px!important}
+.attendance-calendar-section button:disabled,.leave-management-section button:disabled{opacity:.5!important;cursor:not-allowed!important;transform:none!important}
+@media(max-width:900px){.calendar-statistics,.leave-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.calendar-day{min-height:76px}}
+@media(max-width:580px){.attendance-calendar-section,.leave-management-section{padding:14px!important;border-radius:14px!important}.calendar-statistics,.leave-stat-grid{gap:8px!important}.calendar-stat,.leave-stat-card{padding:13px!important}.calendar-day{min-height:56px;padding:4px!important}.calendar-month-navigation{justify-content:center}.leave-filters>*{flex:1 1 100%;min-width:0}}
+@media(prefers-reduced-motion:reduce){.attendance-calendar-section *, .leave-management-section *{transition:none!important;animation:none!important}}

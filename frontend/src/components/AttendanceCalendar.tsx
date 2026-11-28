@@ -1,8 +1,15 @@
+import "./AttendanceCommand.css";
+import AttendanceTimePicker from "./AttendanceTimePicker";
 
-import { useEffect, useMemo, useState } from "react";
+import "./AttendanceCalendarUpgrade.css";
+import "./AttendanceRegularizationUpgrade.css";
+import AttendanceIntelligence from "./AttendanceIntelligence";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Employee } from "../types/employee";
 import { authHeaders } from "../utils/auth";
 import * as XLSX from "xlsx";
+
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -48,6 +55,12 @@ interface AttendanceBreak {
   employee_code?: string;
   first_name?: string;
   last_name?: string | null;
+}
+
+interface RegularizationRequest {
+  id: string; employee_id: string; attendance_date: string; reason: string;
+  status: 'pending' | 'approved' | 'rejected'; review_comment: string | null;
+  first_name: string; last_name: string | null; employee_code: string;
 }
 
 const BREAK_OPTIONS: Array<{
@@ -147,6 +160,45 @@ function AttendanceCalendar({ employees, user }: AttendanceCalendarProps) {
   const [view, setView] = useState<"all" | "individual">("all");
   const [selectedEmployee, setSelectedEmployee] = useState("");
   const [holidays, setHolidays] = useState<CompanyHoliday[]>([]);
+  const [regularizations, setRegularizations] = useState<RegularizationRequest[]>([]);
+  const [regularizationReason, setRegularizationReason] = useState('');
+  const [regularizationModal, setRegularizationModal] = useState<'form' | 'info' | 'admin' | null>(null);
+  const [regularizationInfo, setRegularizationInfo] = useState('');
+  const [regularizationBusy, setRegularizationBusy] = useState(false);
+  const [regularizationError, setRegularizationError] = useState('');
+  const [regularizationSuccess, setRegularizationSuccess] = useState('');
+  const regularizationBusyRef = useRef(false);
+  regularizationBusyRef.current = regularizationBusy;
+  const regularizationDialogRef = useRef<HTMLDivElement>(null);
+  const regularizationTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!regularizationModal) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const dialog = regularizationDialogRef.current;
+    (dialog?.querySelector<HTMLElement>('textarea, button'))?.focus();
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !regularizationBusyRef.current) {
+        setRegularizationModal(null);
+        setRegularizationError('');
+      }
+      if (event.key !== 'Tab' || !dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'));
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      (regularizationTriggerRef.current ?? previousFocus)?.focus();
+    };
+  }, [regularizationModal]);
 
   const [monthDate, setMonthDate] = useState(() => new Date());
 
@@ -301,6 +353,109 @@ useEffect(() => {
 }, []);
 
   // Build calendar days.
+  async function refreshRegularizations() {
+    try {
+      const response = await fetch(`${API_URL}/regularizations`, {headers: authHeaders()});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Could not load requests');
+      setRegularizations(data.requests ?? []);
+    } catch (err) {setRegularizationError(err instanceof Error ? err.message : 'Unable to load requests');}
+  }
+  useEffect(() => {void refreshRegularizations();}, []);
+  useEffect(() => {
+    if (isAdmin) return;
+    let active = true;
+    let running = false;
+    async function syncApproval() {
+      if (running || regularizationBusyRef.current) return;
+      running = true;
+      try {
+        const [requests, attendance] = await Promise.all([
+          fetch(`${API_URL}/regularizations`, {headers: authHeaders()}),
+          fetch(`${API_URL}?month=${encodeURIComponent(monthKey)}`, {headers: authHeaders()})
+        ]);
+        if (!requests.ok || !attendance.ok) return;
+        const [r, a] = await Promise.all([requests.json(), attendance.json()]);
+        if (active && !regularizationBusyRef.current) {
+          setRegularizations(r.requests ?? []);
+          setRecords(a.attendance ?? []);
+        }
+      } catch { /* Keep last successful data on temporary network failure. */ }
+      finally { running = false; }
+    }
+    const timer = window.setInterval(() => void syncApproval(), 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [isAdmin, monthKey]);
+
+  async function submitRegularization() {
+    setRegularizationBusy(true); setRegularizationError(''); setRegularizationSuccess('');
+    try {
+      const response = await fetch(`${API_URL}/regularizations`, {
+        method:'POST', headers:authHeaders({'Content-Type':'application/json'}),
+        body:JSON.stringify({attendance_date:selectedDate,reason:regularizationReason})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Submission failed');
+      setRegularizationReason(''); setRegularizationModal(null); setRegularizationSuccess(data.message);
+      await refreshRegularizations();
+    } catch (err) {setRegularizationError(err instanceof Error ? err.message : 'Submission failed');}
+    finally {setRegularizationBusy(false);}
+  }
+
+  async function reviewRegularization(id:string,status:'approved'|'rejected') {
+    const comment = window.prompt(`Review comment for ${status} (optional):`);
+    if (comment === null) return;
+    setRegularizationBusy(true);setRegularizationError('');setRegularizationSuccess('');
+    try {
+      const response = await fetch(`${API_URL}/regularizations/${id}`, {
+        method:'PATCH',headers:authHeaders({'Content-Type':'application/json'}),
+        body:JSON.stringify({status,review_comment:comment})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Review failed');
+      setRegularizationSuccess(data.message);
+      await refreshRegularizations();
+      const refreshed = await fetch(`${API_URL}?month=${monthKey}`,{headers:authHeaders()});
+      if (refreshed.ok) {const result = await refreshed.json();setRecords(result.attendance ?? []);}
+    } catch (err) {setRegularizationError(err instanceof Error ? err.message : 'Review failed');}
+    finally {setRegularizationBusy(false);}
+  }
+
+  const todayIndia = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
+  const dayDifference = Math.round((Date.parse(`${todayIndia}T00:00:00Z`) - Date.parse(`${selectedDate}T00:00:00Z`)) / 86400000);
+  const regularizationWithinWindow = dayDifference >= 1 && dayDifference <= 10;
+  const selectedDayRecord = records.find(record =>
+    String(record.attendance_date).slice(0, 10) === selectedDate &&
+    record.employee_id === effectiveSelectedEmployee
+  );
+  const selectedDayAbsent = selectedDayRecord?.status === 'absent';
+  const selectedDayRequest = regularizations.find(item => String(item.attendance_date).slice(0, 10) === selectedDate);
+  const canApplyRegularization = !isAdmin && selectedDayAbsent && regularizationWithinWindow && !selectedDayRequest;
+
+  function openRegularizationForDate(date: string) {
+    if (isAdmin) return;
+    const record = records.find(item => String(item.attendance_date).slice(0, 10) === date && item.employee_id === user.employeeId);
+    if (record?.status !== 'absent') return;
+    const request = regularizations.find(item => String(item.attendance_date).slice(0, 10) === date);
+    const difference = Math.round((Date.parse(`${todayIndia}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000);
+    setRegularizationError('');
+    setRegularizationReason('');
+    if (request) {
+      setRegularizationInfo(`Your regularization request for ${date} is ${request.status}.`);
+      setRegularizationModal('info');
+    } else if (difference === 0) {
+      setRegularizationInfo('You can apply for regularization starting tomorrow.');
+      setRegularizationModal('info');
+    } else if (difference < 1 || difference > 10) {
+      setRegularizationInfo('Regularization is allowed only within 10 calendar days after the absent date.');
+      setRegularizationModal('info');
+    } else {
+      setRegularizationModal('form');
+    }
+  }
+
   const calendarDays = useMemo(() => {
     const firstDay = new Date(year, monthIndex, 1).getDay();
     const numberOfDays = new Date(year, monthIndex + 1, 0).getDate();
@@ -1177,6 +1332,92 @@ useEffect(() => {
         </button>
       </div>
 
+      {isAdmin && (
+        <div className="regularization-toolbar">
+          <button type="button" className="regularization-apply-button" onClick={() => {
+            setRegularizationError('');
+            setRegularizationModal('admin');
+          }}>
+            Review Regularizations{regularizations.filter(item => item.status === 'pending').length > 0
+              ? ` (${regularizations.filter(item => item.status === 'pending').length})` : ''}
+          </button>
+        </div>
+      )}
+      {regularizationSuccess && <p role="status" className="regularization-success">{regularizationSuccess}</p>}
+      {regularizationError && !regularizationModal && <p role="alert" className="regularization-error">{regularizationError}</p>}
+
+      {regularizationModal && createPortal(
+        <div className="regularization-modal-overlay" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !regularizationBusy) setRegularizationModal(null);
+        }}>
+          <div ref={regularizationDialogRef} className="regularization-modal" role="dialog" aria-modal="true"
+            aria-labelledby="regularization-modal-title" aria-describedby="regularization-modal-description">
+            <div className="regularization-modal-header">
+              <div>
+                <h3 id="regularization-modal-title">{regularizationModal === 'admin' ? 'Review Regularizations' : 'Attendance Regularization'}</h3>
+                <p id="regularization-modal-description">{regularizationModal === 'admin' ? 'Review employee correction requests.' : `Attendance date: ${selectedDate}`}</p>
+              </div>
+              <button type="button" className="regularization-modal-close" aria-label="Close dialog"
+                disabled={regularizationBusy} onClick={() => setRegularizationModal(null)}>×</button>
+            </div>
+            {regularizationModal === 'form' && (
+              <form onSubmit={(event) => { event.preventDefault(); if (canApplyRegularization) void submitRegularization(); }}>
+                <div className="wg-reg-date"><strong>{new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en-IN", {weekday:"long",day:"numeric",month:"long",year:"numeric"})}</strong><span>Absent</span></div>
+                <label htmlFor="regularization-reason">Reason for regularization</label>
+                <textarea id="regularization-reason" required minLength={5} maxLength={1000} rows={5}
+                  value={regularizationReason} onChange={(event) => setRegularizationReason(event.target.value)}
+                  placeholder="Explain why you missed check-in or check-out" />
+                <div className="regularization-modal-count">{regularizationReason.length}/1000 characters</div>
+                <div className="wg-reg-workflow"><strong>Approval workflow</strong><p>Submit → Admin review → Decision</p><small>Your attendance changes only after approval and record correction.</small></div>
+                {regularizationError && <p className="regularization-error" role="alert">{regularizationError}</p>}
+                <div className="regularization-modal-actions">
+                  <button type="button" className="regularization-cancel-button" disabled={regularizationBusy}
+                    onClick={() => { setRegularizationModal(null); setRegularizationReason(''); setRegularizationError(''); }}>Cancel</button>
+                  <button type="submit" disabled={regularizationBusy || !canApplyRegularization || regularizationReason.trim().length < 5}>
+                    {regularizationBusy ? 'Submitting…' : 'Submit Request'}
+                  </button>
+                </div>
+              </form>
+            )}
+            {regularizationModal === 'info' && (
+              <>
+                <p className="regularization-modal-message">{regularizationInfo}</p>
+                <div className="regularization-modal-actions">
+                  <button type="button" onClick={() => setRegularizationModal(null)}>OK</button>
+                </div>
+              </>
+            )}
+            {regularizationModal === 'admin' && (
+              <>
+                {regularizationError && <p role="alert" className="regularization-error">{regularizationError}</p>}
+                {regularizations.length === 0 && <p>No regularization requests yet.</p>}
+                <div className="regularization-modal-request-list">
+                  {regularizations.map(item => (
+                    <div className="regularization-item" key={item.id}>
+                      <div>
+                        <strong>{String(item.attendance_date).slice(0, 10)}</strong> · {item.first_name} {item.last_name ?? ''} ({item.employee_code})
+                        <span className={`regularization-status ${item.status}`}>{item.status}</span>
+                        <p>{item.reason}</p>
+                        {item.review_comment && <p>Admin comment: {item.review_comment}</p>}
+                      </div>
+                      {item.status === 'pending' && (
+                        <div className="regularization-actions">
+                          <button type="button" disabled={regularizationBusy} onClick={() => void reviewRegularization(item.id, 'approved')}>Approve</button>
+                          <button type="button" disabled={regularizationBusy} onClick={() => void reviewRegularization(item.id, 'rejected')}>Reject</button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="regularization-modal-actions">
+                  <button type="button" disabled={regularizationBusy} onClick={() => setRegularizationModal(null)}>Close</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>, document.body
+      )}
+
       {/* Calendar legend */}
       
 {/* Calendar legend */}
@@ -1217,61 +1458,58 @@ useEffect(() => {
           )}-${String(day).padStart(2, "0")}`;
 
           const statuses = getDaySummary(date);
-const isSelected = selectedDate === date;
-const holiday = holidaysByDate[date];
-const isSunday = new Date(year, monthIndex, day).getDay() === 0;
-
-const dayRecords = recordsByDate[date] ?? [];
-
-const hasPresent = dayRecords.some(
-  (record) =>
-    record.status === "present" &&
-    (effectiveView === "all" || record.employee_id === effectiveSelectedEmployee)
-);
-
-const isSpecialPresent = hasPresent && (isSunday || Boolean(holiday));
-
+          const isSelected = selectedDate === date;
+          const holiday = holidaysByDate[date];
+          const isSunday = new Date(year, monthIndex, day).getDay() === 0;
+          const dayRecords = (recordsByDate[date] ?? []).filter(
+            record => effectiveView === "all" || record.employee_id === effectiveSelectedEmployee
+          );
+          const isSpecialPresent = statuses.includes("present") && (isSunday || Boolean(holiday));
+          const displayStatuses: AttendanceStatus[] = dayRecords.length > 0
+            ? ["present", "absent", ...statuses.filter(status => status !== "present" && status !== "absent")]
+            : [];
+          const counts = displayStatuses.map(status => ({
+            status,
+            count: dayRecords.filter(record => record.status === status).length,
+            tone: status === "present" && isSpecialPresent ? "special-present" : status,
+            label: status === "present" && isSpecialPresent ? "Special present" : STATUS_LABELS[status],
+          }));
+          const request = !isAdmin ? regularizations.find(item => String(item.attendance_date).slice(0, 10) === date) : undefined;
+          const age = Math.round((Date.parse(`${todayIndia}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000);
+          const eligible = !isAdmin && statuses.includes("absent") && age >= 1 && age <= 10 && !request;
           return (
+            <div className="wg-date-slot" key={date}>
             <button
               type="button"
-              key={date}
-              className={`calendar-day
-  ${isSelected ? "selected" : ""}
-  ${holiday ? "company-holiday-day" : ""}
-  ${isSunday ? "sunday-day" : ""}
-  ${isSpecialPresent ? "special-present-day" : ""}
-`}
+              className={`calendar-day wg-premium-day ${isSelected ? "selected" : ""} ${holiday ? "company-holiday-day" : ""} ${isSunday ? "sunday-day" : ""} ${isSpecialPresent ? "special-present-day" : ""} ${effectiveView === "individual" && statuses.length ? `attendance-filled-${statuses[0]}` : ""}`}
+              aria-pressed={isSelected}
+              aria-label={`${date}${holiday ? `, ${holiday.holiday_name}` : isSunday ? ", Sunday" : ""}${counts.map(item => `, ${item.count} ${item.label}`).join("")}`}
+              onPointerMove={event => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                event.currentTarget.style.setProperty("--glow-x", `${event.clientX - rect.left}px`);
+                event.currentTarget.style.setProperty("--glow-y", `${event.clientY - rect.top}px`);
+              }}
               onClick={() => selectCalendarDay(day)}
             >
-              <span className="calendar-day-number">{day}</span>
-
-              <div className="calendar-day-dots">
-               {statuses.map((status) => (
-  <span
-    key={status}
-    className={`calendar-dot ${
-      status === "present" && isSpecialPresent
-        ? "special-present"
-        : status
-    }`}
-    title={
-      status === "present" && isSpecialPresent
-        ? "Present on Sunday or Company Holiday"
-        : STATUS_LABELS[status]
-    }
-  />
-))}
-              </div>
-              {holiday && (
-  <small className="calendar-holiday-name">
-    {holiday.holiday_name}
-  </small>
-)}
-
-              {effectiveView === "all" && recordsByDate[date]?.length ? (
-                <small>{recordsByDate[date].length} records</small>
-              ) : null}
+              <span className="wg-day-top">
+                <span className="calendar-day-number">{String(day).padStart(2, "0")}</span>
+                {holiday ? <span className="calendar-holiday-name">{holiday.holiday_name}</span> : isSunday ? <span className="wg-day-holiday">Sunday</span> : null}
+              </span>
+              {effectiveView === "all" && counts.length > 0 && <>
+                <span className="wg-day-counts">
+                  {counts.map(item => <span key={item.status} className={`wg-day-count ${item.tone}`}><b>{item.count}</b> {item.label}</span>)}
+                </span>
+                <span className="wg-day-track" aria-hidden="true">
+                  {counts.map(item => <span key={item.status} className={item.tone} style={{flexGrow: item.count}} />)}
+                </span>
+                {effectiveView === "all" && <span className="wg-day-total">{dayRecords.length} {dayRecords.length === 1 ? "record" : "records"}</span>}
+              </>}
             </button>
+            {eligible && <button type="button" className="wg-reg-action" disabled={regularizationBusy} aria-label={`Apply for regularization on ${date}`} onClick={() => { selectCalendarDay(day); openRegularizationForDate(date); }}>Apply</button>}
+            {request && <span className={`wg-reg-state ${request.status}`}>
+              {request.status === "pending" ? "Applied" : request.status === "approved" ? (statuses.includes("present") ? "Approved ✓" : "Approved") : "Rejected"}
+            </span>}
+            </div>
           );
         })}
       </div>
@@ -1434,98 +1672,23 @@ const isSpecialPresent = hasPresent && (isSunday || Boolean(holiday));
         </div>
       )}
 
-      {/* Employee attendance report and Excel export */}
-      <div className="employee-attendance-report">
-        <div className="report-heading">
-          <div>
-            <h3>{isAdmin ? "Employee Attendance Report" : "My Attendance Report"}</h3>
-            <p>Monthly attendance performance</p>
-          </div>
+      
+{/* Attendance Intelligence Studio */}
 
-         <div className="report-actions">
-  <span>{monthTitle}</span>
+<AttendanceIntelligence
+  reports={visibleReports}
+  records={records.filter(
+    (record) =>
+      effectiveView === "all" ||
+      record.employee_id === effectiveSelectedEmployee
+  )}
+  monthTitle={monthTitle}
+  isAdmin={isAdmin}
+  loading={loading}
+  onExportExcel={exportAttendanceExcel}
+  onExportPDF={exportAttendancePDF}
+/>
 
-  <button
-    type="button"
-    className="export-excel-button"
-    onClick={exportAttendanceExcel}
-  >
-    ↓ Export Excel
-  </button>
-
-  <button
-    type="button"
-    className="export-pdf-button"
-    onClick={exportAttendancePDF}
-  >
-    ↓ Export PDF
-  </button>
-</div>
-        </div>
-
-        <div className="report-table-wrapper">
-          <table className="attendance-report-table">
-            <thead>
-              <tr>
-                <th>Employee</th>
-                <th>Present</th>
-                <th>Absent</th>
-                <th>Leave</th>
-                <th>Half Day</th>
-                <th>Attendance %</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {visibleReports.map((employee) => (
-                <tr key={employee.id}>
-                  <td>
-                    <strong>{employee.name}</strong>
-                    <small>{employee.employeeCode}</small>
-                  </td>
-
-                  <td className="report-present">
-                    {employee.present}
-                  </td>
-
-                  <td className="report-absent">
-                    {employee.absent}
-                  </td>
-
-                  <td className="report-leave">
-                    {employee.leave}
-                  </td>
-
-                  <td>{employee.halfDay}</td>
-
-                  <td>
-                    <div className="attendance-percentage">
-                      <strong>{employee.percentage}%</strong>
-
-                      <div className="percentage-track">
-                        <div
-                          className="percentage-fill"
-                          style={{
-                            width: `${employee.percentage}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {visibleReports.length === 0 && (
-                <tr>
-                  <td colSpan={6}>
-                    No employee records available.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
 
       {/* Selected date attendance editor (admin only) */}
       {isAdmin && <div className="selected-date-attendance">
@@ -1560,89 +1723,29 @@ const isSpecialPresent = hasPresent && (isSunday || Boolean(holiday));
                 notes: "",
               };
 
+              const existing = (recordsByDate[selectedDate] ?? []).find(record => record.employee_id === employee.id);
+              const timed = draft.status === "present" || draft.status === "half_day";
+              const dirty = draft.status !== (existing?.status ?? "") || draft.notes !== (existing?.notes ?? "") || (timed && (draft.check_in !== getTime(existing?.check_in ?? null) || draft.check_out !== getTime(existing?.check_out ?? null)));
+              const busy = Boolean(savingId);
+              const saved = Boolean(existing) && !dirty;
+              const name = `${employee.first_name} ${employee.last_name ?? ""}`.trim();
               return (
-                <div className="calendar-mark-row" key={employee.id}>
-                  <div className="calendar-employee-name">
-                    <strong>
-                      {employee.first_name} {employee.last_name ?? ""}
-                    </strong>
-
-                    <small>{employee.employee_code}</small>
+                <div className="wg-ac-card" key={employee.id} data-status={draft.status}>
+                  <div className="wg-ac-person">
+                    <span className="wg-ac-avatar" aria-hidden="true">{`${employee.first_name.charAt(0)}${employee.last_name?.charAt(0) ?? ""}`.toUpperCase()}</span>
+                    <div className="wg-ac-identity"><strong>{name}</strong><small>{employee.employee_code}</small></div>
+                    <span className={`wg-ac-state ${dirty ? "dirty" : saved ? "saved" : ""}`} aria-live="polite">{savingId === employee.id ? "Saving…" : dirty ? "Unsaved" : saved ? "✓ Saved" : "Not saved"}</span>
                   </div>
-
-                  <select
-                    value={draft.status}
-                    onChange={(event) =>
-                      changeDraft(
-                        employee.id,
-                        "status",
-                        event.target.value
-                      )
-                    }
-                  >
-                    <option value="">Select status</option>
-                    <option value="present">Present</option>
-                    <option value="absent">Absent</option>
-                    <option value="leave">Leave</option>
-                    <option value="half_day">Half Day</option>
-                  </select>
-
-                  <input
-                    type="time"
-                    aria-label="Check-in time"
-                    value={draft.check_in}
-                    disabled={
-                      draft.status === "absent" ||
-                      draft.status === "leave"
-                    }
-                    onChange={(event) =>
-                      changeDraft(
-                        employee.id,
-                        "check_in",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  <input
-                    type="time"
-                    aria-label="Check-out time"
-                    value={draft.check_out}
-                    disabled={
-                      draft.status === "absent" ||
-                      draft.status === "leave"
-                    }
-                    onChange={(event) =>
-                      changeDraft(
-                        employee.id,
-                        "check_out",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  <input
-                    type="text"
-                    placeholder="Notes"
-                    aria-label="Attendance notes"
-                    value={draft.notes}
-                    onChange={(event) =>
-                      changeDraft(
-                        employee.id,
-                        "notes",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  <button
-                    type="button"
-                    className="calendar-save-button"
-                    disabled={savingId === employee.id}
-                    onClick={() => void saveAttendance(employee.id)}
-                  >
-                    {savingId === employee.id ? "Saving..." : "Save"}
-                  </button>
+                  <div className="wg-ac-fields">
+                    <label><span>Attendance status</span><select className="wg-ac-status" aria-label={`Attendance status for ${name}`} value={draft.status} disabled={busy} onChange={event => changeDraft(employee.id, "status", event.target.value)}>
+                      <option value="">Select status</option><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option><option value="half_day">Half Day</option>
+                    </select></label>
+                    <div className="wg-ac-field"><span>Check-in</span><AttendanceTimePicker label="Check-in" value={draft.check_in} disabled={busy || draft.status === "absent" || draft.status === "leave"} onChange={value => changeDraft(employee.id, "check_in", value)} /></div>
+                    <div className="wg-ac-field"><span>Check-out</span><AttendanceTimePicker label="Check-out" value={draft.check_out} disabled={busy || draft.status === "absent" || draft.status === "leave"} onChange={value => changeDraft(employee.id, "check_out", value)} /></div>
+                  </div>
+                  <div className="wg-ac-actions"><label><span>Notes</span><input type="text" placeholder="Add notes…" aria-label={`Attendance notes for ${name}`} value={draft.notes} disabled={busy} onChange={event => changeDraft(employee.id, "notes", event.target.value)} /></label>
+                    <button type="button" className="wg-ac-save" disabled={busy || !draft.status || saved} onClick={() => void saveAttendance(employee.id)}>{savingId === employee.id ? "Saving…" : saved ? "✓ Saved" : "✓ Save"}</button>
+                  </div>
                 </div>
               );
             })}

@@ -1,0 +1,788 @@
+
+/* ==================================================
+   WORKGUARD 360
+   Premium Attendance Regularization
+   ================================================== */
+
+/* Calendar date wrapper */
+
+.attendance-calendar-grid .wg-date-slot {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.attendance-calendar-grid
+.wg-date-slot > .wg-premium-day {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px !important;
+}
+
+/* Apply button */
+
+.attendance-calendar-grid .wg-reg-action {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: auto;
+  min-width: 58px;
+  max-width: calc(100% - 16px);
+  min-height: 25px;
+  padding: 4px 10px;
+
+  background: #ffffff !important;
+  color: #245cff !important;
+
+  border: 1px solid #a9bfff !important;
+  border-radius: 5px !important;
+
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+
+  cursor: pointer;
+  transform: none !important;
+
+  box-shadow: 0 2px 5px #245cff12;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.attendance-calendar-grid
+.wg-reg-action:hover:not(:disabled) {
+  background: #245cff !important;
+  color: #ffffff !important;
+  border-color: #245cff !important;
+  transform: none !important;
+}
+
+.attendance-calendar-grid
+.wg-reg-action:focus-visible {
+  outline: 2px solid #245cff;
+  outline-offset: -3px;
+}
+
+.attendance-calendar-grid
+.wg-reg-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Regularization status indicators */
+
+.attendance-calendar-grid .wg-reg-state {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  max-width: calc(100% - 16px);
+  min-height: 24px;
+  padding: 4px 9px;
+
+  border: 1px solid transparent;
+  border-radius: 5px;
+
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  pointer-events: none;
+}
+
+/* Pending approval */
+
+.attendance-calendar-grid
+.wg-reg-state.pending {
+  background: #fff7df;
+  border-color: #ebd19a;
+  color: #986500;
+}
+
+/* Approved */
+
+.attendance-calendar-grid
+.wg-reg-state.approved {
+  background: #e9f9ef;
+  border-color: #a6dcbc;
+  color: #16803d;
+}
+
+/* Rejected */
+
+.attendance-calendar-grid
+.wg-reg-state.rejected {
+  background: #fff0f2;
+  border-color: #efb0bb;
+  color: #c52b45;
+}
+
+/* Preserve attendance background colours */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.attendance-filled-absent {
+  background: #ffe8ec !important;
+  border-color: #f0afbd !important;
+}
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.attendance-filled-present:not(
+  .special-present-day
+) {
+  background: #e5f7ed !important;
+  border-color: #a5d8b9 !important;
+}
+
+/* Selected date */
+
+.attendance-calendar-section
+.attendance-calendar-grid
+.wg-premium-day.selected {
+  border-color: #245cff !important;
+  box-shadow:
+    inset 0 0 0 1px #245cff !important;
+}
+
+/* ==================================================
+   MODAL OVERLAY
+   ================================================== */
+
+.regularization-modal-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+
+  padding: 24px;
+
+  background: rgba(15, 28, 53, 0.48) !important;
+
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+
+  animation: wgRegOverlayIn 0.18s ease;
+}
+
+/* ==================================================
+   PREMIUM MODAL
+   ================================================== */
+
+.regularization-modal-overlay
+.regularization-modal {
+  position: relative;
+
+  width: min(100%, 560px) !important;
+  max-width: 560px !important;
+  max-height: 90vh;
+
+  padding: 26px !important;
+  overflow-y: auto;
+  box-sizing: border-box;
+
+  background: linear-gradient(
+    150deg,
+    #ffffff 0%,
+    #ffffff 65%,
+    #f5f8ff 100%
+  ) !important;
+
+  color: #14274c !important;
+  color-scheme: light;
+
+  border: 1px solid #d7e3f7 !important;
+  border-radius: 18px !important;
+
+  box-shadow:
+    0 24px 70px rgba(13, 33, 75, 0.22),
+    0 0 0 5px rgba(255, 255, 255, 0.12) !important;
+
+  animation: wgRegModalIn 0.22s ease;
+}
+
+/* Wider administrator review dialog */
+
+.regularization-modal:has(
+  .regularization-modal-request-list
+) {
+  width: min(100%, 780px) !important;
+  max-width: 780px !important;
+}
+
+/* Modal header */
+
+.regularization-modal
+.regularization-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+
+  border-bottom: 1px solid #e3ebf7;
+}
+
+.regularization-modal-header > div {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Fix invisible white heading */
+
+.regularization-modal
+#regularization-modal-title {
+  margin: 0 0 7px !important;
+
+  color: #10264b !important;
+  -webkit-text-fill-color: #10264b !important;
+
+  font-size: 21px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.5px;
+  line-height: 1.3;
+
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+.regularization-modal
+#regularization-modal-description {
+  margin: 0;
+
+  color: #627998 !important;
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 1 !important;
+}
+
+/* Close button */
+
+.regularization-modal
+.regularization-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0;
+
+  background: #edf3fa !important;
+  color: #526781 !important;
+
+  border: 1px solid #e0e8f4 !important;
+  border-radius: 9px !important;
+
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+
+  transform: none !important;
+}
+
+.regularization-modal
+.regularization-modal-close:hover:not(:disabled) {
+  background: #ffe9ed !important;
+  color: #d42e48 !important;
+}
+
+/* ==================================================
+   SELECTED DATE CARD
+   ================================================== */
+
+.regularization-modal .wg-reg-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  padding: 15px;
+  margin-bottom: 22px;
+
+  background: linear-gradient(
+    135deg,
+    #f6f9ff,
+    #eaf1ff
+  );
+
+  border: 1px solid #d6e3fa;
+  border-radius: 10px;
+}
+
+.regularization-modal .wg-reg-date strong {
+  color: #14274c !important;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.regularization-modal .wg-reg-date span {
+  padding: 5px 10px;
+
+  background: #ffe5eb;
+  border: 1px solid #f4bec9;
+  border-radius: 5px;
+
+  color: #c52b45 !important;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+/* ==================================================
+   REQUEST FORM
+   ================================================== */
+
+.regularization-modal form {
+  display: block;
+  margin: 0;
+}
+
+.regularization-modal label {
+  display: block;
+  margin-bottom: 9px;
+
+  color: #263e62 !important;
+  -webkit-text-fill-color: #263e62 !important;
+
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 1 !important;
+}
+
+.regularization-modal textarea {
+  display: block;
+
+  width: 100%;
+  min-height: 125px;
+  padding: 14px;
+
+  box-sizing: border-box;
+  resize: vertical;
+
+  background: #ffffff !important;
+  color: #14274c !important;
+
+  border: 1px solid #cbd9ef !important;
+  border-radius: 10px !important;
+
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.65;
+
+  outline: none;
+
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+
+.regularization-modal textarea::placeholder {
+  color: #8b9bb1 !important;
+  opacity: 1;
+}
+
+.regularization-modal textarea:focus {
+  border-color: #5385ff !important;
+  box-shadow: 0 0 0 3px #245cff15 !important;
+}
+
+.regularization-modal
+.regularization-modal-count {
+  margin-top: 7px;
+  margin-bottom: 20px;
+
+  text-align: right;
+  color: #7287a5 !important;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================================================
+   APPROVAL WORKFLOW
+   ================================================== */
+
+.regularization-modal .wg-reg-workflow {
+  position: relative;
+
+  padding: 16px;
+  margin-bottom: 22px;
+
+  background: #eff5ff;
+  border: 1px solid #d5e3fb;
+  border-radius: 10px;
+}
+
+.regularization-modal
+.wg-reg-workflow strong {
+  display: block;
+
+  color: #2454b8 !important;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.regularization-modal
+.wg-reg-workflow p {
+  margin: 12px 0 !important;
+  padding: 11px 6px;
+
+  background: #ffffff;
+  border: 1px solid #dce7f8;
+  border-radius: 6px;
+
+  color: #245cff !important;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.regularization-modal
+.wg-reg-workflow small {
+  display: block;
+
+  color: #637b9c !important;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* ==================================================
+   MODAL BUTTONS
+   ================================================== */
+
+.regularization-modal
+.regularization-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+
+  padding-top: 17px;
+  margin-top: 15px;
+
+  border-top: 1px solid #e1e9f6;
+}
+
+.regularization-modal
+.regularization-modal-actions button {
+  min-height: 42px;
+  padding: 10px 18px;
+
+  background: linear-gradient(
+    135deg,
+    #397bff,
+    #2454ed
+  ) !important;
+
+  color: #ffffff !important;
+  border: 1px solid #245cff !important;
+  border-radius: 8px !important;
+
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+
+  box-shadow: 0 4px 12px #245cff20;
+  transform: none !important;
+
+  transition:
+    background 0.18s,
+    box-shadow 0.18s;
+}
+
+.regularization-modal
+.regularization-modal-actions
+button:hover:not(:disabled) {
+  background: #1645d9 !important;
+  box-shadow: 0 5px 15px #245cff35;
+}
+
+.regularization-modal
+.regularization-modal-actions
+.regularization-cancel-button {
+  background: #edf2f8 !important;
+  color: #405575 !important;
+  border-color: #dce5f2 !important;
+  box-shadow: none !important;
+}
+
+.regularization-modal
+.regularization-modal-actions
+.regularization-cancel-button:hover:not(:disabled) {
+  background: #e0e9f6 !important;
+  color: #14274c !important;
+}
+
+.regularization-modal button:disabled {
+  opacity: 0.48 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+
+.regularization-modal button:focus-visible {
+  outline: 2px solid #245cff;
+  outline-offset: 3px;
+}
+
+/* ==================================================
+   ADMINISTRATOR REVIEW
+   ================================================== */
+
+.regularization-toolbar
+.regularization-apply-button {
+  background: #eaf1ff !important;
+  color: #245cff !important;
+
+  border: 1px solid #c2d4fa !important;
+  border-radius: 8px !important;
+
+  padding: 10px 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.regularization-modal-request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.regularization-modal
+.regularization-item {
+  padding: 15px;
+
+  background: #ffffff;
+  border: 1px solid #dce5f3;
+  border-radius: 10px;
+
+  color: #263e62 !important;
+}
+
+.regularization-modal
+.regularization-item strong {
+  color: #14274c !important;
+}
+
+.regularization-modal
+.regularization-item p {
+  color: #526781 !important;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.regularization-modal
+.regularization-status {
+  display: inline-block;
+
+  margin: 4px 6px;
+  padding: 4px 9px;
+
+  border-radius: 5px;
+
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: capitalize;
+}
+
+.regularization-modal
+.regularization-status.pending {
+  background: #fff4d9;
+  color: #986500 !important;
+}
+
+.regularization-modal
+.regularization-status.approved {
+  background: #e5f7ed;
+  color: #16803d !important;
+}
+
+.regularization-modal
+.regularization-status.rejected {
+  background: #ffe8ec;
+  color: #c52b45 !important;
+}
+
+.regularization-modal
+.regularization-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.regularization-modal
+.regularization-actions button {
+  padding: 8px 14px;
+  border-radius: 6px !important;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.regularization-modal
+.regularization-actions button:first-child {
+  background: #e5f7ed !important;
+  color: #16803d !important;
+  border: 1px solid #a5d8b9 !important;
+}
+
+.regularization-modal
+.regularization-actions button:last-child {
+  background: #ffe8ec !important;
+  color: #c52b45 !important;
+  border: 1px solid #efb0bb !important;
+}
+
+/* ==================================================
+   FEEDBACK MESSAGES
+   ================================================== */
+
+.regularization-success {
+  padding: 12px 15px;
+
+  background: #e9f9ef !important;
+  color: #16803d !important;
+
+  border: 1px solid #b4e0c5;
+  border-radius: 8px;
+
+  font-size: 13px;
+}
+
+.regularization-error {
+  padding: 12px 15px;
+
+  background: #fff0f2 !important;
+  color: #c52b45 !important;
+
+  border: 1px solid #efbac5;
+  border-radius: 8px;
+
+  font-size: 13px;
+}
+
+.regularization-modal
+.regularization-modal-message {
+  color: #405575 !important;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* ==================================================
+   ENTRY ANIMATIONS
+   ================================================== */
+
+@keyframes wgRegOverlayIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wgRegModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==================================================
+   RESPONSIVE DESIGN
+   ================================================== */
+
+@media (max-width: 600px) {
+  .regularization-modal-overlay {
+    padding: 12px;
+  }
+
+  .regularization-modal-overlay
+  .regularization-modal {
+    padding: 18px !important;
+    border-radius: 13px !important;
+    max-height: 92vh;
+  }
+
+  .regularization-modal
+  #regularization-modal-title {
+    font-size: 18px !important;
+  }
+
+  .attendance-calendar-grid .wg-reg-action,
+  .attendance-calendar-grid .wg-reg-state {
+    right: 3px;
+    bottom: 4px;
+
+    min-width: 0;
+    min-height: 20px;
+    max-width: calc(100% - 6px);
+
+    padding: 3px 4px;
+    font-size: 9px;
+  }
+}
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .regularization-modal-overlay,
+  .regularization-modal,
+  .wg-reg-action {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Minimal transparent Apply button */
+
+.attendance-calendar-grid .wg-reg-action {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #245cff !important;
+}
+
+.attendance-calendar-grid
+.wg-reg-action:hover:not(:disabled) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #1645d9 !important;
+  text-decoration: underline;
+}
+/* Hide approval workflow section */
+.regularization-modal .wg-reg-workflow {
+  display: none !important;
+}

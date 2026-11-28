@@ -1,9 +1,10 @@
-
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Employee } from "../types/employee";
 import type { LoggedInUser } from "./Login";
 import { authHeaders } from "../utils/auth";
+import "./LeaveStatusFilter.css";
+import "./LeaveManagementUpgrade.css";
 
 const API_URL = "http://localhost:4000/api/leaves";
 const BALANCE_API_URL = "http://localhost:4000/api/leave-balances";
@@ -78,7 +79,6 @@ const leaveLabels: Record<LeaveType, string> = {
 function LeaveManagement({ employees, user }: LeaveManagementProps) {
   const isAdmin = user.role === "admin";
   const [leaves, setLeaves] = useState<LeaveRecord[]>([]);
-  const [balances, setBalances] = useState<LeaveBalance[]>([]);
   const [dashboardBalances, setDashboardBalances] = useState<LeaveBalance[]>([]);
   const [activeLeaveTab, setActiveLeaveTab] = useState<"requests" | "balance">("requests");
   const [balanceEmployeeId, setBalanceEmployeeId] = useState(user.employeeId ?? "");
@@ -91,16 +91,14 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
   }));
   const [filterEmployee, setFilterEmployee] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const statusMenuRef = useRef<HTMLDivElement>(null);
   const [reviewComments, setReviewComments] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [reviewingId, setReviewingId] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-
-  const balanceYear = form.start_date
-    ? Number(form.start_date.slice(0, 4))
-    : new Date().getFullYear();
 
   const fetchLeaves = useCallback(async () => {
     setLoading(true);
@@ -128,35 +126,6 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
       setLoading(false);
     }
   }, []);
-
-  const fetchBalances = useCallback(async () => {
-    if (!form.employee_id) {
-      setBalances([]);
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        `${BALANCE_API_URL}?year=${balanceYear}&employee_id=${form.employee_id}`,
-        { headers: authHeaders() }
-      );
-
-      const data: BalanceResponse = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error("Unable to load employee leave balance.");
-      }
-
-      setBalances(data.balances ?? []);
-    } catch (err) {
-      setBalances([]);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load employee leave balance."
-      );
-    }
-  }, [form.employee_id, balanceYear]);
 
   const fetchDashboardBalances = useCallback(async () => {
     if (!balanceEmployeeId) {
@@ -200,18 +169,8 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
   }, [fetchLeaves, fetchHolidays]);
 
   useEffect(() => {
-    void fetchBalances();
-  }, [fetchBalances]);
-
-  useEffect(() => {
     void fetchDashboardBalances();
   }, [fetchDashboardBalances]);
-
-  const selectedBalance = useMemo(() => {
-    return balances.find(
-      (balance) => balance.leave_type === form.leave_type
-    );
-  }, [balances, form.leave_type]);
 
   const holidayDates = useMemo(
     () => new Set(holidays.map((holiday) => holiday.holiday_date.slice(0, 10))),
@@ -255,6 +214,31 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
     approved: leaves.filter((leave) => leave.status === "approved").length,
     rejected: leaves.filter((leave) => leave.status === "rejected").length,
   }), [leaves]);
+
+  useEffect(() => {
+    if (!statusMenuOpen) return;
+    function dismiss(event: MouseEvent) {
+      if (statusMenuRef.current && !statusMenuRef.current.contains(event.target as Node)) {
+        setStatusMenuOpen(false);
+      }
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") setStatusMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [statusMenuOpen]);
+
+  const statusOptions = [
+    { value: "all", label: "All Requests", count: stats.total },
+    { value: "pending", label: "Pending", count: stats.pending },
+    { value: "approved", label: "Approved", count: stats.approved },
+    { value: "rejected", label: "Rejected", count: stats.rejected },
+  ];
 
   const filteredLeaves = useMemo(
     () =>
@@ -316,18 +300,6 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
 
     if (requestedDays === 0) {
       setError("The selected dates contain no eligible leave days.");
-      return;
-    }
-
-    if (!selectedBalance) {
-      setError("Leave balance is not available for this employee and leave type.");
-      return;
-    }
-
-    if (requestedDays > Number(selectedBalance.remaining_days)) {
-      setError(
-        `Insufficient ${leaveLabels[form.leave_type]} balance. Available: ${selectedBalance.remaining_days} days. Requested: ${requestedDays} days.`
-      );
       return;
     }
 
@@ -401,7 +373,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
       await fetchLeaves();
 
       if (status === "approved") {
-        await fetchBalances();
+        await fetchDashboardBalances();
       }
     } catch (err) {
       setError(
@@ -427,32 +399,70 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
   }
 
   return (
-    <section className="leave-management-section">
-      <div className="leave-heading">
-        <div>
-          <h2>Leave Management</h2>
-          <p>
-            {isAdmin
-              ? "Review, approve, and track employee leave requests."
-              : "Apply for leave and track your request status."}
-          </p>
+    <section className="leave-management-section wg-pto">
+      <div className="leave-heading wg-pto-flat-header">
+        <div className="wg-pto-flat-identity">
+          <div className="wg-pto-flat-icon">
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M16 3v4M8 3v4M3 10h18" />
+              <path d="m9 15 2 2 4-4" />
+            </svg>
+          </div>
+      
+          <div className="wg-pto-flat-copy">
+            <h2>Paid Time Off</h2>
+      
+            <p>
+              {isAdmin
+                ? "Review, approve, and track employee leave requests."
+                : "Apply for leave and track your request status."}
+            </p>
+          </div>
         </div>
-
+      
         <button
           type="button"
-          className="leave-refresh-button"
+          className={`wg-pto-flat-refresh ${
+            loading ? "is-refreshing" : ""
+          }`}
           onClick={() => {
             void fetchLeaves();
-            void fetchBalances();
             void fetchDashboardBalances();
             void fetchHolidays();
           }}
           disabled={loading}
         >
-          {loading ? "Refreshing..." : "↻ Refresh"}
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 11a8 8 0 1 0-2 6" />
+            <path d="M20 4v7h-7" />
+          </svg>
+      
+          <span>
+            {loading ? "Refreshing..." : "Refresh"}
+          </span>
         </button>
       </div>
-
       <div className="leave-section-tabs" role="tablist" aria-label="Leave management sections">
         <button type="button" role="tab" aria-selected={activeLeaveTab === "requests"} className={activeLeaveTab === "requests" ? "active" : ""} onClick={() => setActiveLeaveTab("requests")}>Leave Requests</button>
         <button type="button" role="tab" aria-selected={activeLeaveTab === "balance"} className={activeLeaveTab === "balance" ? "active" : ""} onClick={() => setActiveLeaveTab("balance")}>Leave History</button>
@@ -528,27 +538,6 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
             <option value="other">Other Leave</option>
           </select>
 
-          {form.employee_id && (
-            <div className="selected-leave-balance">
-              <span>{leaveLabels[form.leave_type]} Balance</span>
-
-              {selectedBalance ? (
-                <>
-                  <strong>
-                    {Number(selectedBalance.remaining_days)} days available
-                  </strong>
-                  <small>
-                    Allocated: {Number(selectedBalance.total_days)} days
-                    {" · "}
-                    Used: {Number(selectedBalance.used_days)} days
-                  </small>
-                </>
-              ) : (
-                <small>Loading or unavailable for this year.</small>
-              )}
-            </div>
-          )}
-
           <div className="leave-date-fields">
             <div>
               <label htmlFor="leave-start">Start Date</label>
@@ -593,15 +582,6 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
             </div>
           )}
 
-          {selectedBalance &&
-            requestedDays > Number(selectedBalance.remaining_days) &&
-            requestedDays > 0 && (
-              <p className="leave-balance-warning">
-                Insufficient balance. You have only{" "}
-                {selectedBalance.remaining_days} days remaining.
-              </p>
-            )}
-
           <label htmlFor="leave-reason">Reason</label>
           <textarea
             id="leave-reason"
@@ -621,9 +601,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
               submitting ||
               (isAdmin && employees.length === 0) ||
               !form.employee_id ||
-              !selectedBalance ||
-              requestedDays === 0 ||
-              requestedDays > Number(selectedBalance?.remaining_days ?? 0)
+              requestedDays === 0
             }
           >
             {submitting ? "Submitting..." : "Submit Leave Request"}
@@ -645,10 +623,42 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
                   : "Track your submitted requests and their status."}
               </p>
             </div>
+            <div className="wg-leave-status-filter" ref={statusMenuRef}>
+              <button
+                type="button"
+                className={`wg-leave-filter-trigger ${statusMenuOpen ? "is-open" : ""}`}
+                aria-label="Filter leave requests by status"
+                aria-haspopup="true"
+                aria-expanded={statusMenuOpen}
+                onClick={() => setStatusMenuOpen((open) => !open)}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4" /></svg>
+                <span>{statusOptions.find((option) => option.value === filterStatus)?.label ?? "All Requests"}</span>
+                <svg className="wg-leave-filter-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+              {statusMenuOpen && (
+                <div className="wg-leave-filter-menu" role="group" aria-label="Leave request statuses">
+                  <div className="wg-leave-filter-menu-title">FILTER BY STATUS</div>
+                  {statusOptions.map((option) => (
+                    <button
+                      type="button"
+                      key={option.value}
+                      className={`wg-leave-filter-option ${filterStatus === option.value ? "is-selected" : ""}`}
+                      aria-pressed={filterStatus === option.value}
+                      onClick={() => { setFilterStatus(option.value); setStatusMenuOpen(false); }}
+                    >
+                      <span className={`wg-leave-filter-dot wg-leave-filter-dot--${option.value}`} />
+                      <span className="wg-leave-filter-option-label">{option.label}</span>
+                      <span className="wg-leave-filter-count">{option.count}</span>
+                      {filterStatus === option.value && <span className="wg-leave-filter-check" aria-hidden="true">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="leave-filters">
-            {isAdmin && (
+          {isAdmin && <div className="leave-filters">
               <select
                 aria-label="Filter by employee"
                 value={filterEmployee}
@@ -661,19 +671,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
                   </option>
                 ))}
               </select>
-            )}
-
-            <select
-              aria-label="Filter by status"
-              value={filterStatus}
-              onChange={(event) => setFilterStatus(event.target.value)}
-            >
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
-          </div>
+          </div>}
 
           {loading ? (
             <p className="info-message">Loading leave requests...</p>
@@ -689,7 +687,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
           ) : (
             <div className="leave-request-list">
               {filteredLeaves.map((leave) => (
-                <article className="leave-request-item" key={leave.id}>
+                <article className={`leave-request-item wg-pto-${leave.status}`} key={leave.id}>
                   <div className="leave-request-topline">
                     <div>
                       <strong>

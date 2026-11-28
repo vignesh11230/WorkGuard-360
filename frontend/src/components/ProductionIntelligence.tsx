@@ -1,0 +1,421 @@
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { ReactFlow, Background, Controls, Handle, Position, MarkerType, useNodesState, useReactFlow, ReactFlowProvider } from "@xyflow/react";
+import type { Node, Edge as FlowEdge, NodeProps } from "@xyflow/react";
+import ELK from "elkjs/lib/elk.bundled.js";
+import { CheckCircle2, GitBranch, UserRound, ShieldCheck, Activity, Search } from "lucide-react";
+import { motion } from "framer-motion";
+import "@xyflow/react/dist/style.css";
+import type { FormEvent, ReactNode } from "react";
+import { authHeaders } from "../utils/auth";
+import "./ProductionIntelligence.css";
+import OperationCard from "./OperationCard";
+import DepartmentStudio from "./DepartmentStudio";
+import { Graph } from "@antv/g6";
+type RoleUser = { role: string; username?: string };
+type RegisterFields = { nlp_number: string; order_date: string; customer_ot_number: string; customer_po_number: string; print_method: string; order_source: string; owner_employee_id: string; current_stage: string; current_action: string };
+type RegisterEmployee = { id: string; first_name: string; last_name?: string; employee_code?: string; employment_status: string };
+const emptyRegister = (): RegisterFields => ({nlp_number:"",order_date:"",customer_ot_number:"",customer_po_number:"",print_method:"",order_source:"",owner_employee_id:"",current_stage:"",current_action:""});
+const registerPayload = (fields: RegisterFields) => Object.fromEntries(Object.entries(fields).map(([key,value])=>[key,value.trim() || null]));
+function RegisterInputs({fields,change,employees,disabled}: {fields:RegisterFields;change:(key:keyof RegisterFields,value:string)=>void;employees:RegisterEmployee[];disabled:boolean}) {
+ const inputs: {key:keyof RegisterFields;label:string;max:number}[] = [{key:"nlp_number",label:"NLP number",max:80},{key:"customer_ot_number",label:"Customer OT number",max:100},{key:"customer_po_number",label:"Customer PO number",max:100},{key:"order_source",label:"Order source",max:100},{key:"current_stage",label:"Current stage",max:100},{key:"current_action",label:"Current action",max:150}];
+ return <fieldset disabled={disabled} className="pi-form-grid" style={{border:0,padding:0,margin:"12px 0"}}><legend>NLP register information</legend>{inputs.map(f=><label key={f.key}>{f.label}<input maxLength={f.max} value={fields[f.key]} onChange={e=>change(f.key,e.target.value)}/></label>)}<label>Order date<input type="date" value={fields.order_date} onChange={e=>change("order_date",e.target.value)}/></label><label>Print method<select value={fields.print_method} onChange={e=>change("print_method",e.target.value)}><option value="">Not set</option><option value="OP">OP — Offset Print</option><option value="DP">DP — Digital Print</option><option value="WL">WL — Label Print</option></select></label><label>Order owner<select value={fields.owner_employee_id} onChange={e=>change("owner_employee_id",e.target.value)}><option value="">Not assigned</option>{fields.owner_employee_id&&!employees.some(e=>e.id===fields.owner_employee_id)&&<option value={fields.owner_employee_id}>Existing owner (unavailable)</option>}{employees.map(e=><option key={e.id} value={e.id}>{[e.first_name,e.last_name].filter(Boolean).join(" ")} {e.employee_code?`(${e.employee_code})`:""}</option>)}</select></label></fieldset>;
+}
+export type Order = Partial<{[K in keyof RegisterFields]: string | null}> & { owner_name?: string | null; id: string; order_number: string; customer_name: string; product_name: string; quantity?: number; unit?: string; priority?: string; delivery_date?: string | null; status: string; total_tasks?: number; completed_tasks?: number; created_at?: string };
+export type Task = { id: string; order_id: string; step_code: string; step_name: string; description?: string | null; status: string; department_name?: string | null; assigned_employee_id?: string | null; requires_approval?: boolean; completion_note?: string | null; order_number?: string; customer_name?: string; product_name?: string; queue_type?: string; first_name?: string; last_name?: string };
+export type Edge = { task_id: string; prerequisite_task_id: string };
+type TemplateStep = { id: string; step_code: string; name: string; is_required: boolean; department_name?: string | null; display_order: number };
+export type HistoryEvent = { id: string; task_id?: string; action: string; previous_status?: string | null; new_status?: string | null; created_at: string; details?: unknown };
+type OrderDetails = { order: Order; tasks: Task[]; dependencies: Edge[] };
+const ROOT = "http://localhost:4000/api/production";
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${ROOT}${path}`, {
+    ...init,
+    headers: { ...authHeaders({ "Content-Type": "application/json" }), ...init?.headers },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || `Request failed (${response.status})`);
+  return data as T;
+}
+const label = (status: string) => status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const dateText = (value?: string | null) => value ? new Date(value).toLocaleDateString() : "Not set";
+const percentage = (order: Order) => order.total_tasks ? Math.round(((order.completed_tasks || 0) / order.total_tasks) * 100) : 0;
+
+type OperationNode = Node<{task: Task; external: boolean; content: ReactNode}, "operation">;
+function Operation({data}: NodeProps<OperationNode>) {
+  const t = data.task;
+  return <motion.div initial={{opacity:0}} animate={{opacity:1}} className={`wg-operation wg-operation-${t.status} ${data.external ? "wg-external" : ""}`}>
+    <Handle type="target" position={Position.Left}/>
+    <div className="wg-operation-kicker"><GitBranch size={14}/>{data.external ? "LINKED DEPARTMENT" : "PRODUCTION OPERATION"}</div>
+    <h4>{t.step_name}</h4><div className="wg-operation-status">{t.status === "completed" ? <CheckCircle2 size={15}/> : <Activity size={15}/>} {label(t.status)}</div>
+    <small>{t.department_name || "Unassigned"}</small>
+    {data.content}
+    <Handle type="source" position={Position.Right}/>
+  </motion.div>;
+}
+const operationTypes = {operation: Operation};
+const elk = new ELK();
+function WorkflowCanvas({items, all, dependencies, render}: {items: Task[]; all: Task[]; dependencies: Edge[]; render: (t:Task, external:boolean)=>ReactNode}) {
+  const ids = new Set(items.map(t=>t.id));
+  const linked = new Set(ids);
+  dependencies.forEach(e=>{if(ids.has(e.task_id)||ids.has(e.prerequisite_task_id)){linked.add(e.task_id);linked.add(e.prerequisite_task_id);}});
+  const included = all.filter(t=>linked.has(t.id));
+  const edges: FlowEdge[] = dependencies.filter(e=>linked.has(e.task_id)&&linked.has(e.prerequisite_task_id)&&(ids.has(e.task_id)||ids.has(e.prerequisite_task_id))&&included.some(t=>t.id===e.task_id)&&included.some(t=>t.id===e.prerequisite_task_id)).map(e=>({id:`${e.prerequisite_task_id}-${e.task_id}`,source:e.prerequisite_task_id,target:e.task_id,type:"smoothstep",animated:all.some(t=>t.id===e.task_id&&t.status==="in_progress"),markerEnd:{type:MarkerType.ArrowClosed,color:"#6488b9"},style:{stroke:"#6488b9",strokeWidth:2}}));
+  const signature = JSON.stringify(included.map(t=>[t.id,t.status,t.description,t.completion_note,t.first_name,t.last_name,t.requires_approval]))+JSON.stringify(edges.map(e=>e.id));
+  const [positions,setPositions]=useState<Record<string,{x:number;y:number}>>({});
+  const [layoutReady,setLayoutReady]=useState(false);
+  const {fitView}=useReactFlow();
+  useEffect(()=>{let live=true;setLayoutReady(false);const children=included.map(t=>({id:t.id,width:ids.has(t.id)?320:220,height:ids.has(t.id)?Math.max(420,340+Math.ceil(((t.description||"").length+(t.completion_note||"").length)/36)*20+dependencies.filter(e=>e.task_id===t.id).length*26):130}));
+    elk.layout({id:"root",layoutOptions:{"elk.algorithm":"layered","elk.direction":"RIGHT","elk.spacing.nodeNode":"55","elk.layered.spacing.nodeNodeBetweenLayers":"95"},children,edges:edges.map(e=>({id:e.id,sources:[e.source],targets:[e.target]}))}).then(g=>{if(live){setPositions(Object.fromEntries((g.children||[]).map(n=>[n.id,{x:n.x||0,y:n.y||0}])));setLayoutReady(true);}}).catch(()=>{if(live){setPositions(Object.fromEntries(children.map((n,i)=>[n.id,{x:(i%3)*430,y:Math.floor(i/3)*650}])));setLayoutReady(true);}});return()=>{live=false;};
+  },[signature]);
+  const [nodes,setNodes,onNodesChange]=useNodesState<OperationNode>([]);
+  useEffect(()=>{setNodes(previous=>included.map(t=>({id:t.id,type:"operation",position:previous.find(n=>n.id===t.id)?.position||positions[t.id]||{x:0,y:0},data:{task:t,external:!ids.has(t.id),content:render(t,!ids.has(t.id))}})));},[render,positions,setNodes]);
+  // Apply layout only when the graph changes, preserving manual dragging between updates.
+  useEffect(()=>{if(layoutReady){setNodes(old=>old.map(n=>({...n,position:positions[n.id]||n.position})));const timer=window.setTimeout(()=>void fitView({padding:.12,duration:250}),180);return()=>window.clearTimeout(timer);}},[positions,layoutReady,fitView,setNodes]);
+  if(!items.length)return <p className="pi-empty">No operations for this department in this order.</p>;
+  return <div className="wg-flow-canvas">{!layoutReady?<p>Arranging workflow…</p>:<ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} nodeTypes={operationTypes} nodesConnectable={false} edgesReconnectable={false} deleteKeyCode={null} minZoom={.02} maxZoom={1.8} fitView><Background gap={18} size={1}/><Controls showInteractive={false}/></ReactFlow>}</div>;
+}
+
+const radialDepartments = [
+  "Sales",
+  "Artwork",
+  "Sample & Approval",
+  "Planning",
+  "Purchase & Materials",
+  "Printing",
+  "In-House",
+  "Quality Checking",
+  "Packing & Delivery",
+  "Accounts",
+];
+function RadialProduction({tasks, dependencies, render}: {tasks: Task[]; dependencies: Edge[]; render: (t:Task, external:boolean)=>ReactNode}) {
+  const host = useRef<HTMLDivElement>(null);
+  const graphRef = useRef<Graph | null>(null);
+  const [focus, setFocus] = useState("");
+  const [graphError, setGraphError] = useState("");
+  const names = Array.from(new Set([...radialDepartments, ...tasks.map(t=>t.department_name || "Unassigned")]));
+  const groups = names.map(name=>({name, tasks:tasks.filter(t=>(t.department_name||"Unassigned")===name)}));
+  const finished = (items:Task[])=>items.filter(t=>["completed","skipped"].includes(t.status)).length;
+  const total = tasks.length;
+  const completed = finished(tasks);
+  const progress = total ? Math.round(completed / total * 100) : 0;
+  const signature = JSON.stringify(groups.map(g=>[g.name,g.tasks.map(t=>[t.id,t.status])]));
+  useEffect(()=>{
+    const element=host.current; if(!element)return;
+    let disposed=false; let graph:Graph|null=null; let timer:number|undefined;
+    const build=async()=>{
+      if(disposed)return;
+      const width=element.clientWidth, height=element.clientHeight;
+      if(width<20||height<20)return;
+      graph?.destroy(); graph=null; graphRef.current=null;
+      const cx=width/2, cy=height/2;
+      const rx=Math.max(100,width/2-110), ry=Math.max(100,height/2-85);
+      const nodes=[{id:"order",style:{x:cx,y:cy,size:110,fill:"#15365e",stroke:"#60a5fa",lineWidth:4,halo:true,haloStroke:"#93c5fd",haloLineWidth:10,label:false,icon:true,iconText:`${progress}%`,iconFill:"#ffffff",iconFontSize:30,iconFontWeight:700,iconTextAlign:"center" as const,iconTextBaseline:"middle" as const}} , ...groups.map((g,i)=>{const angle=i*2*Math.PI/groups.length-Math.PI/2;const done=finished(g.tasks);const color=g.tasks.length&&done===g.tasks.length?"#059669":g.tasks.some(t=>["ready","in_progress","awaiting_approval","needs_correction"].includes(t.status))?"#1685e8":"#94a3b8";return {id:`dept-${i}`,style:{x:cx+rx*Math.cos(angle),y:cy+ry*Math.sin(angle),size:66,fill:"#ffffff",stroke:color,lineWidth:3,iconText:g.name.split(/\s+/).filter(w=>w!=="&").slice(0,2).map(w=>w[0]).join(""),iconFill:color,iconFontSize:17,iconFontWeight:700,labelText:`${g.name}\n${done}/${g.tasks.length} operations`,labelFill:"#17365e",labelPlacement:"bottom" as const,labelFontSize:12}};})];
+      try {
+        const instance=new Graph({container:element,width,height,data:{nodes,edges:groups.map((_,i)=>({id:`link-${i}`,source:"order",target:`dept-${i}`}))},node:{type:"circle"},edge:{type:"line",style:{stroke:"#a9c4e5",lineWidth:2}},behaviors:["drag-canvas","zoom-canvas","drag-element"]});
+        graph=instance;graphRef.current=instance;
+        instance.on("node:click", (event) => {
+  if (!("target" in event)) return;
+
+  const target = event.target;
+
+  if (!target || !("id" in target)) return;
+
+  const id = target.id;
+
+  if (typeof id !== "string") return;
+
+  if (id === "order") {
+    setFocus("");
+  } else if (id.startsWith("dept-")) {
+    setFocus(groups[Number(id.slice(5))]?.name || "");
+  }
+});
+        await instance.render(); if(!disposed&&graph===instance){await instance.fitView();setGraphError("");}
+      } catch(e){if(!disposed)setGraphError(e instanceof Error?e.message:String(e));}
+    };
+    const schedule=()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void build(),100);};
+    const observer=new ResizeObserver(schedule);observer.observe(element);schedule();
+    return()=>{disposed=true;observer.disconnect();window.clearTimeout(timer);graph?.destroy();graphRef.current=null;};
+  },[signature]);
+  const focused=groups.find(g=>g.name===focus);
+  const taskIds=new Set(focused?.tasks.map(t=>t.id)||[]);
+  const linked=dependencies.filter(e=>taskIds.has(e.task_id)||taskIds.has(e.prerequisite_task_id));
+  return <div style={{display:"flex",flexDirection:"column",flex:1,minHeight:0,height:"100%",gap:8}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><strong>360° Production Network</strong><button className="pi-button pi-outline" onClick={()=>void graphRef.current?.fitView()}>Fit view</button><button className="pi-button pi-outline" onClick={()=>setFocus("")}>Reset focus</button><small>Spokes represent department membership, not prerequisites.</small></div>
+    {graphError&&<p role="alert">Network error: {graphError}</p>}
+    <div style={{display:"flex",flex:1,minHeight:0,gap:12}}><div className="pi-radar-shell"><div ref={host} className="pi-radar-canvas"/><section className="pi-radar-summary" aria-label="Production progress"><div className="pi-radar-kicker"><Activity size={13}/> PRODUCTION PROGRESS</div><div className="pi-radar-number">{completed}<span> / {total}</span></div><div className="pi-radar-caption">Operations finished</div><div className="pi-radar-track" role="progressbar" aria-label="Order progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{width:`${progress}%`}}/></div><div className="pi-radar-remaining">{total-completed} operations remaining</div></section></div>{focused&&<aside style={{width:320,maxWidth:"40%",overflowY:"auto",padding:12,border:"1px solid #dbe7f5",borderRadius:12,background:"white"}}><h3>{focused.name}</h3><p>{finished(focused.tasks)}/{focused.tasks.length} operations finished</p>{focused.tasks.map(t=><article key={t.id} className={`wg-operation wg-operation-${t.status}`} style={{width:"auto",marginBottom:10}}><h4>{t.step_name}</h4><span className="wg-operation-status">{label(t.status)}</span>{render(t,false)}</article>)}<h4>Actual dependency connections</h4>{linked.map(e=><p key={`${e.prerequisite_task_id}-${e.task_id}`} style={{fontSize:12}}>{tasks.find(t=>t.id===e.prerequisite_task_id)?.step_name||e.prerequisite_task_id} → {tasks.find(t=>t.id===e.task_id)?.step_name||e.task_id}</p>)}</aside>}</div>
+    <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{groups.map(g=><button key={g.name} type="button" className="pi-button pi-outline" aria-pressed={focus===g.name} onClick={()=>setFocus(g.name)} style={{fontSize:11,padding:"5px 8px",borderColor:focus===g.name?"#1685e8":undefined}}>{g.name}</button>)}</div>
+  </div>;
+}
+
+export default function ProductionIntelligence({ user, department, navigationTarget }: { user: RoleUser; department?: string; navigationTarget?: {orderId: string | null; taskId: string | null} | null }) {
+  const admin = user.role === "admin";
+  const [tab, setTab] = useState<"overview" | "workflow" | "tasks" | "history">(navigationTarget?.orderId && !department ? "tasks" : department ? "workflow" : "overview");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [orderQuery, setOrderQuery] = useState("");
+  const [orderStatus, setOrderStatus] = useState("all");
+  const visibleOrders = orders.filter(o => (orderStatus === "all" || o.status === orderStatus) && [o.order_number, o.customer_name, o.product_name, o.nlp_number, o.customer_ot_number, o.customer_po_number, o.owner_name, o.current_stage, o.current_action, o.print_method].join(" ").toLowerCase().includes(orderQuery.trim().toLowerCase()));
+  const [myTasks, setMyTasks] = useState<Task[]>([]);
+  const selectionKey = `wg360.production.order.${user.role}.${user.username || ""}`;
+  const [selectedId, setSelectedId] = useState(() => {
+    if (navigationTarget?.orderId && !department) return navigationTarget.orderId;
+    try { return sessionStorage.getItem(selectionKey) || ""; } catch { return ""; }
+  });
+  const rememberOrder = useCallback((id: string) => {
+    try { if (id) sessionStorage.setItem(selectionKey, id); else sessionStorage.removeItem(selectionKey); } catch { /* Storage unavailable */ }
+    setSelectedId(id);
+  }, [selectionKey]);
+  const [details, setDetails] = useState<OrderDetails | null>(null);
+  const [events, setEvents] = useState<HistoryEvent[]>([]);
+  const [template, setTemplate] = useState<TemplateStep[]>([]);
+  const [templateActive, setTemplateActive] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [catalogError,setCatalogError]=useState("");
+  const [adding,setAdding]=useState(false);
+  const [newName,setNewName]=useState("");
+  const [newDepartment,setNewDepartment]=useState("");
+  const [newParent,setNewParent]=useState("");
+  const [departments,setDepartments]=useState<{id:string;name:string}[]>([]);
+  async function reloadTemplate(){const d=await api<{template:{is_active:boolean};steps:TemplateStep[]}>("/template");setTemplate(d.steps);setTemplateActive(d.template.is_active);setSelectedSteps(old=>old.filter(code=>d.steps.some(s=>s.step_code===code)));setDesigns(old=>old.map(item=>({...item,codes:item.codes.filter(code=>d.steps.some(s=>s.step_code===code))})));}
+  async function addOperation(){setBusy(true);setCatalogError("");try{const d=await api<{step:TemplateStep}>("/template/steps",{method:"POST",body:JSON.stringify({name:newName,department_id:newDepartment,prerequisite_ids:newParent?[newParent]:[]})});await reloadTemplate();setSelectedSteps(old=>[...old,d.step.step_code]);setDesigns(old=>old.map((item,i)=>i===activeDesign?{...item,codes:[...item.codes,d.step.step_code]}:item));setAdding(false);setNewName("");setNewParent("");}catch(e){setCatalogError(e instanceof Error?e.message:"Unable to add operation");}finally{setBusy(false);}}
+  async function deleteOperation(s:TemplateStep){if(!window.confirm(`Remove ${s.name} from future orders? Existing orders are unchanged.`))return;setBusy(true);setCatalogError("");try{await api(`/template/steps/${s.id}`,{method:"DELETE"});await reloadTemplate();}catch(e){setCatalogError(e instanceof Error?e.message:"Unable to remove operation");}finally{setBusy(false);}}
+
+  const [registerFields,setRegisterFields]=useState<RegisterFields>(emptyRegister);
+  const [registerEmployees,setRegisterEmployees]=useState<RegisterEmployee[]>([]);
+  const [ownerError,setOwnerError]=useState("");
+  const [editingRegister,setEditingRegister]=useState<Order|null>(null);
+  const [editFields,setEditFields]=useState<RegisterFields>(emptyRegister);
+  useEffect(()=>{if(!admin)return;let live=true;fetch("http://localhost:4000/api/employees",{headers:authHeaders()}).then(async r=>{if(!r.ok)throw new Error("Unable to load order owners");return r.json();}).then(d=>{if(live)setRegisterEmployees((d.employees||[]).filter((e:RegisterEmployee)=>e.employment_status==="active"));}).catch(e=>{if(live)setOwnerError(e.message);});return()=>{live=false;};},[admin]);
+  function openRegisterEdit(order:Order){const fields=emptyRegister();for(const key of Object.keys(fields) as (keyof RegisterFields)[])fields[key]=order[key]||"";fields.order_date=fields.order_date.slice(0,10);setEditFields(fields);setError("");setEditingRegister(order);}
+  async function saveRegister(event:FormEvent){event.preventDefault();if(!editingRegister)return;setBusy(true);setError("");try{const payload=registerPayload(editFields);if(editFields.owner_employee_id===(editingRegister.owner_employee_id||""))delete payload.owner_employee_id;await api(`/orders/${editingRegister.id}/register`,{method:"PATCH",body:JSON.stringify(payload)});setEditingRegister(null);setMessage("Order register updated.");await refresh();}catch(e){setError(e instanceof Error?e.message:"Unable to update register");}finally{setBusy(false);}}
+  const [customer, setCustomer] = useState("");
+  const [product, setProduct] = useState("");
+  const [designs, setDesigns] = useState<{name:string; quantity:string; method:string; delivery:string; codes:string[]}[]>([]);
+  const quantity = designs.reduce((sum,d)=>sum+(Number(d.quantity)||0),0);
+  const [activeDesign,setActiveDesign]=useState(0);
+  function updateDesign(index:number, patch:Partial<(typeof designs)[number]>) {setDesigns(old=>old.map((d,i)=>i===index?{...d,...patch}:d));}
+  const [unit, setUnit] = useState("pieces");
+  const [priority, setPriority] = useState("normal");
+  const [delivery, setDelivery] = useState("");
+  const [selectedSteps, setSelectedSteps] = useState<string[]>([]);
+  const [mapView, setMapView] = useState(true);
+  const [filter, setFilter] = useState("all");
+  const [taskQuery, setTaskQuery] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [taskSort, setTaskSort] = useState("operation");
+  const [taskGroup, setTaskGroup] = useState("none");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const pendingOrder = useRef(navigationTarget?.orderId || "");
+  const [highlight, setHighlight] = useState(navigationTarget?.taskId || "");
+  const targetCard = useRef<HTMLDivElement>(null);
+  const refresh = useCallback(async () => {
+    try {
+      const orderData = await api<{ orders: Order[] }>("/orders");
+      setOrders(orderData.orders || []);
+      let remembered = "";
+      try { remembered = sessionStorage.getItem(selectionKey) || ""; } catch { /* Storage unavailable */ }
+      const available = orderData.orders || [];
+      const target = pendingOrder.current;
+      pendingOrder.current = "";
+      if (target && !available.some(o => o.id === target)) { setError("The requested production order is no longer available."); setHighlight(""); setTab("overview"); }
+      rememberOrder(target && available.some(o => o.id === target) ? target : available.some(o => o.id === remembered) ? remembered : department ? "" : available[0]?.id || "");
+      if (!admin) {
+        const queue = await api<{ tasks: Task[] }>("/my-tasks");
+        setMyTasks(queue.tasks || []);
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load production data"); }
+    finally { setLoading(false); }
+  }, [admin, department, selectionKey, rememberOrder]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!selectedId) { setDetails(null); setEvents([]); return; }
+    let live = true;
+    Promise.all([api<OrderDetails>(`/orders/${selectedId}`), api<{ events: HistoryEvent[] }>(`/orders/${selectedId}/history`)]).then(([d, h]) => {
+      if (live) { setDetails(d); setEvents(h.events || []); }
+    }).catch((e) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [selectedId, orders]);
+  useEffect(() => {
+    if (!admin) return;
+    api<{departments:{id:string;name:string}[]}>("/departments").then(d=>setDepartments(d.departments)).catch(e=>setCatalogError(e.message));
+    api<{ template: { is_active: boolean }; steps: TemplateStep[] }>("/template").then((d) => {
+      setTemplate(d.steps || []); setTemplateActive(Boolean(d.template?.is_active));
+      setSelectedSteps((old) => old.length ? old : (d.steps || []).filter((s) => s.is_required).map((s) => s.step_code));
+    }).catch((e) => setError(e.message));
+  }, [admin]);
+
+  useEffect(() => {
+    if (!highlight || loading || tab !== "tasks" || details?.order.id !== selectedId) return;
+    if (!details.tasks.some(t => t.id === highlight)) { setMessage("The requested operation is no longer available in this order."); setHighlight(""); return; }
+    const frame = requestAnimationFrame(() => targetCard.current?.scrollIntoView({block:"center", behavior:"smooth"}));
+    return () => cancelAnimationFrame(frame);
+  }, [highlight, loading, tab, details, selectedId]);
+  const tasks = (admin ? details?.tasks || [] : myTasks.filter((t) => t.order_id === selectedId)).filter(t => !department || t.department_name === department);
+  const departmentName = (t: Task) => t.department_name || "Not assigned";
+  const employeeName = (t: Task) => [t.first_name, t.last_name].filter(Boolean).join(" ") || "Not assigned";
+  const taskDepartments = Array.from(new Set(tasks.map(departmentName))).sort();
+  const taskValue = (t: Task, field: string) => field === "department" ? departmentName(t) : field === "employee" ? employeeName(t) : field === "status" ? label(t.status) : t.step_name;
+  const visibleTasks = tasks.filter(t => (filter === "all" || t.status === filter) && (departmentFilter === "all" || departmentName(t) === departmentFilter) && [t.step_name, departmentName(t), employeeName(t)].join(" ").toLowerCase().includes(taskQuery.trim().toLowerCase())).sort((a,b) => taskValue(a,taskSort).localeCompare(taskValue(b,taskSort)) || a.step_name.localeCompare(b.step_name));
+  const groupedTasks = new Map<string, Task[]>();
+  visibleTasks.forEach(t => { const key = taskValue(t, taskGroup); groupedTasks.set(key, [...(groupedTasks.get(key) || []), t]); });
+  const counts = useMemo(() => {
+    const all = (admin ? details?.tasks || [] : myTasks.filter(t => t.order_id === selectedId)).filter(t => !department || t.department_name === department);
+    return { ready: all.filter((t) => t.status === "ready").length, active: all.filter((t) => t.status === "in_progress").length, approval: all.filter((t) => t.status === "awaiting_approval").length, done: all.filter((t) => ["completed", "skipped"].includes(t.status)).length };
+  }, [admin, details, myTasks, department, selectedId]);
+
+  const ordered = useMemo(() => {
+    const pending = [...(details?.tasks || [])];
+    const result: Task[] = [];
+    const ids = new Set(pending.map(t => t.id));
+    const done = new Set<string>();
+    while (pending.length) {
+      const index = pending.findIndex(t => (details?.dependencies || []).filter(e => e.task_id === t.id).every(e => !ids.has(e.prerequisite_task_id) || done.has(e.prerequisite_task_id)));
+      if (index < 0) { result.push(...pending); break; }
+      const [task] = pending.splice(index, 1); result.push(task); done.add(task.id);
+    }
+    return result.filter(t => !department || t.department_name === department);
+  }, [details, department]);
+  const done = ordered.filter(t => ["completed", "skipped"].includes(t.status)).length;
+  const progress = ordered.length ? Math.round(done / ordered.length * 100) : 0;
+  const prerequisites = (t: Task) => (details?.dependencies || []).filter(e => e.task_id === t.id).map(e => details?.tasks.find(x => x.id === e.prerequisite_task_id)?.step_name || e.prerequisite_task_id);
+  const canAct = (t: Task) => admin || myTasks.some(x => x.id === t.id);
+  function taskActions(t: Task) {
+    return <div className="pi-stage-actions">{canAct(t) && t.status === "ready" && <button disabled={busy} onClick={() => void act(t, "start")}>Start task</button>}{canAct(t) && ["in_progress", "needs_correction"].includes(t.status) && <button disabled={busy} onClick={() => void act(t, "complete")}>Submit completion</button>}{admin && t.status === "awaiting_approval" && <button disabled={busy} onClick={() => void act(t, "review")}>Review</button>}</div>;
+  }
+  function operationContent(t:Task, external=false) {
+    if(external)return null;
+    return <div className="wg-operation-details nodrag nopan nowheel"><div><UserRound size={15}/><span>Assigned employee<strong>{[t.first_name,t.last_name].filter(Boolean).join(" ")||"Not assigned"}</strong></span></div><div><ShieldCheck size={15}/><span>Approval required<strong>{t.requires_approval?"Yes":"No"}</strong></span></div><section><small>PREREQUISITES</small>{prerequisites(t).map((name,i)=><p key={i}>{name}</p>)}{!prerequisites(t).length&&<p>None</p>}</section>{t.description&&<section><small>INSTRUCTIONS</small><p>{t.description}</p></section>}{t.completion_note&&<section><small>COMPLETION NOTE</small><p>{t.completion_note}</p></section>}{taskActions(t)}</div>;
+  }
+  
+function register(items: Task[]) {
+  return (
+    <div className="wg-operation-register oc-register">
+      {items.map(t => (
+        <div key={t.id} ref={t.id === highlight ? targetCard : undefined} style={t.id === highlight ? {outline:"2px solid #1463ff",outlineOffset:3,borderRadius:12,minWidth:0} : {display:"contents"}}>
+        <OperationCard
+          key={t.id}
+          task={t}
+          all={details?.tasks || tasks}
+          dependencies={details?.dependencies || []}
+          events={events}
+          actions={taskActions(t)}
+          scope={selectionKey}
+          admin={admin && details?.order.status === "active"}
+          onUpdated={refresh}
+        />
+        </div>
+      ))}
+
+      {!items.length && <p>No matching operations.</p>}
+    </div>
+  );
+}
+
+
+  async function act(task: Task, action: "start" | "complete" | "review") {
+    let body: object | undefined;
+    if (action === "complete") {
+      const note = window.prompt("Completion note (optional):", "");
+      if (note === null) return;
+      body = { note };
+    }
+    if (action === "review") {
+      const decision = window.confirm(`Approve ${task.step_name}?\nChoose Cancel to enter a rejection reason.`) ? "approved" : "rejected";
+      const comment = decision === "rejected" ? window.prompt("Reason for rejection (required):") : window.prompt("Approval comment (optional):", "");
+      if (comment === null || (decision === "rejected" && !comment.trim())) return;
+      body = { decision, comment };
+    }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await api(`/tasks/${task.id}/${action}`, { method: "PATCH", body: body ? JSON.stringify(body) : undefined });
+      setMessage(`${task.step_name}: action saved successfully.`);
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Action failed"); }
+    finally { setBusy(false); }
+  }
+
+  async function createOrder(event: FormEvent) {
+    event.preventDefault(); setError(""); setMessage("");
+    if (!designs.length || designs.some(d=>!d.name.trim()||!Number.isFinite(Number(d.quantity))||Number(d.quantity)<=0||!d.codes.length||d.codes.length>100)) {setError("Each design requires a name, positive quantity and 1–100 operations.");return;}
+    setBusy(true);
+    try {
+      const data = await api<{ order: Order }>("/orders", { method: "POST", body: JSON.stringify({
+        customer_name: customer, product_name: product, quantity: Number(quantity), unit, priority,
+        delivery_date: delivery || null, ...registerPayload(registerFields),
+        designs: designs.map(d=>({design_name:d.name.trim(),quantity:Number(d.quantity),unit,print_method:d.method || registerFields.print_method || null,delivery_date:d.delivery || delivery || null,selected_step_codes:d.codes})),
+      }) });
+      setShowCreate(false); setRegisterFields(emptyRegister()); setCustomer(""); setProduct(""); setDesigns([]);setActiveDesign(0); setDelivery("");
+      setMessage(`Production order ${data.order.order_number} created.`);
+      await refresh(); rememberOrder(data.order.id); setOrderQuery(""); setOrderStatus("all"); setTab("overview");
+    } catch (e) { setError(e instanceof Error ? e.message : "Order creation failed"); }
+    finally { setBusy(false); }
+  }
+
+  const departmentStudio = Boolean(department);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tab !== "workflow" || departmentStudio) return;
+    const root = workspaceRef.current;
+    if (!root) return;
+    root.scrollIntoView({block: "nearest"});
+    const resize = () => {
+      const top = Math.max(0, root.getBoundingClientRect().top);
+      root.style.setProperty("--pi-workspace-height", `${Math.max(240, window.innerHeight - top - 16)}px`);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    window.addEventListener("scroll", resize, true);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", resize, true);
+      root.style.removeProperty("--pi-workspace-height");
+    };
+  }, [tab, departmentStudio]);
+  if (departmentStudio) return <div className="pi-root">
+    {error && <div className="pi-alert pi-error" role="alert">{error}<button onClick={()=>setError("")}>×</button></div>}
+    {message && <div className="pi-alert pi-success" role="status">{message}<button onClick={()=>setMessage("")}>×</button></div>}
+    {loading ? <div className="pi-panel">Loading production data…</div> : !selectedId ? <div className="pi-panel pi-empty">Select a production order in Production Overview first.</div> : details?.order.id === selectedId ? <DepartmentStudio key={`${selectedId}-${department}`} department={department || ""} order={details.order} tasks={ordered} all={details.tasks} dependencies={details.dependencies} events={events} busy={busy} refresh={()=>void refresh()} renderActions={taskActions}/> : <div className="pi-panel">Loading selected order…</div>}
+  </div>;
+  return <div ref={workspaceRef} className={`pi-root ${department ? "pi-department-page" : ""} ${tab === "workflow" && mapView ? "pi-full-workflow" : ""}`}>
+    <div className="pi-toolbar"><div className="pi-tabs">{(["overview", "workflow", "tasks", "history"] as const).filter(item => !department || item !== "overview").map((item) => <button key={item} className={tab === item ? "active" : ""} onClick={() => {setHighlight(""); setTab(item);}}>{label(item)}</button>)}{department && <button type="button" onClick={() => void refresh()} disabled={busy}>↻ Refresh</button>}</div></div>
+    {error && <div className="pi-alert pi-error" role="alert">{error}<button onClick={() => setError("")}>×</button></div>}
+    {message && <div className="pi-alert pi-success" role="status">{message}<button onClick={() => setMessage("")}>×</button></div>}
+    {loading ? <div className="pi-panel">Loading production data…</div> : department && !selectedId ? <div className="pi-panel pi-empty">Select a production order in Production Overview first.</div> : <>
+      {tab === "overview" && <section className="pi-panel pi-order-register">
+        <div className="pi-panel-head"><div><span className="pi-eyebrow">PRODUCTION REGISTER</span><h3>Production orders</h3></div><span className="pi-muted">{visibleOrders.length} of {orders.length} orders</span></div>
+        <div className="pi-register-tools"><label className="pi-register-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search production orders" placeholder="Search NLP, OT, PO, customer, product or owner…" value={orderQuery} onChange={e => setOrderQuery(e.target.value)}/>{orderQuery && <button type="button" aria-label="Clear search" onClick={() => setOrderQuery("")}>×</button>}</label>
+        <div className="pi-register-filters" role="group" aria-label="Order status">{["all", "active", "completed"].map(status => <button type="button" key={status} aria-pressed={orderStatus === status} className={orderStatus === status ? "active" : ""} onClick={() => setOrderStatus(status)}>{status === "all" ? "All orders" : label(status)} <span>{status === "all" ? orders.length : orders.filter(o => o.status === status).length}</span></button>)}</div></div>
+        <div className="pi-register-columns"><span>Order / Product / Customer</span><span>Progress</span><span>Delivery / Priority</span><span>Status</span></div>
+        <div className="pi-order-list">{visibleOrders.map(o => <button type="button" key={o.id} aria-pressed={selectedId === o.id} className={`pi-order-card pi-register-row ${selectedId === o.id ? "selected" : ""}`} onClick={() => { setHighlight(""); if(o.id !== selectedId) { setDetails(null); setEvents([]); } rememberOrder(o.id); }}><div className="pi-register-identity"><small>{o.nlp_number ? `NLP ${o.nlp_number} · ` : ""}{o.order_number}</small><strong>{o.product_name}</strong><span>{o.customer_name}</span><small>{[o.print_method,o.owner_name,o.current_stage,o.current_action].filter(Boolean).join(" · ") || "Register details not set"}</small>{selectedId === o.id && <small className="pi-register-selected">✓ Selected order</small>}</div><div className="pi-progress-wrap"><strong>{percentage(o)}%</strong><div className="pi-progress"><span style={{width: `${percentage(o)}%`}}/></div><small>{o.completed_tasks || 0}/{o.total_tasks || 0} operations</small></div><div className="pi-register-delivery"><strong>{dateText(o.delivery_date)}</strong><small>{label(o.priority || "normal")} priority</small></div><span className={`pi-status pi-${o.status}`}>{label(o.status)}</span></button>)}</div>
+        {selectedId && orders.some(o=>o.id===selectedId) && (()=>{const o=orders.find(o=>o.id===selectedId)!;return <div className="pi-panel" style={{marginTop:12}}><div className="pi-panel-head"><h3>Selected order · NLP register</h3>{admin&&["draft","active","on_hold"].includes(o.status)&&<button type="button" className="pi-button pi-outline" disabled={busy} onClick={()=>openRegisterEdit(o)}>Edit register</button>}</div><div className="pi-form-grid">{[["NLP number",o.nlp_number],["Order date",dateText(o.order_date)],["Customer OT",o.customer_ot_number],["Customer PO",o.customer_po_number],["Print method",o.print_method],["Source",o.order_source],["Owner",o.owner_name],["Current stage",o.current_stage],["Current action",o.current_action]].map(([name,value])=><div key={name}><small>{name}</small><div><strong>{value||"Not set"}</strong></div></div>)}</div></div>;})()}
+        {!visibleOrders.length && <div className="pi-empty">{orders.length ? "No orders match your search or status filter." : "No production orders available for your account."}</div>}
+      </section>}
+      {!department && tab === "overview" && <div style={{marginTop: 18}}>
+    {!department && tab === "overview" && <div className="pi-hero"><div><span className="pi-eyebrow">WORKGUARD 360 / LIVE OPERATIONS</span><h2>{department || "Production Control Tower"} <span className="pi-pulse" /></h2><p>{admin ? "Monitor orders, coordinate workflows and review production work." : "Your department queue, active operations and production progress."}</p></div><div className="pi-hero-actions"><button className="pi-button pi-outline" onClick={() => void refresh()} disabled={busy}>↻ Refresh</button>{admin && !department && <button className="pi-button pi-primary" onClick={() => {setCatalogError("");setError("");setAdding(false);if(!designs.length){setDesigns([{name:"",quantity:"1",method:"",delivery:"",codes:[...selectedSteps]}]);setActiveDesign(0);}setShowCreate(true);}}>+ New production order</button>}</div></div>}
+    {!department && tab === "overview" && <div className="pi-metrics"><div><span>Order progress</span><strong>{progress}%</strong><small>{done} of {ordered.length} operations</small></div><div><span>Ready to start</span><strong>{counts.ready}</strong><small>Available operations</small></div><div><span>In progress</span><strong>{counts.active}</strong><small>Operations underway</small></div><div><span>Awaiting approval</span><strong>{counts.approval}</strong><small>Pending Admin review</small></div></div>}
+      </div>}
+      {tab === "workflow" && <section className="pi-panel pi-tower"><div className="pi-panel-head"><div><span className="pi-eyebrow">INTERACTIVE OPERATIONS</span><h3>{department ? "Department workflow" : details?.order.product_name || "Select an order"}</h3><p>{done} of {ordered.length} operations finished · Drag, pan or zoom to explore</p></div><div className="pi-view-switch"><button className={mapView?"active":""} onClick={()=>setMapView(true)}>Workflow</button><button className={!mapView?"active":""} onClick={()=>setMapView(false)}>List</button></div></div>{details&&<>{mapView?(!department?<RadialProduction key={selectedId} tasks={details.tasks} dependencies={details.dependencies} render={operationContent}/>:<ReactFlowProvider key={`${selectedId}-${department||"all"}`}><WorkflowCanvas items={ordered} all={details.tasks} dependencies={details.dependencies} render={operationContent}/></ReactFlowProvider>):register(ordered)}</>}</section>}
+      {tab === "tasks" && <section className="pi-panel pi-task-workspace">
+        <div className="pi-panel-head"><div><span className="pi-eyebrow">TASK WORKSPACE</span><h3>{admin ? `Order operations${details?.order.id === selectedId ? ` — ${details.order.product_name}` : ""}` : "My department tasks"}</h3></div><span className="pi-muted">{visibleTasks.length} of {tasks.length} operations</span></div>
+        <div className="pi-task-tools">
+          <label className="pi-task-search"><span>Search jobs</span><div><Search size={16}/><input type="search" placeholder="Operation, department or employee…" value={taskQuery} onChange={e=>setTaskQuery(e.target.value)}/></div></label>
+          <label>Department<select className="pi-filter" value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option>{taskDepartments.map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+          <label>Status<select className="pi-filter" value={filter} onChange={e=>setFilter(e.target.value)}>{["all", "ready", "in_progress", "awaiting_approval", "needs_correction", "blocked", "completed", "skipped"].map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
+          <label>Sort by<select className="pi-filter" value={taskSort} onChange={e=>setTaskSort(e.target.value)}>{["operation","department","employee","status"].map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
+          <label>Group by<select className="pi-filter" value={taskGroup} onChange={e=>setTaskGroup(e.target.value)}>{["none","department","status","employee"].map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
+          <button type="button" className="pi-button pi-outline" onClick={()=>{setTaskQuery("");setDepartmentFilter("all");setFilter("all");setTaskSort("operation");setTaskGroup("none");}}>Reset</button>
+        </div>
+        {!visibleTasks.length || taskGroup === "none" ? register(visibleTasks) : Array.from(groupedTasks.entries()).sort(([a],[b])=>a.localeCompare(b)).map(([name,items])=><section className="pi-task-group" key={name}><h4>{name} <small>{items.length} operations</small></h4>{register(items)}</section>)}
+      </section>}
+      {tab === "history" && <div className="pi-panel"><div className="pi-panel-head"><div><span className="pi-eyebrow">AUDIT TRAIL</span><h3>Production activity</h3></div></div>{events.filter(e => !department || ordered.some(t => t.id === e.task_id)).length ? <div className="pi-history">{events.filter(e => !department || ordered.some(t => t.id === e.task_id)).map((event) => <div key={event.id}><span className="pi-history-dot" /><div><strong>{label(event.action)}</strong><p>{event.previous_status ? `${label(event.previous_status)} → ` : ""}{event.new_status ? label(event.new_status) : "Event recorded"}</p></div><time>{new Date(event.created_at).toLocaleString()}</time></div>)}</div> : <div className="pi-empty">No activity recorded for this order.</div>}</div>}
+    </>}
+    {editingRegister && admin && <div className="pi-modal-backdrop"><div className="pi-modal" role="dialog" aria-modal="true" aria-label="Edit NLP register"><div className="pi-panel-head"><h3>Edit register · {editingRegister.order_number}</h3><button type="button" className="pi-close" disabled={busy} onClick={()=>setEditingRegister(null)}>×</button></div><form onSubmit={saveRegister}>{ownerError&&<p role="alert">{ownerError}</p>}{error&&<p role="alert">{error}</p>}<RegisterInputs fields={editFields} change={(key,value)=>setEditFields(old=>({...old,[key]:value}))} employees={registerEmployees} disabled={busy}/><div className="pi-modal-actions"><button type="button" className="pi-button pi-outline" disabled={busy} onClick={()=>setEditingRegister(null)}>Cancel</button><button type="submit" className="pi-button pi-primary" disabled={busy}>{busy?"Saving…":"Save register"}</button></div></form></div></div>}
+    {showCreate && admin && <div className="pi-modal-backdrop" onClick={() => setShowCreate(false)}><div className="pi-modal" role="dialog" aria-modal="true" aria-label="New production order" onClick={(e) => e.stopPropagation()}><div className="pi-panel-head"><h3>New production order</h3><button className="pi-close" onClick={() => setShowCreate(false)}>×</button></div><form onSubmit={(e) => void createOrder(e)}><div className="pi-form-grid"><label>Customer name<input required value={customer} onChange={(e) => setCustomer(e.target.value)} /></label><label>Product name<input required value={product} onChange={(e) => setProduct(e.target.value)} /></label><label>Total quantity<input readOnly value={quantity} /></label><label>Unit<input value={unit} onChange={(e) => setUnit(e.target.value)} /></label><label>Priority<select value={priority} onChange={(e) => setPriority(e.target.value)}><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label><label>Delivery date<input type="date" value={delivery} onChange={(e) => setDelivery(e.target.value)} /></label></div>{ownerError&&<p role="alert">{ownerError}</p>}<RegisterInputs fields={registerFields} change={(key,value)=>setRegisterFields(old=>({...old,[key]:value}))} employees={registerEmployees} disabled={busy}/><div style={{display:"grid",gap:12,margin:"16px 0"}}>{designs.map((d,i)=><fieldset key={i} disabled={busy} style={{border:"1px solid #cbdcf2",borderRadius:12,padding:12}}><legend>Design {registerFields.nlp_number || "NLP"}-{String(i+1).padStart(2,"0")}</legend><div className="pi-form-grid"><label>Design name<input required value={d.name} onChange={e=>updateDesign(i,{name:e.target.value})}/></label><label>Quantity<input required type="number" min="0" step="any" value={d.quantity} onChange={e=>updateDesign(i,{quantity:e.target.value})}/></label><label>Print method<select value={d.method} onChange={e=>updateDesign(i,{method:e.target.value})}><option value="">Use order method</option><option value="OP">OP</option><option value="DP">DP</option><option value="WL">WL</option></select></label><label>Delivery date<input type="date" value={d.delivery} onChange={e=>updateDesign(i,{delivery:e.target.value})}/></label></div><div className="pi-catalog-head"><button type="button" onClick={()=>setActiveDesign(i)}>{activeDesign===i?"Editing operations":"Edit operations"} ({d.codes.length})</button><button type="button" disabled={designs.length===1} onClick={()=>{setDesigns(old=>old.filter((_,j)=>j!==i));setActiveDesign(0);}}>Remove design</button></div></fieldset>)}<button type="button" className="pi-button pi-outline" disabled={busy||designs.length>=100} onClick={()=>{setActiveDesign(designs.length);setDesigns(old=>[...old,{name:"",quantity:"1",method:"",delivery:"",codes:[...selectedSteps]}]);}}>+ Add Design</button></div><div className="pi-catalog-head"><h4>Design {String(activeDesign+1).padStart(2,"0")} — Workflow operations <small>{designs[activeDesign]?.codes.length || 0} / {template.length} selected</small></h4><div><button type="button" disabled={busy} onClick={()=>updateDesign(activeDesign,{codes:template.map(s=>s.step_code)})}>Select all</button><button type="button" disabled={busy} onClick={()=>updateDesign(activeDesign,{codes:[]})}>Clear all</button><button type="button" disabled={busy} onClick={()=>setAdding(v=>!v)}>+ Add operation</button></div></div>{catalogError&&<p role="alert" className="pi-warning">{catalogError}</p>}{error&&<p role="alert" className="pi-warning">{error}</p>}{adding&&<div className="pi-catalog-add"><input aria-label="Operation name" placeholder="Operation name" maxLength={200} value={newName} onChange={e=>setNewName(e.target.value)}/><select aria-label="Department" value={newDepartment} onChange={e=>setNewDepartment(e.target.value)}><option value="">Select department</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select><select aria-label="Prerequisite" value={newParent} onChange={e=>setNewParent(e.target.value)}><option value="">No prerequisite (ready immediately)</option>{template.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><button type="button" disabled={busy||!newName.trim()||!newDepartment} onClick={()=>void addOperation()}>Save operation</button></div>}<div className="pi-step-list pi-catalog-list">{template.map(s=><div className="pi-catalog-item" key={s.id}><label><input type="checkbox" checked={Boolean(designs[activeDesign]?.codes.includes(s.step_code))} disabled={busy} onChange={e=>{const codes=designs[activeDesign]?.codes||[];updateDesign(activeDesign,{codes:e.target.checked?[...codes,s.step_code]:codes.filter(x=>x!==s.step_code)});}}/><span title={s.name}>{s.name}</span></label><button type="button" disabled={busy} aria-label={`Delete ${s.name}`} title={`Remove ${s.name}`} onClick={()=>void deleteOperation(s)}>×</button></div>)}</div>{!templateActive && <p className="pi-warning">Workflow template is inactive. The backend will reject new orders until it is activated.</p>}<div className="pi-modal-actions"><button type="button" className="pi-button pi-outline" onClick={() => setShowCreate(false)}>Cancel</button><button type="submit" className="pi-button pi-primary" disabled={busy || !templateActive || designs.some(d=>!d.codes.length)||!designs.length}>{busy ? "Creating…" : "Create order"}</button></div></form></div></div>}
+  </div>;
+}

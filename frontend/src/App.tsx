@@ -1,10 +1,11 @@
-
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
+import NotificationCenter from "./components/NotificationCenter";
 import EmployeeSummary from "./components/EmployeeSummary";
 import EmployeeForm from "./components/EmployeeForm";
 import EmployeeTable from "./components/EmployeeTable";
+import SearchableSelect from "./components/SearchableSelect";
 import AttendanceCalendar from "./components/AttendanceCalendar";
 import LeaveManagement from "./components/LeaveManagement";
 import CompanyHolidayManager from "./components/CompanyHolidayManager";
@@ -12,6 +13,11 @@ import UserAccountManager from "./components/UserAccountManager";
 import AccountProfile from "./components/AccountProfile";
 import Employment from "./components/Employment";
 import Settings from "./components/Settings";
+import EmployeeDashboard from "./components/EmployeeDashboard";
+import EmployeeProductionStudio from "./components/EmployeeProductionStudio";
+import ProductionIntelligence from "./components/ProductionIntelligence";
+
+import FiveSManagement from "./components/FiveSManagement";
 
 import Login from "./components/Login";
 import type { LoggedInUser } from "./components/Login";
@@ -27,8 +33,52 @@ import type {
 } from "./types/employee";
 
 import "./App.css";
+import "./WorkGuardModern.css";
+import "./ProductionNavigation.css";
+import "./AccountMenuUpgrade.css";
 
 const API_URL = "http://localhost:4000/api/employees";
+
+const productionDepartments = [
+  ["overview", "Production Overview", "◈"],
+  ["sales", "Sales", "↗"],
+  ["design", "Artwork", "✎"],
+  ["sampling", "Sample & Approval", "◇"],
+  ["planning", "Planning", "▤"],
+  ["procurement", "Purchase & Materials", "▣"],
+  ["printing", "Printing", "▧"],
+  ["finishing", "In-House", "✂"],
+  ["quality", "Quality Checking", "✓"],
+  ["dispatch", "Packing & Delivery", "▰"],
+  ["accounts", "Accounts", "▥"],
+];
+
+const sidebarIcons: Record<string, string> = {
+  "employees": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-4 M16 3a4 4 0 0 1 0 8",
+  "attendance": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 6v6l4 2",
+  "leave": "M3 5h18v16H3z M3 10h18 M7 2v6 M17 2v6 M8 15h3 M14 15h3",
+  "fiveS": "M12 2l9 4v6c0 5-5 8-9 10-4-2-9-5-9-10V6z M8 12l3 3 5-6",
+  "holidays": "M3 9v6h4l12 5V4L7 9z M7 15l2 6",
+  "production": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  "production-sales": "M3 18l7-7 4 4 7-9 M15 6h6v6",
+  "production-design": "M12 3l9 9-9 9-9-9z M12 3v9l-9 0 M12 12l9 0 M12 12v9",
+  "production-sampling": "M9 3h6 M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3 M7 15h10",
+  "production-planning": "M5 5h14v16H5z M9 3h6v4H9z M9 11h6 M9 15h6",
+  "production-procurement": "M2 3h3l3 13h11l3-10H6 M9 21h.01 M18 21h.01",
+  "production-printing": "M6 8V3h12v5 M6 17H3V9h18v8h-3 M6 14h12v7H6z M17 11h1",
+  "production-finishing": "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M8 8l13 13 M8 16L21 3",
+  "production-quality": "M12 2l9 4v6c0 5-5 8-9 10-4-2-9-5-9-10V6z M8 12l3 3 5-6",
+  "production-dispatch": "M2 5h12v13H2z M14 9h4l4 5v4h-8 M7 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+  "production-accounts": "M5 3h14v18H5z M8 7h8 M8 11h1 M15 11h1 M8 15h1 M15 15h1 M8 18h1 M15 18h1",
+  "accounts": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2 M17 4l2 2 3-3",
+  "profile": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M5 19a7 7 0 0 1 14 0",
+  "employment": "M3 7h18v14H3z M8 7V3h8v4 M3 12h18 M10 12v3h4v-3",
+  "settings": "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2"
+};
+
+function SidebarIcon({ id }: { id: string }) {
+  return <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={sidebarIcons[id] || sidebarIcons.production} /></svg>;
+}
 
 function App() {
   const [token, setToken] = useState<string | null>(() => getToken());
@@ -54,7 +104,63 @@ function App() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [activePage, setActivePage] = useState("dashboard");
+  const [jobTarget, setJobTarget] = useState<{orderId: string | null; taskId: string | null; taken: boolean; version: number} | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+
+const accountRef = useRef<HTMLDivElement>(null);
+const accountButton = useRef<HTMLButtonElement>(null);
+
+useEffect(() => {
+  if (!accountOpen) return;
+
+  const outside = (event: PointerEvent) => {
+    if (!accountRef.current?.contains(event.target as Node)) {
+      setAccountOpen(false);
+    }
+  };
+
+  const escape = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      setAccountOpen(false);
+      accountButton.current?.focus();
+    }
+  };
+
+  document.addEventListener("pointerdown", outside);
+  document.addEventListener("keydown", escape);
+
+  return () => {
+    document.removeEventListener("pointerdown", outside);
+    document.removeEventListener("keydown", escape);
+  };
+}, [accountOpen]);
+
+useEffect(() => {
+  setAccountOpen(false);
+}, [activePage, sidebarCollapsed, token]);
+  const [productionExpanded, setProductionExpanded] = useState(true);
+  const [navQuery, setNavQuery] = useState("");
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault(); setSidebarCollapsed(false);
+        requestAnimationFrame(() => document.getElementById("wg-nav-search")?.focus());
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  // The root URL is always the login screen, even with a saved session.
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const syncPath = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", syncPath);
+    return () => window.removeEventListener("popstate", syncPath);
+  }, []);
 
   const isAdmin = user?.role === "admin";
 
@@ -62,6 +168,10 @@ function App() {
     saveAuth(newToken, loggedInUser);
     setToken(newToken);
     setUser(loggedInUser);
+    window.history.pushState({}, "", "/dashboard");
+    setPathname("/dashboard");
+    
+    setJobTarget(null); setActivePage("dashboard");
     setLoading(true);
     setError("");
   };
@@ -70,13 +180,16 @@ function App() {
     clearAuth();
     setToken(null);
     setUser(null);
+    window.history.replaceState({}, "", "/");
+    setPathname("/");
     setEmployees([]);
     setLoading(false);
     setShowForm(false);
     setEditingId(null);
     setError("");
     setSuccess("");
-    setActivePage("dashboard");
+    
+    setJobTarget(null); setActivePage("dashboard");
   };
 
   const fetchEmployees = useCallback(async () => {
@@ -255,41 +368,29 @@ function App() {
     }
   }
 
-  async function handleDelete(id: string) {
-    if (!isAdmin) return;
-
-    setError("");
-    setSuccess("");
-
-    try {
-      const response = await fetch(`${API_URL}/${id}`, {
-        method: "DELETE",
-        headers: authHeaders(),
-      });
-
-      const data: { message?: string } = await response.json();
-
-      if (response.status === 401) {
-        handleLogout();
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to delete employee.");
-      }
-
-      if (editingId === id) {
-        handleCancel();
-      }
-
-      setSuccess("Employee deleted successfully!");
-      await fetchEmployees();
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Could not delete employee."
-      );
-    }
+async function handleDelete(id: string): Promise<void> {
+  if (!isAdmin) throw new Error("Admin access required.");
+  setError("");
+  setSuccess("");
+  try {
+    const response = await fetch(`${API_URL}/${id}`, {
+      method: "DELETE",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmation: "DELETE" }),
+    });
+    const data: { message?: string } = await response.json();
+    if (response.status === 401) { handleLogout(); throw new Error("Session expired."); }
+    if (!response.ok) throw new Error(data.message || "Failed to delete employee.");
+    if (editingId === id) handleCancel();
+    setSuccess("Employee and linked records permanently deleted.");
+    await fetchEmployees();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not delete employee.";
+    setError(message);
+    throw err; // Keep modal open on failure
   }
+}
+
 
   async function handleStatusChange(
     id: string,
@@ -367,27 +468,43 @@ function App() {
     }
   }
 
-  if (!token || !user) {
+  // Visiting "/" always displays Login; protected pages require a session.
+  if (pathname === "/" || !token || !user) {
     return <Login onLogin={handleLogin} />;
   }
 
   const navigation = [
+    ...(!isAdmin ? [{id:"dashboard",label:"Dashboard",icon:"◈",group:"WORKSPACE"}] : []),
     ...(isAdmin ? [{ id: "employees", label: "Employees", icon: "♙", group: "WORKSPACE" }] : []),
     { id: "attendance", label: "Attendance", icon: "◷", group: "WORKSPACE" },
     { id: "leave", label: "PTO", icon: "▤", group: "WORKSPACE" },
+    { id: "fiveS", label: "5S Policy", icon: "✦", group: "WORKSPACE" },
     { id: "holidays", label: "Announcements", icon: "▣", group: "WORKSPACE" },
+    ...(isAdmin ? productionDepartments.map(([id, label, icon]) => ({
+      id: id === "overview" ? "production" : `production-${id}`,
+      label, icon, group: "PRODUCTION MANAGEMENT",
+    })) : [{id:"my-production",label:"My Production",icon:"◈",group:"PRODUCTION MANAGEMENT"}]),
     ...(isAdmin ? [{ id: "accounts", label: "User Accounts", icon: "♧", group: "ADMINISTRATION" }] : []),
-    { id: "profile", label: "My Profile", icon: "◎", group: "PERSONAL" },
-    { id: "employment", label: "Employment", icon: "▣", group: "PERSONAL" },
-    { id: "settings", label: "Settings", icon: "⚙", group: "PERSONAL" },
+   
   ];
 
+  const visibleNavigation = navigation.filter(item => `${item.label} ${item.group}`.toLowerCase().includes(navQuery.trim().toLowerCase()));
   const pageTitles: Record<string, { title: string; description: string }> = {
+    "my-production": {title:"My Production Workspace",description:"Your authorized production jobs and department queue."},
     dashboard: { title: "Overview", description: "Your workforce at a glance." },
+  production: {
+  title: "Production Intelligence",
+  description: "Monitor orders, manage workflows and track production operations.",
+},
+fiveS: {
+  title: "5S Policy",
+  description: "Assign, complete and verify workplace responsibilities.",
+},
+
     employees: { title: "Employee Directory", description: "Manage your people, teams and employment details." },
     attendance: { title: "Attendance", description: "Daily attendance, work hours and attendance reports." },
     leave: {
-  title: "PTO (Paid Time Off)",
+  title: "Paid Time Off",
   description: "Apply for leave and manage paid time off.",
 },
     holidays: { title: "Announcements", description: "Company announcements and important dates." },
@@ -397,7 +514,12 @@ function App() {
     settings: { title: "Settings", description: "Manage your account settings and password." },
   };
 
-  const activeMeta = pageTitles[activePage] ?? pageTitles.dashboard;
+  const selectedProduction = activePage.startsWith("production-")
+    ? productionDepartments.find(([id]) => id !== "overview" && activePage === `production-${id}`)
+    : undefined;
+  const activeMeta = selectedProduction
+    ? { title: selectedProduction[1], description: "Production department workspace" }
+    : pageTitles[activePage] ?? pageTitles.dashboard;
   const activeEmployees = employees.filter((employee) => employee.employment_status === "active").length;
   const onLeaveEmployees = employees.filter((employee) => employee.employment_status === "on_leave").length;
   const inactiveEmployees = employees.filter((employee) => employee.employment_status === "inactive").length;
@@ -406,64 +528,213 @@ function App() {
     <div className={`wg-layout ${sidebarCollapsed ? "wg-sidebar-collapsed" : ""}`}>
       <aside className="wg-sidebar">
         <div className="wg-brand">
-          <div className="wg-brand-mark">W</div>
+          <div className="wg-brand-mark"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="m9 12 2 2 4-5"/></svg></div>
           <div className="wg-brand-copy">
             <strong>WorkGuard <span>360</span></strong>
-            <small>WORKFORCE MANAGEMENT</small>
+            <small>ENTERPRISE OPERATING SYSTEM</small>
           </div>
-          <button className="wg-collapse-button" type="button" onClick={() => setSidebarCollapsed((value) => !value)} aria-label="Toggle sidebar">
-            {sidebarCollapsed ? "›" : "‹"}
+          <button className="wg-collapse-button" type="button" onClick={() => setSidebarCollapsed(value => !value)} aria-label="Toggle sidebar" aria-expanded={!sidebarCollapsed}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d={sidebarCollapsed ? "m13 9 3 3-3 3" : "m16 9-3 3 3 3"}/></svg>
           </button>
         </div>
 
        
+        <div className="wg-command-search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <input id="wg-nav-search" aria-label="Search navigation" placeholder="Find a workspace…" value={navQuery} onChange={e => setNavQuery(e.target.value)} onKeyDown={e => { if(e.key === "Escape") setNavQuery(""); if(e.key === "Enter" && visibleNavigation.length === 1) {setJobTarget(null); setActivePage(visibleNavigation[0].id); setShowForm(false); setError(""); setSuccess(""); setNavQuery("");} }} />
+          {navQuery ? <button type="button" aria-label="Clear search" onClick={() => setNavQuery("")}>×</button> : <kbd>Ctrl K</kbd>}
+        </div>
         <nav className="wg-navigation" aria-label="Main navigation">
-          {navigation.map((item, index) => (
-            <div key={item.id}>
-              {item.group !== (navigation[index - 1]?.group) && item.id !== "dashboard" && (
-                <div className="wg-nav-group-label">{item.group}</div>
-              )}
-              <button
-                type="button"
-                className={`wg-nav-item ${activePage === item.id ? "active" : ""}`}
-                onClick={() => { setActivePage(item.id); setShowForm(false); setError(""); setSuccess(""); }}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                <span className="wg-nav-icon">{item.icon}</span>
-                <span className="wg-nav-label">{item.label}</span>
-                {activePage === item.id && <span className="wg-nav-active-dot" />}
-              </button>
-            </div>
-          ))}
+          {visibleNavigation.length === 0 && <div className="wg-nav-empty">No matching workspaces</div>}
+          {visibleNavigation.map((item, index) => {
+            const isProduction = item.group === "PRODUCTION MANAGEMENT";
+            const firstInGroup = item.group !== visibleNavigation[index - 1]?.group;
+            return (
+              <div key={item.id} className="wg-inline-nav-entry">
+                {firstInGroup && (isProduction ? (
+                  <button type="button" className="wg-production-section-toggle"
+                    aria-expanded={productionExpanded || !!navQuery.trim()}
+                    aria-label="Toggle Production Management departments"
+                    onClick={() => setProductionExpanded(value => !value)}>
+                    <span>{isAdmin ? "Production Management" : "My Production"}</span>
+                    <span aria-hidden="true">{productionExpanded ? "⌄" : "›"}</span>
+                  </button>
+                ) : <button type="button" className="wg-command-group" aria-expanded={!closedGroups.includes(item.group) || !!navQuery.trim()} onClick={() => setClosedGroups(groups => groups.includes(item.group) ? groups.filter(g => g !== item.group) : [...groups, item.group])}><span>{item.group}</span><span aria-hidden="true">{closedGroups.includes(item.group) ? "›" : "⌄"}</span></button>)}
+                {(navQuery.trim() || (isProduction ? productionExpanded : !closedGroups.includes(item.group))) && (
+                  <button type="button"
+                    className={`wg-nav-item ${isProduction ? "wg-department-nav-item" : ""} ${activePage === item.id ? "active" : ""}`}
+                    aria-current={activePage === item.id ? "page" : undefined}
+                    aria-label={item.label} title={item.label}
+                    onClick={() => { setJobTarget(null); setActivePage(item.id); setNavQuery(""); if(isProduction) setProductionExpanded(true); else setClosedGroups(groups => groups.filter(g => g !== item.group)); setShowForm(false); setError(""); setSuccess(""); }}>
+                    <span className="wg-nav-icon" aria-hidden="true"><SidebarIcon id={item.id} /></span>
+                    <span className="wg-nav-label">{item.label}</span>
+                    {activePage === item.id && <span className="wg-nav-active-dot" />}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
-        <div className="wg-sidebar-footer">
-          <div className="wg-connection-indicator"><span className={apiConnected ? "online" : "offline"} />{!sidebarCollapsed && (apiConnected ? "System connected" : "Connection unavailable")}</div>
-          <button type="button" className="wg-user-mini" onClick={() => setActivePage("profile")}>
-            <span className="wg-avatar">{(user.username || "U").slice(0, 1).toUpperCase()}</span>
-            <span className="wg-user-mini-copy"><strong>{user.username}</strong><small>{isAdmin ? "Administrator" : "Employee"}</small></span>
-            <span className="wg-user-menu-dots">···</span>
-          </button>
-          <button type="button" className="wg-logout-button" onClick={handleLogout}>↪ <span>Sign out</span></button>
+
+          
+<div
+  className="wg-sidebar-footer wg-account-footer"
+  ref={accountRef}
+>
+  <button
+    ref={accountButton}
+    type="button"
+    className="wg-user-mini wg-account-trigger"
+    aria-label="Account options"
+    aria-expanded={accountOpen}
+    aria-controls={accountOpen ? "wg-account-panel" : undefined}
+    onClick={() => setAccountOpen(value => !value)}
+  >
+    <span className="wg-avatar">
+      {(user.username || "U").slice(0, 1).toUpperCase()}
+    </span>
+
+    <span className="wg-user-mini-copy">
+      <strong>{user.username}</strong>
+      <small>
+        {isAdmin ? "Administrator" : "Employee"}
+      </small>
+    </span>
+
+    <span
+      className="wg-user-menu-dots"
+      aria-hidden="true"
+    >
+      ···
+    </span>
+  </button>
+
+  {accountOpen && (
+    <div
+      id="wg-account-panel"
+      className="wg-account-panel"
+      role="group"
+      aria-label="Account options"
+    >
+      <div className="wg-account-heading">
+        <span className="wg-account-avatar">
+          {(user.username || "U").slice(0, 1).toUpperCase()}
+        </span>
+
+        <div>
+          <strong>{user.username}</strong>
+          <small>
+            {isAdmin ? "Administrator" : "Employee"}
+          </small>
         </div>
+      </div>
+
+      <div className="wg-account-links">
+        {[
+          {
+            id: "profile",
+            label: "My Profile"
+          },
+          ...(!isAdmin
+            ? [
+                {
+                  id: "employment",
+                  label: "Employment"
+                }
+              ]
+            : []),
+          {
+            id: "settings",
+            label: "Settings"
+          }
+        ].map(item => (
+          <button
+            key={item.id}
+            type="button"
+            className={
+              activePage === item.id ? "selected" : ""
+            }
+            aria-current={
+              activePage === item.id ? "page" : undefined
+            }
+            onClick={() => {
+              setAccountOpen(false);
+              setJobTarget(null);
+              setActivePage(item.id);
+              setNavQuery("");
+              setShowForm(false);
+              setError("");
+              setSuccess("");
+            }}
+          >
+            <SidebarIcon id={item.id} />
+
+            <span>{item.label}</span>
+
+            <span
+              className="wg-account-arrow"
+              aria-hidden="true"
+            >
+              ›
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="wg-account-exit">
+        <button
+          type="button"
+          onClick={() => {
+            setAccountOpen(false);
+            handleLogout();
+          }}
+        >
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 17l5-5-5-5M15 12H3M14 3h7v18h-7" />
+          </svg>
+
+          <span>Sign out</span>
+        </button>
+      </div>
+    </div>
+  )}
+</div>
+
+
       </aside>
 
       <main className="wg-main">
-        <div className="wg-topbar">
-          <div className="wg-breadcrumb"><span>WorkGuard 360</span><b>/</b><strong>{activeMeta.title}</strong></div>
-          <div className="wg-topbar-right"><span className="wg-date-label">People · Attendance · Operations</span><span className="wg-topbar-avatar">{(user.username || "U").slice(0, 1).toUpperCase()}</span></div>
+        <div className="wg-topbar wg-topbar-crystal">
+          <div className="wg-topbar-left">
+            <NotificationCenter key={token} onOpenProduction={(notice) => { setJobTarget(previous => ({orderId: notice.order_id, taskId: notice.task_id, taken: notice.notification_type === "job_taken", version: (previous?.version ?? 0) + 1})); setActivePage(isAdmin ? "production" : "my-production"); setProductionExpanded(true); setNavQuery(""); setShowForm(false); setError(""); setSuccess(""); }} />
+            
+          </div>
         </div>
 
         <div className="wg-page-content">
-          <div className="wg-page-heading">
+          {activePage !== "attendance" && activePage !== "leave" && (
+  <div className="wg-page-heading">
             <div><div className="wg-eyebrow">{isAdmin ? "ADMIN CONSOLE" : "EMPLOYEE PORTAL"}</div><h1>{activeMeta.title}</h1><p>{activeMeta.description}</p></div>
             {activePage === "employees" && isAdmin && <button className="add-employee-button wg-primary-action" onClick={toggleForm} type="button">{showForm ? "Cancel" : "+ Add Employee"}</button>}
-          </div>
+           </div>
+)}
 
           {error && activePage !== "employees" && <p className="error-message wg-global-message">{error}</p>}
           {success && activePage !== "employees" && <p className="success-message wg-global-message">{success}</p>}
 
-          {activePage === "dashboard" && (
+          {activePage === "dashboard" && !isAdmin && <EmployeeDashboard user={user} onNavigate={page => {setJobTarget(null);setActivePage(page);}} onJob={id => {setJobTarget(previous => ({orderId:null,taskId:id,taken:false,version:(previous?.version ?? 0)+1}));setActivePage("my-production");}} />}
+          {activePage === "dashboard" && isAdmin && (
             <>
               <section className="wg-welcome-panel">
                 <div><span className="wg-welcome-kicker">YOUR WORKSPACE</span><h2>Good to see you, {user.username}.</h2><p>Here’s what’s happening across your workforce today.</p></div>
@@ -486,7 +757,7 @@ function App() {
           )}
 
           {activePage === "employees" && isAdmin && <section className="wg-module-page">
-            <div className="wg-module-toolbar"><div className="employee-search"><span className="search-icon" aria-hidden="true">⌕</span><input type="search" placeholder="Search name, employee code, email or department..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} aria-label="Search employees" />{searchTerm && <button type="button" className="clear-search-button" onClick={() => setSearchTerm("")}>Clear</button>}</div><div className="department-filter"><label htmlFor="department-filter">Department</label><select id="department-filter" value={selectedDepartment} onChange={(event) => setSelectedDepartment(event.target.value)}>{departments.map((department) => <option key={department} value={department}>{department === "All" ? "All Departments" : department}</option>)}</select></div></div>
+            <div className="wg-module-toolbar"><div className="employee-search"><span className="search-icon" aria-hidden="true">⌕</span><input type="search" placeholder="Search name, employee code, email or department..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} aria-label="Search employees" />{searchTerm && <button type="button" className="clear-search-button" onClick={() => setSearchTerm("")}>Clear</button>}</div><div className="department-filter"><span className="department-filter-label">Department</span><SearchableSelect ariaLabel="Filter employees by department" value={selectedDepartment} onChange={setSelectedDepartment} options={departments.map((department) => ({ value: department, label: department === "All" ? "All Departments" : department }))} /></div></div>
             <p className="search-result-count">Showing {filteredEmployees.length} of {employees.length} employees</p>
             {success && <p className="success-message">{success}</p>}{error && <p className="error-message">{error}</p>}
             {showForm && <EmployeeForm form={form} saving={saving} isEditing={editingId !== null} onChange={handleChange} onSubmit={handleSubmit} onCancel={handleCancel} />}
@@ -494,11 +765,31 @@ function App() {
           </section>}
 
           {activePage === "attendance" && <section className="wg-module-page"><AttendanceCalendar employees={employees} user={user} /></section>}
+ {isAdmin && activePage === "production" && (
+  <section className="wg-module-page">
+    <ProductionIntelligence key={`production-overview-${jobTarget?.version ?? 0}`} user={user} navigationTarget={jobTarget} />
+  </section>
+)}  
+{isAdmin && activePage.startsWith("production-") && selectedProduction && (
+  <section className="wg-module-page">
+    <ProductionIntelligence key={selectedProduction[0]} user={user} department={selectedProduction[1]} />
+  </section>
+)}
+{!isAdmin && activePage === "my-production" && <section className="wg-module-page"><EmployeeProductionStudio key={`${user.username}-${jobTarget?.version ?? 0}`} navigationTarget={jobTarget} /></section>}
+{activePage === "fiveS" && (
+  <section className="wg-module-page">
+    <FiveSManagement
+      user={user}
+      employees={employees}
+    />
+  </section>
+)}
+
           {activePage === "leave" && <section className="wg-module-page"><LeaveManagement employees={employees} user={user} /></section>}
-                    {activePage === "holidays" && <section className="wg-module-page"><CompanyHolidayManager user={user} /></section>}
+                    {activePage === "holidays" && <section className="wg-module-page"><CompanyHolidayManager key="announcements" user={user} /></section>}
           {activePage === "accounts" && isAdmin && <section className="wg-module-page"><UserAccountManager employees={employees} /></section>}
           {activePage === "profile" && <section className="wg-module-page"><AccountProfile user={user} employees={employees} onLogout={handleLogout} /></section>}
-          {activePage === "employment" && <section className="wg-module-page"><Employment user={user} employees={employees} /></section>}
+          {!isAdmin && activePage === "employment" && <section className="wg-module-page"><Employment user={user} employees={employees} /></section>}
           {activePage === "settings" && <section className="wg-module-page"><Settings onLogout={handleLogout} /></section>}
         </div>
       </main>

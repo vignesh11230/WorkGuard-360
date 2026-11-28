@@ -1,0 +1,594 @@
+/* =========================================
+   WORKGUARD 360 — CRYSTAL EMPLOYEE DASHBOARD
+   ========================================= */
+
+.wgc {
+  color: #14274c;
+  color-scheme: light;
+  padding: 18px;
+  border-radius: 26px;
+  background:
+    radial-gradient(
+      ellipse at 90% 0,
+      #cbdcff,
+      transparent 55%
+    ),
+    linear-gradient(145deg, #f8fbff, #e5edfc);
+  font-family: inherit;
+}
+
+.wgc * {
+  box-sizing: border-box;
+}
+
+/* CRYSTAL SURFACES */
+
+.wgc-hero,
+.wgc-glass {
+  border: 2px solid white;
+  border-radius: 23px;
+
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    #edf3ff 75%,
+    #dce8ff
+  );
+
+  box-shadow:
+    inset 0 0 0 1px #c3d5f8,
+    inset 0 -5px 9px #c5d8ff88,
+    0 5px 0 #b5c9ef,
+    0 12px 25px #2459a31c;
+
+  padding: 22px;
+}
+
+.wgc-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+/* HEADING VISIBILITY */
+
+.wgc h1,
+.wgc h2,
+.wgc h3,
+.wgc h4,
+.wgc h5,
+.wgc h6 {
+  color: #10264b !important;
+  -webkit-text-fill-color: #10264b !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+}
+
+.wgc h2 {
+  margin: 8px 0;
+  font-size: clamp(20px, 2.4vw, 32px);
+  letter-spacing: -0.8px;
+}
+
+.wgc-hero h2 {
+  font-weight: 800;
+}
+
+.wgc h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.wgc p {
+  margin: 10px 0;
+  color: #53698a;
+}
+
+.wgc small {
+  display: block;
+  color: #617797;
+  font-size: 12px;
+}
+
+.wgc-hero > div > small {
+  letter-spacing: 1.5px;
+  color: #1654df;
+  font-weight: 700;
+}
+
+/* =========================================
+   PREMIUM LIVE IST CLOCK
+   ========================================= */
+
+.wgc .wgc-clock {
+  position: relative;
+  isolation: isolate;
+  flex-shrink: 0;
+
+  width: clamp(245px, 23vw, 310px);
+  padding: 16px 22px;
+
+  text-align: center;
+  overflow: hidden;
+
+  border: 1px solid #adc8fa;
+  border-radius: 18px;
+
+  background:
+    radial-gradient(
+      ellipse at 15% 0%,
+      #ffffff,
+      transparent 70%
+    ),
+    linear-gradient(
+      145deg,
+      #f4f8ff,
+      #e5eeff 55%,
+      #d3e3ff
+    );
+
+  box-shadow:
+    inset 0 0 0 2px #ffffffb0,
+    inset 0 -4px 9px #adc9f650,
+    0 4px 0 #b8cef0,
+    0 9px 22px #245cff16;
+
+  transition:
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+/* GLASS REFLECTION */
+
+.wgc-clock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+
+  background: linear-gradient(
+    120deg,
+    #ffffff65,
+    transparent 45%,
+    transparent 70%,
+    #ffffff30
+  );
+
+  pointer-events: none;
+  z-index: -1;
+}
+
+.wgc .wgc-clock:hover {
+  border-color: #80adff;
+
+  box-shadow:
+    inset 0 0 0 2px #ffffffb0,
+    0 4px 0 #9fbff3,
+    0 0 22px #2464ff28;
+}
+
+/* LIVE STATUS */
+
+.wgc-clock-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  color: #245cff;
+}
+
+.wgc-clock-live-dot {
+  display: inline-block;
+  flex-shrink: 0;
+
+  width: 8px;
+  height: 8px;
+
+  border-radius: 50%;
+  background: #13b981;
+
+  box-shadow: 0 0 0 4px #13b98118;
+
+  animation: wgc-clock-pulse 2s ease-in-out infinite;
+}
+
+.wgc-clock-divider {
+  color: #91a8ca;
+}
+
+/* DIGITAL TIME */
+
+.wgc-clock-display {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+
+  margin: 10px 0 8px;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.wgc-clock-main {
+  color: #10264b !important;
+  -webkit-text-fill-color: #10264b !important;
+
+  font-size: clamp(36px, 3.5vw, 48px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -2px;
+  white-space: nowrap;
+
+  text-shadow: 0 2px 0 #ffffff;
+}
+
+.wgc-clock-colon {
+  display: inline-block;
+  color: #245cff;
+  -webkit-text-fill-color: #245cff;
+}
+
+/* SECONDS AND AM / PM */
+
+.wgc-clock-secondary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 32px;
+}
+
+.wgc-clock-period {
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #456baf;
+}
+
+.wgc-clock-seconds {
+  color: #1459f5 !important;
+  -webkit-text-fill-color: #1459f5 !important;
+
+  font-size: 25px;
+  line-height: 1;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+/* DATE SEPARATOR */
+
+.wgc-clock-line {
+  height: 1px;
+  margin: 10px 0;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #9ebdf5,
+    transparent
+  );
+}
+
+/* FULL DATE */
+
+.wgc-clock-date {
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+  color: #183761;
+}
+
+.wgc-clock-zone {
+  margin-top: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  color: #607da7;
+}
+
+@keyframes wgc-clock-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px #13b98120;
+  }
+
+  50% {
+    box-shadow: 0 0 0 6px #13b98108;
+  }
+}
+
+/* =========================================
+   EXISTING DASHBOARD CARDS
+   ========================================= */
+
+.wgc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.wgc-glass {
+  min-width: 0;
+
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+
+.wgc-glass:hover {
+  transform: translateY(-3px);
+
+  box-shadow:
+    inset 0 0 0 1px #80b0ff,
+    0 5px 0 #a3bdf2,
+    0 12px 28px #2464ff28;
+}
+
+.wgc-wide {
+  grid-column: span 2;
+}
+
+.wgc-head,
+.wgc-pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.wgc-pair {
+  margin: 20px 0;
+}
+
+.wgc-pair span {
+  font-size: 12px;
+  color: #647a99;
+}
+
+.wgc-pair b {
+  display: block;
+  color: #163769;
+  margin-top: 5px;
+}
+
+.wgc-time {
+  font-size: clamp(24px, 3vw, 44px);
+  font-weight: 750;
+  letter-spacing: -1px;
+  color: #1254ef !important;
+  margin: 20px 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* BUTTONS */
+
+.wgc button {
+  font: inherit;
+  font-size: 12px;
+  color: #174ac5;
+  cursor: pointer;
+
+  border: 1px solid #ffffff;
+  border-radius: 11px;
+  padding: 9px 12px;
+
+  background: linear-gradient(
+    #ffffff,
+    #e1ebff
+  );
+
+  box-shadow: 0 2px 5px #335eaa22;
+
+  transition:
+    background 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+
+.wgc button:not(:disabled):hover {
+  background: linear-gradient(
+    145deg,
+    #eaf3ff,
+    #d5e5ff
+  ) !important;
+
+  color: #124be8 !important;
+  border-color: #8db5ff !important;
+
+  box-shadow: 0 4px 14px #2464ff26;
+}
+
+.wgc button:focus-visible {
+  outline: 2px solid #145cff;
+  outline-offset: 3px;
+}
+
+.wgc button[aria-pressed="true"],
+.wgc .wgc-action {
+  background: linear-gradient(
+    145deg,
+    #419bff,
+    #1249ee
+  ) !important;
+
+  color: #ffffff !important;
+}
+
+.wgc button[aria-pressed="true"]:hover,
+.wgc .wgc-action:hover {
+  background: linear-gradient(
+    145deg,
+    #328cff,
+    #103fda
+  ) !important;
+
+  color: #ffffff !important;
+}
+
+.wgc-action {
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* PROGRESS RINGS */
+
+.wgc-ring {
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  padding: 13px;
+  margin: 15px auto;
+
+  box-shadow:
+    0 5px 16px #135cff33,
+    inset 0 2px 5px #ffffff;
+
+  transition: background 0.3s;
+}
+
+.wgc-ring > div {
+  height: 100%;
+  border-radius: 50%;
+
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    #eaf1ff
+  );
+
+  box-shadow: inset 0 3px 8px #a9bde8;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.wgc-ring strong {
+  font-size: 34px;
+  color: #124fe3 !important;
+}
+
+/* TABS */
+
+.wgc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.wgc-tabs button {
+  text-transform: capitalize;
+  flex: 1;
+}
+
+/* JOB CARDS */
+
+.wgc-job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  text-align: left;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.wgc-job > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wgc-job em {
+  font-style: normal;
+  text-transform: capitalize;
+}
+
+.wgc-urgent {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+/* ERROR AND FOOTER */
+
+.wgc-error {
+  background: #fff2f2;
+  color: #b91c1c !important;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.wgc footer {
+  text-align: center;
+  font-size: 11px;
+  color: #617797;
+  margin-top: 24px;
+}
+
+/* =========================================
+   RESPONSIVE LAYOUT
+   ========================================= */
+
+@media (max-width: 1050px) {
+  .wgc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wgc .wgc-clock {
+    width: 245px;
+    padding: 14px 16px;
+  }
+
+  .wgc-clock-main {
+    font-size: 38px;
+  }
+}
+
+@media (max-width: 650px) {
+  .wgc {
+    padding: 10px;
+  }
+
+  .wgc-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wgc-wide {
+    grid-column: auto;
+  }
+
+  .wgc-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+  }
+
+  .wgc .wgc-clock {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .wgc-clock-main {
+    font-size: 42px;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .wgc * {
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}

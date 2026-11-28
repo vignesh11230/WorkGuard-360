@@ -1,4 +1,4 @@
-
+import fiveSRouter from "./fiveS";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -10,6 +10,7 @@ import leavesRouter from "./leaves";
 import holidaysRouter from "./holidays";
 import leaveBalancesRouter from "./leaveBalances";
 import notificationsRouter from "./notifications";
+import productionWorkflowRouter from "./productionWorkflow";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -17,9 +18,12 @@ const port = Number(process.env.PORT ?? 4000);
 // Middleware
 app.use(cors());
 app.use(express.json());
+app.use("/api/production", productionWorkflowRouter);
 app.use("/api/auth", authRouter);
 // Notifications API
 app.use("/api/notifications", notificationsRouter);
+// 5S Policy Management
+app.use("/api/5s", fiveSRouter);
 
 // API health check
 app.get("/api/health", (_req, res) => {

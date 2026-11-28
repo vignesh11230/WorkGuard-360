@@ -1,0 +1,696 @@
+
+/* =====================================================
+   WORKGUARD 360
+   PREMIUM NOTIFICATION CENTER
+   White + Electric Blue
+   ===================================================== */
+
+.dashboard-header .notification-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* =====================================================
+   NOTIFICATION BELL
+   ===================================================== */
+
+.dashboard-header .wg-notification-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid #dce6f5;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #1463ff;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(20, 99, 255, 0.06);
+  transition: all 180ms ease;
+}
+
+.dashboard-header .wg-notification-bell:hover {
+  background: #edf4ff;
+  border-color: #1463ff;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(20, 99, 255, 0.12);
+}
+
+.dashboard-header .wg-notification-bell.has-unread {
+  background: #f3f7ff;
+  border-color: #b8d1ff;
+}
+
+.dashboard-header .wg-notification-bell .notification-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  border-radius: 20px;
+  background: #1463ff;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 3px 8px rgba(20, 99, 255, 0.25);
+}
+
+/* =====================================================
+   MAIN NOTIFICATION PANEL
+   ===================================================== */
+
+.dashboard-header .notification-dropdown.wg-notification-center {
+  position: absolute;
+  top: calc(100% + 16px);
+  right: 0;
+  left: auto;
+  z-index: 9999;
+
+  display: flex;
+  flex-direction: column;
+
+  width: 440px;
+  max-width: calc(100vw - 24px);
+  max-height: min(680px, calc(100dvh - 110px));
+
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+
+  background: #ffffff;
+  color: #17243d;
+
+  border: 1px solid #dce6f5;
+  border-radius: 22px;
+
+  box-shadow:
+    0 24px 65px rgba(15, 35, 75, 0.16),
+    0 4px 15px rgba(20, 99, 255, 0.06);
+
+  animation: wgNcEnter 180ms ease-out;
+}
+
+.dashboard-header .wg-notification-center,
+.dashboard-header .wg-notification-center * {
+  box-sizing: border-box;
+}
+
+@keyframes wgNcEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =====================================================
+   PANEL HEADER
+   ===================================================== */
+
+.wg-notification-center .wg-nc-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px;
+  background: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #f4f8ff 100%
+  );
+  border-bottom: 1px solid #e7edf6;
+}
+
+.wg-notification-center .wg-nc-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.wg-notification-center .wg-nc-heading-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 49px;
+  height: 49px;
+  border-radius: 15px;
+  color: #1463ff;
+  background: #e7f0ff;
+  border: 1px solid #d5e5ff;
+}
+
+.wg-notification-center .wg-nc-eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: #1463ff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.wg-notification-center .wg-nc-heading h3 {
+  margin: 0;
+  color: #12213a;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.7px;
+  line-height: 1.2;
+}
+
+.wg-notification-center .wg-nc-heading p {
+  margin: 5px 0 0;
+  color: #718096;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* =====================================================
+   ICON BUTTONS
+   ===================================================== */
+
+.wg-notification-center .wg-nc-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.wg-notification-center .wg-nc-icon-button:hover {
+  background: #eaf2ff;
+  color: #1463ff;
+  border-color: #d5e5ff;
+}
+
+.wg-notification-center button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.wg-notification-center button:focus-visible,
+.dashboard-header .wg-notification-bell:focus-visible {
+  outline: 2px solid #1463ff;
+  outline-offset: 3px;
+}
+
+/* =====================================================
+   LIVE SUMMARY
+   ===================================================== */
+
+.wg-notification-center .wg-nc-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  background: #ffffff;
+}
+
+.wg-notification-center .wg-nc-live {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.wg-notification-center .wg-nc-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.09);
+}
+
+.wg-notification-center .wg-nc-unread-total {
+  color: #1463ff;
+  background: #eaf2ff;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.wg-notification-center .wg-nc-spinning {
+  animation: wgNcSpin 900ms linear infinite;
+}
+
+@keyframes wgNcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =====================================================
+   NOTIFICATION FILTERS
+   ===================================================== */
+
+.wg-notification-center .wg-nc-filters {
+  display: flex;
+  gap: 6px;
+  padding: 0 16px 14px;
+  overflow-x: auto;
+  flex-shrink: 0;
+  border-bottom: 1px solid #e8eef6;
+}
+
+.wg-notification-center .wg-nc-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 5px;
+  min-height: 35px;
+  padding: 7px 9px;
+  border: 1px solid #e3eaf4;
+  border-radius: 9px;
+  background: #f7f9fc;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.wg-notification-center .wg-nc-filter span {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+.wg-notification-center .wg-nc-filter:hover {
+  background: #eaf2ff;
+  color: #1463ff;
+  border-color: #c7dcff;
+}
+
+.wg-notification-center .wg-nc-filter.active {
+  color: #ffffff;
+  background: #1463ff;
+  border-color: #1463ff;
+  box-shadow: 0 3px 9px rgba(20, 99, 255, 0.18);
+}
+
+/* =====================================================
+   SCROLLABLE NOTIFICATION LIST
+   ===================================================== */
+
+.wg-notification-center .notification-list.wg-nc-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 8px;
+  min-height: 100px;
+  max-height: 410px;
+  padding: 12px;
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #ffffff;
+  scrollbar-width: thin;
+  scrollbar-color: #c4d7f5 transparent;
+  overscroll-behavior: contain;
+}
+
+.wg-notification-center .wg-nc-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.wg-notification-center .wg-nc-list::-webkit-scrollbar-thumb {
+  background: #c4d7f5;
+  border-radius: 10px;
+}
+
+/* =====================================================
+   INDIVIDUAL NOTIFICATION CARD
+   ===================================================== */
+
+.wg-notification-center .notification-item.wg-nc-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  flex-shrink: 0;
+  width: 100%;
+  padding: 13px;
+  margin: 0;
+  border: 1px solid #e5ebf4;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #17243d;
+  transition: all 160ms ease;
+}
+
+.wg-notification-center .notification-item.wg-nc-item.unread {
+  background: #f3f7ff;
+  border-color: #d9e7ff;
+}
+
+.wg-notification-center .notification-item.wg-nc-item.read {
+  background: #ffffff;
+  border-color: #edf0f5;
+}
+
+.wg-notification-center .notification-item.wg-nc-item:hover {
+  background: #eef5ff;
+  border-color: #bad3ff;
+}
+
+.wg-notification-center .wg-nc-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.wg-notification-center .wg-nc-item-icon.production {
+  background: #e1ecff;
+  color: #1463ff;
+}
+
+.wg-notification-center .wg-nc-item-icon.general {
+  background: #e8f7ef;
+  color: #15803d;
+}
+
+.wg-notification-center .wg-nc-item-icon.high-priority {
+  background: #fff0e3;
+  color: #ea580c;
+}
+
+.wg-notification-center .wg-nc-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.wg-notification-center .wg-nc-item-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.wg-notification-center .wg-nc-item-title strong {
+  display: block;
+  color: #17243d;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.wg-notification-center .wg-nc-content p {
+  margin: 5px 0 9px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wg-notification-center .wg-nc-unread-dot {
+  display: block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #1463ff;
+}
+
+/* =====================================================
+   NOTIFICATION METADATA
+   ===================================================== */
+
+.wg-notification-center .wg-nc-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.wg-notification-center .wg-nc-category {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+.wg-notification-center .wg-nc-category.production {
+  color: #1463ff;
+  background: #e4eeff;
+}
+
+.wg-notification-center .wg-nc-category.general {
+  color: #15803d;
+  background: #e7f7ee;
+}
+
+.wg-notification-center .wg-nc-priority {
+  padding: 3px 7px;
+  color: #c2410c;
+  background: #ffedd5;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.wg-notification-center .wg-nc-meta time {
+  color: #8491a5;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+/* =====================================================
+   INDIVIDUAL MARK-AS-READ BUTTON
+   ===================================================== */
+
+.wg-notification-center .wg-nc-item .wg-nc-read-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border: 1px solid #d5e5ff;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1463ff;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.wg-notification-center .wg-nc-item .wg-nc-read-button:hover {
+  color: #ffffff;
+  background: #1463ff;
+  border-color: #1463ff;
+}
+
+/* =====================================================
+   EMPTY STATE
+   ===================================================== */
+
+.wg-notification-center .wg-nc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 210px;
+  padding: 30px 20px;
+  text-align: center;
+}
+
+.wg-notification-center .wg-nc-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 70px;
+  height: 70px;
+  margin-bottom: 16px;
+  border-radius: 23px;
+  background: #eef4ff;
+  color: #1463ff;
+}
+
+.wg-notification-center .wg-nc-empty h4 {
+  margin: 0 0 7px;
+  color: #17243d;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.wg-notification-center .wg-nc-empty p {
+  max-width: 260px;
+  margin: 0;
+  color: #8491a5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* =====================================================
+   ERROR STATE
+   ===================================================== */
+
+.wg-notification-center .wg-nc-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 12px 0;
+  padding: 11px 13px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.wg-notification-center .wg-nc-error svg {
+  flex-shrink: 0;
+}
+
+/* =====================================================
+   NOTIFICATION FOOTER
+   ===================================================== */
+
+.wg-notification-center .wg-nc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 13px 17px;
+  background: #f8faff;
+  border-top: 1px solid #e5edf9;
+}
+
+.wg-notification-center .wg-nc-footer > span {
+  color: #8491a5;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.wg-notification-center .wg-nc-mark-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid #d9e7ff;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #1463ff;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.wg-notification-center .wg-nc-mark-all:hover:not(:disabled) {
+  color: #ffffff;
+  background: #1463ff;
+  border-color: #1463ff;
+}
+
+/* =====================================================
+   RESPONSIVE MOBILE DESIGN
+   ===================================================== */
+
+@media (max-width: 600px) {
+  .dashboard-header .notification-dropdown.wg-notification-center {
+    position: fixed;
+    top: 78px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 95px);
+    border-radius: 18px;
+  }
+
+  .wg-notification-center .wg-nc-header {
+    padding: 16px;
+  }
+
+  .wg-notification-center .wg-nc-heading h3 {
+    font-size: 19px;
+  }
+
+  .wg-notification-center .wg-nc-heading-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .wg-notification-center .wg-nc-filters {
+    gap: 4px;
+    padding: 0 12px 12px;
+  }
+
+  .wg-notification-center .wg-nc-filter {
+    padding: 7px 6px;
+    font-size: 10px;
+  }
+
+  .wg-notification-center .notification-list.wg-nc-list {
+    max-height: none;
+    padding: 10px;
+  }
+
+  .wg-notification-center .notification-item.wg-nc-item {
+    gap: 9px;
+    padding: 11px;
+  }
+
+  .wg-notification-center .wg-nc-item-icon {
+    width: 35px;
+    height: 35px;
+    border-radius: 10px;
+  }
+}
+
+/* =====================================================
+   REDUCED MOTION ACCESSIBILITY
+   ===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-header .wg-notification-bell,
+  .dashboard-header .wg-notification-center,
+  .dashboard-header .wg-notification-center * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

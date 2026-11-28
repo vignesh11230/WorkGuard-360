@@ -295,6 +295,44 @@ router.patch(
   }
 );
 
+// DELETE /api/auth/users/:id - Admin only. Removes login access, not employee records.
+router.delete(
+  "/users/:id",
+  authenticateToken,
+  requireRole("admin"),
+  async (req: Request, res: Response) => {
+    const id = req.params.id;
+    if (typeof id !== "string" || !UUID_REGEX.test(id)) {
+      return res.status(400).json({ success: false, message: "Invalid account ID." });
+    }
+
+    try {
+      const result = await pool.query(
+        `DELETE FROM public.app_users
+         WHERE id = $1 AND role = 'employee'
+         RETURNING id, username`,
+        [id]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Employee login account not found." });
+      }
+
+      return res.json({ success: true, message: `Login account ${result.rows[0].username} deleted successfully.` });
+    } catch (error) {
+      console.error("Delete employee account error:", error);
+      const dbError = error as { code?: string };
+      if (dbError.code === "23503") {
+        return res.status(409).json({
+          success: false,
+          message: "This login account is referenced by other records and cannot be deleted safely. Deactivate it instead."
+        });
+      }
+      return res.status(500).json({ success: false, message: "Unable to delete employee login account." });
+    }
+  }
+);
+
 // PATCH /api/auth/change-password
 // Employee or admin changes their own password.
 router.patch(

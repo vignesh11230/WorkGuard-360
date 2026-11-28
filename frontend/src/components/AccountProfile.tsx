@@ -292,39 +292,42 @@ export default function AccountProfile({
       }
     }
 
+    if (!isAdmin && !EMPLOYEE_EDITABLE_FIELDS.includes(field)) {
+      setProfileError("This field cannot be edited.");
+      return;
+    }
+
     setSavingField(true);
     setProfileError("");
     setProfileSuccess("");
 
     try {
-      const editableFields = isAdmin
-        ? ADMIN_EDITABLE_FIELDS
-        : EMPLOYEE_EDITABLE_FIELDS;
-
+      // Employee self-service updates only the selected field. This avoids
+      // accidentally overwriting unrelated values with stale profile data.
       const payload: Record<string, string | number | null> = {};
 
-      editableFields.forEach((name) => {
-        const current =
-          name === field ? fieldDraft : localEmployee[name];
-
-        if (name === "age") {
-          payload[name] =
-            current == null || String(current).trim() === ""
-              ? null
-              : Number(current);
-        } else {
-          payload[name] =
-            current == null || String(current).trim() === ""
+      if (isAdmin) {
+        // Preserve the existing admin endpoint's full-record requirements.
+        ADMIN_EDITABLE_FIELDS.forEach((name) => {
+          const current = name === field ? fieldDraft : localEmployee[name];
+          if (name === "age") {
+            // Age is not included in the admin update route's allowlist.
+            return;
+          }
+          if (name === "date_of_birth" || name === "date_of_joining") {
+            payload[name] = dateInputValue(current as string | null) || null;
+          } else {
+            payload[name] = current == null || String(current).trim() === ""
               ? null
               : String(current).trim();
-        }
-      });
-
-      if (!isAdmin) {
-        payload.first_name =
-          field === "first_name"
-            ? fieldDraft.trim()
-            : localEmployee.first_name;
+          }
+        });
+      } else {
+        payload[field] = field === "age"
+          ? Number(fieldDraft)
+          : field === "date_of_birth"
+            ? (dateInputValue(fieldDraft) || null)
+            : (fieldDraft.trim() || null);
       }
 
       const endpoint = isAdmin

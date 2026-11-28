@@ -124,6 +124,150 @@ async function notifyEmployeeAbsent(
   );
 }
 
+// Normalize completed days on read; this also catches missed check-outs after midnight.
+// Only existing attendance rows are normalized here. A scheduled daily reconciliation
+// should create absent rows for employees who never checked in.
+async function reconcileIncompleteAttendance(): Promise<void> {
+  // Generate absent records for missed working days within the last 45 days.
+  // Do not create absences before the employee's joining date, on Sundays,
+  // or on registered company holidays.
+  await pool.query(`INSERT INTO public.attendance(employee_id, attendance_date, status)
+    SELECT e.id, days.day::date, 'absent'
+    FROM public.employees e
+    CROSS JOIN generate_series(
+      (NOW() AT TIME ZONE 'Asia/Kolkata')::date - 45,
+      (NOW() AT TIME ZONE 'Asia/Kolkata')::date - 1,
+      INTERVAL '1 day'
+    ) AS days(day)
+    WHERE e.employment_status = 'active'
+      AND days.day::date >= e.date_of_joining::date
+      AND EXTRACT(DOW FROM days.day) <> 0
+      AND NOT EXISTS (SELECT 1 FROM public.company_holidays h WHERE h.holiday_date = days.day::date)
+    ON CONFLICT(employee_id, attendance_date) DO NOTHING`);
+  await pool.query(`UPDATE public.attendance
+    SET status = 'absent', updated_at = NOW()
+    WHERE attendance_date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+      AND status = 'present'
+      AND (check_in IS NULL OR check_out IS NULL)
+      AND NOT EXISTS (
+        SELECT 1 FROM public.attendance_regularizations r
+        WHERE r.employee_id = attendance.employee_id
+          AND r.attendance_date = attendance.attendance_date
+          AND r.status = 'approved'
+      )`);
+}
+
+// Regularization requests: employees can correct missed attendance within 10 days.
+router.get('/regularizations', async (req, res) => {
+  try {
+    const employeeFilter = req.user?.role === 'employee' ? 'WHERE r.employee_id = $1' : '';
+    const result = await pool.query(`SELECT r.id, r.employee_id,
+      TO_CHAR(r.attendance_date, 'YYYY-MM-DD') AS attendance_date,
+      r.reason, r.status, r.review_comment, r.created_at, r.reviewed_at,
+      e.first_name, e.last_name, e.employee_code
+      FROM public.attendance_regularizations r
+      JOIN public.employees e ON e.id = r.employee_id
+      ${employeeFilter} ORDER BY r.created_at DESC`,
+      req.user?.role === 'employee' ? [req.user.employeeId] : []);
+    return res.json({success: true, requests: result.rows});
+  } catch (error) {
+    console.error('Regularization list failed', error);
+    return res.status(500).json({success:false,message:'Unable to load regularizations. Run the database migration first.'});
+  }
+});
+
+router.post('/regularizations', requireRole('employee'), async (req, res) => {
+  const { attendance_date, reason } = req.body;
+  if (!isValidDate(attendance_date) || typeof reason !== 'string' || reason.trim().length < 5 || reason.length > 1000) {
+    return res.status(400).json({success:false,message:'Enter a valid date and a reason of 5–1000 characters.'});
+  }
+  if (!isValidUUID(req.user?.employeeId)) return res.status(403).json({success:false,message:'Employee account is not linked.'});
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const window = await client.query(`SELECT ($1::date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+      AND $1::date >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date - 10) AS eligible`, [attendance_date]);
+    if (!window.rows[0].eligible) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({success:false,message:'Regularization is available for the previous 10 calendar days only.'});
+    }
+    const existing = await client.query(`SELECT status FROM public.attendance WHERE employee_id=$1 AND attendance_date=$2::date FOR UPDATE`, [req.user.employeeId, attendance_date]);
+    if (existing.rows[0] && ['leave','half_day'].includes(existing.rows[0].status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({success:false,message:'This day is already recorded as leave or half day.'});
+    }
+    if (existing.rows[0]?.status === 'present') {
+      const complete = await client.query(`SELECT check_in IS NOT NULL AND check_out IS NOT NULL AS complete FROM public.attendance WHERE employee_id=$1 AND attendance_date=$2::date`, [req.user.employeeId, attendance_date]);
+      if (complete.rows[0].complete) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({success:false,message:'This day is already present with complete check-in and check-out.'});
+      }
+    }
+    const result = await client.query(`INSERT INTO public.attendance_regularizations (employee_id, attendance_date, reason)
+      VALUES ($1,$2::date,$3) RETURNING id`, [req.user.employeeId, attendance_date, reason.trim()]);
+    await notifyAdmins(client, req.user.employeeId, 'Attendance Regularization', `An employee requested regularization for ${attendance_date}.`, 'attendance_regularization');
+    await client.query('COMMIT');
+    return res.status(201).json({success:true,message:'Regularization request submitted.',id:result.rows[0].id});
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if ((error as {code?:string}).code === '23505') return res.status(409).json({success:false,message:'A request already exists for this date.'});
+    console.error('Regularization submission failed',error);
+    return res.status(500).json({success:false,message:'Unable to submit regularization.'});
+  } finally {client.release();}
+});
+
+router.patch('/regularizations/:id', requireRole('admin'), async (req, res) => {
+  const {status, review_comment} = req.body;
+  if (!isValidUUID(req.params.id) || !['approved','rejected'].includes(status) || (review_comment != null && (typeof review_comment !== 'string' || review_comment.length > 1000))) {
+    return res.status(400).json({success:false,message:'Invalid review details.'});
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const pending = await client.query(`SELECT employee_id, TO_CHAR(attendance_date,'YYYY-MM-DD') AS day
+      FROM public.attendance_regularizations WHERE id=$1 AND status='pending' FOR UPDATE`,[req.params.id]);
+    if (!pending.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({success:false,message:'Request not found or already reviewed.'});
+    }
+    const {employee_id,day} = pending.rows[0];
+    if (status === 'approved') {
+      await client.query(`INSERT INTO public.attendance(employee_id,attendance_date,status,notes)
+        VALUES($1,$2::date,'present','Approved attendance regularization')
+        ON CONFLICT(employee_id,attendance_date) DO UPDATE SET status='present',
+          notes=CONCAT_WS(' | ',NULLIF(public.attendance.notes,''),'Approved attendance regularization'),updated_at=NOW()`,[employee_id,day]);
+    }
+    await client.query(`UPDATE public.attendance_regularizations SET status=$1, review_comment=$2,
+      reviewed_by=$3, reviewed_at=NOW() WHERE id=$4`,[status,review_comment ?? null,req.user?.userId,req.params.id]);
+    
+await client.query(
+  `INSERT INTO public.notifications
+    (user_id, title, message, notification_type)
+   SELECT
+     id,
+     'Regularization ' || $1::text,
+     $2::text,
+     'attendance_regularization'
+   FROM public.app_users
+   WHERE employee_id = $3
+     AND role = 'employee'
+     AND is_active = TRUE`,
+  [
+    status,
+    `Your attendance regularization for ${day} was ${status}.`,
+    employee_id,
+  ]
+);
+
+    await client.query('COMMIT');
+    return res.json({success:true,message:`Regularization ${status}.`});
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Regularization review failed',error);
+    return res.status(500).json({success:false,message:'Unable to review request.'});
+  } finally {client.release();}
+});
+
 // GET: Daily or monthly attendance.
 // Admin sees everyone. Employee sees only their own records.
 router.get("/", async (req, res) => {
@@ -165,6 +309,7 @@ router.get("/", async (req, res) => {
   }
 
   try {
+    await reconcileIncompleteAttendance();
     const attendanceDate = `
       TO_CHAR(a.attendance_date, 'YYYY-MM-DD') AS attendance_date
     `;

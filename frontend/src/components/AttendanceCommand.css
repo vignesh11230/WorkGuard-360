@@ -1,0 +1,58 @@
+/* WorkGuard 360 — attendance entry cards only */
+.calendar-attendance-list .wg-ac-card {
+  --tone: #245cff;
+  --wash: #edf3ff;
+  display: grid;
+  grid-template-columns: minmax(150px, .85fr) minmax(0, 2fr) minmax(180px, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 15px;
+  margin-bottom: 12px;
+  border: 1px solid #d4e1f5;
+  border-left: 3px solid var(--tone);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #fff, #f5f8ff);
+  box-shadow: 0 3px 0 #dce5f3, 0 7px 18px #204b8910;
+  transition: border-color .18s, box-shadow .18s;
+  color: #17365d;
+}
+.wg-ac-card[data-status="present"] { --tone:#15814b; --wash:#e8f8ef; }
+.wg-ac-card[data-status="absent"] { --tone:#c82b45; --wash:#fff0f1; }
+.wg-ac-card[data-status="leave"] { --tone:#956000; --wash:#fff6df; }
+.wg-ac-card[data-status="half_day"] { --tone:#245cff; --wash:#eaf1ff; }
+.calendar-attendance-list .wg-ac-card:hover { border-color:var(--tone); box-shadow:0 3px 0 #c2d4f3,0 8px 22px #245cff17; }
+.wg-ac-person { display:flex; align-items:center; flex-wrap:wrap; gap:9px; min-width:0; }
+.wg-ac-avatar { display:grid; place-items:center; width:40px; height:40px; flex:none; border:1px solid #b7cdf5; border-radius:11px; background:linear-gradient(145deg,#fff,#dce9ff); color:#245cff; font-weight:800; box-shadow:0 3px 0 #b8ccef; }
+.wg-ac-identity { flex:1; min-width:0; }
+.wg-ac-identity strong,.wg-ac-identity small { display:block; overflow-wrap:anywhere; }
+.wg-ac-identity strong { font-size:12px; color:#17365d!important; }
+.wg-ac-identity small { font-size:11px; color:#657c9c; margin-top:4px; }
+.wg-ac-state { font-size:10px; font-weight:700; border-radius:20px; padding:5px 9px; background:#edf1f6; color:#64748b; }
+.wg-ac-state.dirty { background:#fff2d8; color:#996000; }
+.wg-ac-state.saved { background:#e1f6e9; color:#13814b; }
+.wg-ac-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.wg-ac-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:9px; }
+.wg-ac-card label,.wg-ac-field { display:grid; gap:6px; min-width:0; margin:0; }
+.wg-ac-card label>span,.wg-ac-field>span { font-size:10px; font-weight:750; text-transform:uppercase; letter-spacing:.5px; color:#526b8e; }
+.calendar-attendance-list .wg-ac-card input,.calendar-attendance-list .wg-ac-card select { width:100%; min-width:0; box-sizing:border-box; height:42px; padding:8px 10px; border:1px solid #c4d4ed; border-radius:8px; background:#fff; color:#17365d; font-size:12px; }
+.calendar-attendance-list .wg-ac-card select.wg-ac-status { color:var(--tone)!important; background:var(--wash)!important; border-color:var(--tone); font-weight:650; }
+.calendar-attendance-list .wg-ac-card button.wg-ac-save { min-height:42px; padding:8px 13px; border:1px solid #245cff!important; border-radius:8px; background:linear-gradient(145deg,#448bff,#174de8)!important; color:#fff!important; -webkit-text-fill-color:#fff!important; box-shadow:0 3px 0 #163eb6; font-size:12px; font-weight:750; cursor:pointer; white-space:nowrap; }
+.calendar-attendance-list .wg-ac-card button.wg-ac-save:hover:not(:disabled) { background:#1645db!important; }
+.calendar-attendance-list .wg-ac-card button.wg-ac-save:active:not(:disabled) { transform:translateY(2px); box-shadow:none; }
+.calendar-attendance-list .wg-ac-card button.wg-ac-save:disabled { opacity:.6; cursor:not-allowed; box-shadow:none; }
+.wg-ac-card :focus-visible { outline:2px solid #245cff; outline-offset:2px; }
+@media(max-width:1250px) { .calendar-attendance-list .wg-ac-card { grid-template-columns:minmax(0,1fr); gap:12px; } }
+@media(max-width:560px) { .wg-ac-fields { grid-template-columns:1fr; } }
+@media(prefers-reduced-motion:reduce) { .calendar-attendance-list .wg-ac-card { transition:none; } }
+/* Hide daily working hours and break records panels */
+
+.attendance-calendar-section .admin-working-hours,
+.attendance-calendar-section .admin-break-records {
+  display: none !important;
+}
+/* Hide daily working hours and break records panels */
+
+.attendance-calendar-section .admin-working-hours,
+.attendance-calendar-section .admin-break-records {
+  display: none !important;
+}
