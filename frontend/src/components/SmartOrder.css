@@ -17,176 +17,6 @@
 @media(min-width:1200px){.pi-root .wg-smart-order .pi-catalog-list{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:900px){.wg-smart-order .wg-order-top{grid-template-columns:1fr}.pi-root .wg-smart-order .pi-form-grid,.pi-root .wg-smart-order .pi-catalog-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:550px){.wg-smart-order .wg-allocation{grid-template-columns:1fr}}
-/* Order information — 3 × 3 grid */
-
-.pi-root .wg-smart-order .wg-order-info {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: start;
-  gap: 12px 10px;
-  padding: 12px !important;
-}
-
-/* Full-width section heading */
-.pi-root .wg-smart-order .wg-order-info > h4 {
-  grid-column: 1 / -1;
-  margin: 0 !important;
-}
-
-/* Combine both existing form groups */
-.pi-root .wg-smart-order .wg-order-info > .pi-form-grid {
-  display: contents !important;
-}
-
-/* Remove unnecessary subheading */
-.pi-root .wg-smart-order .wg-order-info legend {
-  display: none !important;
-}
-
-/* Equal field dimensions */
-.pi-root .wg-smart-order .wg-order-info label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px !important;
-  min-width: 0;
-  margin: 0 !important;
-  font-size: 12px !important;
-  font-weight: 600;
-}
-
-/* Arrange all nine fields */
-.wg-order-info > div.pi-form-grid > label:nth-child(1) {
-  grid-row: 2;
-  grid-column: 1;
-}
-
-.wg-order-info > div.pi-form-grid > label:nth-child(2) {
-  grid-row: 2;
-  grid-column: 2;
-}
-
-.wg-order-info > fieldset > label:nth-of-type(1) {
-  grid-row: 2;
-  grid-column: 3;
-}
-
-.wg-order-info > fieldset > label:nth-of-type(2) {
-  grid-row: 3;
-  grid-column: 1;
-}
-
-.wg-order-info > fieldset > label:nth-of-type(3) {
-  grid-row: 3;
-  grid-column: 2;
-}
-
-.wg-order-info > fieldset > label:nth-of-type(4) {
-  grid-row: 3;
-  grid-column: 3;
-}
-
-.wg-order-info > div.pi-form-grid > label:nth-child(3) {
-  grid-row: 4;
-  grid-column: 1;
-}
-
-.wg-order-info > div.pi-form-grid > label:nth-child(4) {
-  grid-row: 4;
-  grid-column: 2;
-}
-
-.wg-order-info > fieldset > label:nth-of-type(5) {
-  grid-row: 4;
-  grid-column: 3;
-}
-
-/* Consistent input styling */
-.pi-root .wg-smart-order .wg-order-info input,
-.pi-root .wg-smart-order .wg-order-info select {
-  width: 100%;
-  height: 34px !important;
-  min-height: 34px !important;
-  background: #ffffff !important;
-  border: 1px solid #cdddf2 !important;
-  border-radius: 7px !important;
-  color: #172b4d !important;
-  box-sizing: border-box;
-  transition: border-color 180ms, box-shadow 180ms;
-}
-
-.pi-root .wg-smart-order .wg-order-info input:focus,
-.pi-root .wg-smart-order .wg-order-info select:focus {
-  outline: none;
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 3px #2563eb15 !important;
-}
-
-.wg-order-info > p[role="alert"] {
-  grid-column: 1 / -1;
-}
-
-/* Mobile fallback */
-@media (max-width: 600px) {
-  .pi-root .wg-smart-order .wg-order-info {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .pi-root .wg-smart-order .wg-order-info label {
-    grid-row: auto;
-    grid-column: auto;
-  }
-}
-/* Smart quantity allocation lock */
-
-.wg-method-card {
-  transition: background 180ms ease,
-              opacity 180ms ease,
-              border-color 180ms ease;
-}
-
-/* Locked print method card */
-.pi-root .wg-smart-order .wg-method-locked {
-  background: #f1f3f6 !important;
-  border-color: #dce1e8 !important;
-}
-
-.pi-root .wg-method-locked label {
-  color: #94a3b8 !important;
-}
-
-/* Disabled quantity and delivery fields */
-.pi-root .wg-smart-order .wg-method-card input:disabled {
-  background: #e9edf2 !important;
-  color: #94a3b8 !important;
-  border-color: #dce1e8 !important;
-  cursor: not-allowed !important;
-  opacity: 0.75;
-}
-
-/* Disabled OP / DP / WL buttons */
-.pi-root .wg-smart-order .wg-method-card button:disabled,
-.pi-root .wg-smart-order .wg-workflow-controls button:disabled {
-  background: #edf0f4 !important;
-  color: #94a3b8 !important;
-  border-color: #dce1e8 !important;
-  box-shadow: none !important;
-  cursor: not-allowed !important;
-  opacity: 0.7;
-}
-
-/* Lock indicator */
-.wg-method-locked > button::before {
-  content: "🔒";
-  margin-right: 5px;
-  font-size: 10px;
-}
-
-/* Active workflow method */
-.pi-root .wg-smart-order .wg-method-active:not(:disabled) {
-  background: #2563eb !important;
-  color: #ffffff !important;
-  border-color: #2563eb !important;
-}
 /* Close button — white background, black icon */
 
 .pi-root .wg-smart-order .pi-panel-head > button {
@@ -236,4 +66,122 @@
 /* Click effect */
 .pi-root .wg-smart-order .pi-panel-head > button:active {
   transform: scale(0.94);
+}
+.wg-smart-order .wg-order-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wg-order-info h4{grid-column:1/-1}.wg-order-info label,.wg-variant-row label{display:grid;min-width:0}.wg-total{font-size:24px;color:#174caa}.wg-variant-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wg-variant-group{border:1px solid #d5e3f6;border-radius:9px;padding:8px;background:#f8fafc;min-width:0}.wg-variant-head{display:flex;align-items:center;justify-content:space-between;gap:5px}.wg-variant-head button{border:1px solid #cdddf2;background:#fff;color:#174caa;border-radius:6px;padding:5px 8px;cursor:pointer}.wg-variant-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;margin-top:6px;background:white;border:1px solid #d5e3f6;border-radius:8px}.wg-variant-row label:first-child,.wg-variant-row .wg-variant-head{grid-column:1/-1}.wg-variant-row.is-active{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb15}.wg-workflow-controls select{max-width:220px}@media(max-width:900px){.wg-variant-groups{grid-template-columns:1fr}.wg-smart-order .wg-order-info{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Adaptive single-product mode */
+.wg-smart-order .wg-single-product{grid-column:1/-1;display:grid;gap:3px;padding:7px 9px;background:#f1f5f9;border-radius:6px;overflow-wrap:anywhere}.wg-single-product strong{font-size:12px;color:#172b4d}.wg-single-product small{font-size:10px;color:#526581}.wg-smart-order .wg-variant-row>label{grid-column:auto}.wg-smart-order .wg-variant-row>label:first-child{grid-column:1/-1}
+
+/* Compact original order layout: variants stay inside print method cards. */
+.wg-smart-order .wg-order-quantity .wg-variant-groups{margin-top:7px;gap:5px;align-items:start}
+.wg-smart-order .wg-order-quantity .wg-variant-group{padding:5px;background:#f8fafc}
+.wg-smart-order .wg-order-quantity .wg-variant-row{grid-template-columns:minmax(0,1fr);padding:5px;gap:4px;margin-top:5px}
+.wg-smart-order .wg-order-quantity .wg-variant-row>label{grid-column:1/-1}
+.wg-smart-order .wg-method-title{flex:1;min-width:0;font-size:10px;padding:4px!important;white-space:normal}
+.wg-smart-order .wg-add-variant{flex:none;width:25px;height:25px;padding:0!important;font-size:18px;line-height:1;display:grid;place-items:center}
+.wg-smart-order .wg-add-variant:hover{background:#eaf2ff;border-color:#2563eb}
+.wg-smart-order .wg-inactive-line{display:grid;gap:5px;margin-top:5px;opacity:.55}
+.wg-smart-order .wg-method-total{display:block;margin-top:5px;color:#526581;font-size:10px}
+.wg-smart-order .wg-order-quantity .wg-variant-head button{font-size:10px;padding:4px 5px;min-width:0}
+.wg-smart-order .wg-order-quantity .wg-add-variant{font-size:18px}
+.pi-root .wg-smart-order .pi-modal-actions{position:sticky!important;bottom:0;z-index:2}
+@media(min-width:901px){.wg-smart-order .wg-order-top{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+
+/* Blue interaction layer — create order only */
+.pi-root .wg-smart-order .wg-order-top{align-items:start;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.pi-root .wg-smart-order .wg-order-info{align-content:start;grid-auto-rows:max-content;gap:8px}
+.pi-root .wg-smart-order .wg-variant-group{min-width:0;background:#f8fbff}
+.pi-root .wg-smart-order .wg-variant-group:has(.is-active){border-color:#93b9fa;background:#eff6ff}
+.pi-root .wg-smart-order .wg-variant-row{transition:background .16s,border-color .16s;animation:wg-blue-enter .18s ease-out}
+.pi-root .wg-smart-order .wg-variant-row:hover,.pi-root .wg-smart-order .wg-variant-row.is-active{background:#eff6ff;border-color:#3b82f6;box-shadow:inset 3px 0 #2563eb}
+.pi-root .wg-smart-order .wg-variant-head button,.pi-root .wg-smart-order .wg-workflow-controls button,.pi-root .wg-smart-order .pi-modal-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;border:1px solid #c5d8f2;border-radius:7px;background:#fff;color:#174caa;font-weight:600;transition:background .16s,border-color .16s,box-shadow .16s,transform .16s;cursor:pointer}
+.pi-root .wg-smart-order .wg-method-title{justify-content:flex-start;min-height:39px;text-align:left;padding:5px!important;gap:5px}
+.wg-smart-order .wg-method-title span{display:grid;gap:2px;font-size:12px;line-height:1.1}.wg-smart-order .wg-method-title small{font-size:9px;font-weight:500;color:inherit;white-space:normal}
+.pi-root .wg-smart-order .wg-variant-head button:not(:disabled):hover,.pi-root .wg-smart-order .wg-workflow-controls button:not(:disabled):hover,.pi-root .wg-smart-order button.wg-method-active{background:#e0edff!important;color:#174caa!important;border-color:#2563eb!important;box-shadow:inset 0 -2px #2563eb}
+.pi-root .wg-smart-order .wg-add-variant{background:#2563eb!important;color:white!important;border-color:#2563eb!important;width:30px;min-width:30px;min-height:39px;padding:0!important}
+.pi-root .wg-smart-order .wg-add-variant:not(:disabled):hover{background:#1d4ed8!important;color:white!important}
+.pi-root .wg-smart-order .wg-variant-head button:active:not(:disabled),.pi-root .wg-smart-order .wg-workflow-controls button:active:not(:disabled),.pi-root .wg-smart-order .pi-modal-actions button:active:not(:disabled){transform:scale(.96)}
+.pi-root .wg-smart-order .wg-remove-line:not(:disabled):hover{background:#fee2e2!important;color:#b91c1c!important;border-color:#fca5a5!important;box-shadow:none}
+.pi-root .wg-smart-order .pi-modal-actions .pi-primary{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important;padding:8px 16px!important;min-height:36px}
+.pi-root .wg-smart-order .pi-modal-actions .pi-primary:not(:disabled):hover{background:#1d4ed8!important;box-shadow:0 3px 9px #2563eb35}
+.pi-root .wg-smart-order button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.pi-root .wg-smart-order input[type=checkbox]{accent-color:#2563eb}
+.pi-root .wg-smart-order .pi-catalog-item:hover,.pi-root .wg-smart-order .pi-catalog-item:has(input:checked){background:#eaf2ff!important;border-color:#a9c6fa!important}
+.pi-root .wg-smart-order input:focus-visible,.pi-root .wg-smart-order select:focus-visible,.pi-root .wg-smart-order button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.wg-smart-order .wg-variant-group{max-height:240px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#b4c9e8 transparent}
+@keyframes wg-blue-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:900px){.pi-root .wg-smart-order .wg-order-top{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.pi-root .wg-smart-order *{animation:none!important;transition:none!important}}
+
+/* Balanced desktop layout */
+.pi-root .wg-smart-order .wg-order-top{grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:stretch;gap:8px}
+.pi-root .wg-smart-order .wg-order-info{align-content:start;grid-auto-rows:max-content;gap:5px 8px}
+.pi-root .wg-smart-order .wg-order-quantity{display:grid;align-content:start;gap:5px}
+.wg-smart-order .wg-total-display{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border:1px solid #cdddf2;border-radius:6px;background:#fff;color:#174caa;font-size:11px}
+.wg-smart-order .wg-total-display strong{font-size:15px;font-variant-numeric:tabular-nums}
+.pi-root .wg-smart-order .wg-order-quantity .wg-variant-groups{margin-top:0;gap:6px}
+.pi-root .wg-smart-order .wg-method-title{justify-content:center;min-height:30px}
+.pi-root .wg-smart-order .wg-add-variant{min-height:30px;height:30px}
+.pi-root .wg-smart-order .wg-inactive-line{gap:4px;margin-top:4px}
+.pi-root .wg-smart-order .wg-variant-row{gap:4px;padding:5px}
+.pi-root .wg-smart-order .wg-order-info label{align-content:start}
+@media(max-width:900px){.pi-root .wg-smart-order .wg-order-top{grid-template-columns:1fr}}
+
+/* Fixed method cards and independent product-line editor */
+.pi-root .wg-smart-order .wg-variant-group{max-height:none;overflow:hidden}
+.wg-smart-order .wg-fixed-lines{height:112px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:4px;scrollbar-width:thin}
+.pi-root .wg-smart-order .wg-saved-line{display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:left;gap:3px 6px;padding:6px!important;flex:none;white-space:normal;background:white;color:#174caa;border:1px solid #cbdcf4;border-radius:6px}
+.wg-saved-line span{text-align:right}.wg-saved-line small{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#526581}
+.pi-root .wg-smart-order .wg-saved-line:hover,.pi-root .wg-smart-order .wg-saved-line.is-active{background:#dbeafe!important;border-color:#2563eb!important}
+.wg-allocation-status{display:flex;justify-content:space-between;font-size:11px;color:#174caa}
+.wg-line-overlay{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#10253d77;backdrop-filter:blur(2px);padding:16px;color-scheme:light}
+.wg-line-dialog{width:min(460px,100%);max-height:95dvh;overflow:auto;background:white;color:#172b4d;border:1px solid #cbdcf4;border-radius:14px;box-shadow:0 20px 70px #10253d55;font:13px Arial,sans-serif;animation:wg-blue-enter .18s ease}
+.wg-line-dialog *{box-sizing:border-box}.wg-line-dialog header,.wg-line-dialog footer{display:flex;align-items:center;gap:8px;padding:14px;background:#eaf2ff}.wg-line-dialog header{justify-content:space-between}.wg-line-dialog h3{margin:0 0 3px;font-size:19px}.wg-line-dialog small{color:#526581}.wg-line-body{display:grid;gap:12px;padding:16px}.wg-line-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wg-line-dialog label{display:grid;gap:5px;font-size:12px;color:#334e73}.wg-line-dialog input{width:100%;min-width:0;height:36px;padding:7px;border:1px solid #cbdcf4;border-radius:6px;background:white;color:#172b4d}.wg-line-dialog input:focus{outline:2px solid #93baff}.wg-line-available{border:1px solid #d5e3f6;border-radius:8px;padding:12px;display:grid;gap:5px}.wg-line-available strong{font-size:21px;color:#174caa}.wg-line-dialog button{border:1px solid #cbdcf4;border-radius:7px;padding:8px 10px;background:white;color:#174caa;cursor:pointer;font:600 12px Arial}.wg-line-dialog button:hover{background:#dbeafe;border-color:#2563eb}.wg-line-dialog button:disabled{opacity:.45;cursor:not-allowed}.wg-line-dialog .wg-line-save{background:#2563eb;color:white;border-color:#2563eb}.wg-line-dialog .wg-line-danger,.wg-line-dialog p{color:#b91c1c}.wg-line-dialog p{margin:0}.wg-line-spacer{flex:1}.wg-line-dialog footer{flex-wrap:wrap}
+
+/* Compact workflow toolbar: fixed actions, scrollable variant tabs. */
+.pi-root .wg-smart-order .wg-workflow-controls{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;min-width:0;max-width:100%;width:auto!important}
+.pi-root .wg-smart-order .wg-workflow-tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.pi-root .wg-smart-order .wg-workflow-actions{display:flex;align-items:center;gap:5px;flex:none;white-space:nowrap}
+.pi-root .wg-smart-order .wg-workflow-controls button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;white-space:nowrap!important;width:auto!important;gap:4px!important}
+
+/* Direct entry for single product lines */
+.wg-smart-order .wg-direct-line{display:grid;gap:3px;align-content:start}.wg-smart-order .wg-direct-line label{display:grid;gap:2px}.wg-smart-order .wg-direct-edit{align-self:start;justify-self:end;font-size:10px;padding:2px 6px!important;min-height:18px!important}.pi-root .wg-smart-order button:not(:disabled),.pi-root .wg-smart-order .pi-catalog-item label:has(input:not(:disabled)){cursor:pointer!important}.pi-root .wg-smart-order button:disabled,.pi-root .wg-smart-order input:disabled,.pi-root .wg-smart-order .pi-catalog-item label:has(input:disabled){cursor:not-allowed!important}.pi-root .wg-smart-order input:not(:disabled):not([type=checkbox]){cursor:text!important}
+
+/* Fully allocated order: deactivate unused methods only. */
+.wg-smart-order .wg-allocation-locked{opacity:.55;background:#f1f5f9!important}.pi-root .wg-smart-order .wg-add-variant:disabled{opacity:.4;cursor:not-allowed!important;box-shadow:none!important}
+
+/* Print method headings, not selection buttons */
+.wg-smart-order .wg-method-heading{flex:1;text-align:center;font-size:12px;font-weight:700;color:#174caa;cursor:default;padding:6px 4px;border-bottom:2px solid transparent}.wg-smart-order .wg-method-heading.is-current{border-bottom-color:#2563eb}.wg-smart-order .wg-direct-line input:enabled{opacity:1;cursor:text!important}
+/* Remove quantity spinner arrows */
+.wg-smart-order input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.wg-smart-order input[type="number"]::-webkit-inner-spin-button,
+.wg-smart-order input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Consistent calendar icon visibility */
+.pi-root .wg-smart-order input[type="date"] {
+  appearance: auto !important;
+  -webkit-appearance: auto !important;
+  color-scheme: light !important;
+  width: 100% !important;
+}
+
+.pi-root .wg-smart-order input[type="date"]::-webkit-calendar-picker-indicator {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  cursor: pointer !important;
+  width: 15px;
+  height: 15px;
+}
+
+.pi-root .wg-smart-order input[type="date"]:disabled::-webkit-calendar-picker-indicator {
+  opacity: 0.4 !important;
+  cursor: default !important;
 }
