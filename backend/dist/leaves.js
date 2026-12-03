@@ -236,7 +236,7 @@ router.get("/:id", async (req, res) => {
 // Employees can apply only for themselves.
 // Admin can apply for any employee.
 router.post("/", async (req, res) => {
-    const { employee_id: requestedEmployeeId, leave_type, start_date, end_date, reason, } = req.body;
+    const { employee_id: requestedEmployeeId, leave_type, start_date, end_date, reason, selected_dates, } = req.body;
     const employee_id = req.user?.role === "employee"
         ? req.user.employeeId
         : requestedEmployeeId;
@@ -279,6 +279,12 @@ router.post("/", async (req, res) => {
             message: "Please provide a reason for leave.",
         });
     }
+    const multiple = selected_dates !== undefined;
+    if (multiple && (!Array.isArray(selected_dates) || selected_dates.length < 1 || selected_dates.length > 366 || !selected_dates.every((d) => isValidDate(d) && d.slice(0, 4) === start_date.slice(0, 4)))) {
+        return res.status(400).json({ success: false, message: "Select valid dates within one leave year." });
+    }
+    const dates = multiple ? Array.from(new Set(selected_dates)).sort() : [];
+    const ranges = multiple ? dates.map(d => ({ start: d, end: d })) : [{ start: start_date, end: end_date }];
     const year = Number(start_date.slice(0, 4));
     const client = await db_1.pool.connect();
     try {
@@ -297,7 +303,19 @@ router.post("/", async (req, res) => {
                 message: "Employee not found.",
             });
         }
-        // Lock the employee's balance row.
+        // Employee row is already locked: serialize overlapping applications.
+        for (const range of ranges) {
+            const overlap = await client.query(`SELECT 1 FROM public.leave_requests l
+      CROSS JOIN LATERAL generate_series(GREATEST(l.start_date,$2::date),LEAST(l.end_date,$3::date),INTERVAL '1 day') d(day)
+      WHERE l.employee_id=$1 AND l.status IN ('pending','approved')
+      AND l.start_date <= $3::date AND l.end_date >= $2::date
+      AND EXTRACT(ISODOW FROM d.day) <> 7
+      AND NOT EXISTS (SELECT 1 FROM public.company_holidays h WHERE h.holiday_date=d.day::date) LIMIT 1`, [employee_id, range.start, range.end]);
+            if (overlap.rows.length) {
+                await client.query("ROLLBACK");
+                return res.status(409).json({ success: false, message: "Selected working dates overlap an existing leave request." });
+            }
+        }
         const balanceResult = await client.query(`
         SELECT total_days
         FROM public.leave_balances
@@ -314,7 +332,15 @@ router.post("/", async (req, res) => {
             });
         }
         const allocatedDays = Number(balanceResult.rows[0].total_days);
-        const requestedDays = await getEligibleDays(client, start_date, end_date);
+        let requestedDays = 0;
+        for (const range of ranges) {
+            const eligible = await getEligibleDays(client, range.start, range.end);
+            if (multiple && eligible !== 1) {
+                await client.query("ROLLBACK");
+                return res.status(400).json({ success: false, message: "A selected date is a non-working day." });
+            }
+            requestedDays += eligible;
+        }
         if (requestedDays === 0) {
             await client.query("ROLLBACK");
             return res.status(400).json({
@@ -335,7 +361,9 @@ router.post("/", async (req, res) => {
                 requested_days: requestedDays,
             });
         }
-        const result = await client.query(`
+        const created = [];
+        for (const range of ranges) {
+            const result = await client.query(`
         INSERT INTO public.leave_requests (
           employee_id,
           leave_type,
@@ -355,12 +383,14 @@ router.post("/", async (req, res) => {
           status,
           applied_at
       `, [
-            employee_id,
-            normalizedLeaveType,
-            start_date,
-            end_date,
-            reason.trim(),
-        ]);
+                employee_id,
+                normalizedLeaveType,
+                range.start,
+                range.end,
+                reason.trim(),
+            ]);
+            created.push(result.rows[0]);
+        }
         // Notify all active admin accounts about the new leave request.
         await client.query(`
         INSERT INTO public.notifications (
@@ -378,13 +408,14 @@ router.post("/", async (req, res) => {
         WHERE role = 'admin'
           AND is_active = TRUE
       `, [
-            `A new ${normalizedLeaveType} leave request has been submitted for ${start_date} to ${end_date}.`,
+            `A new ${normalizedLeaveType} leave request has been submitted for ${multiple ? dates.join(", ") : `${start_date} to ${end_date}`}.`,
         ]);
         await client.query("COMMIT");
         return res.status(201).json({
             success: true,
             message: "Leave request submitted successfully.",
-            leave: result.rows[0],
+            leave: created[0],
+            leaves: created,
             requested_days: requestedDays,
             remaining_after_request: remainingDays - requestedDays,
         });

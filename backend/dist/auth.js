@@ -136,10 +136,10 @@ router.post("/users", authMiddleware_1.authenticateToken, (0, authMiddleware_1.r
             typeof username !== "string" ||
             !username.trim() ||
             typeof password !== "string" ||
-            password.length < 12) {
+            password.length < 6) {
             return res.status(400).json({
                 success: false,
-                message: "Valid employee ID, username, and password of at least 12 characters are required.",
+                message: "Valid employee ID, username, and password of at least 6 characters are required.",
             });
         }
         const employeeResult = await db_1.pool.query(`SELECT id FROM public.employees WHERE id = $1 LIMIT 1`, [employeeId]);
@@ -252,10 +252,10 @@ router.patch("/change-password", authMiddleware_1.authenticateToken, async (req,
         if (typeof currentPassword !== "string" ||
             typeof newPassword !== "string" ||
             !currentPassword ||
-            newPassword.length < 12) {
+            newPassword.length < 6) {
             return res.status(400).json({
                 success: false,
-                message: "Current password and a new password of at least 12 characters are required.",
+                message: "Current password and a new password of at least 6 characters are required.",
             });
         }
         const result = await db_1.pool.query(`SELECT password_hash
@@ -306,10 +306,10 @@ router.patch("/users/:id/reset-password", authMiddleware_1.authenticateToken, (0
             });
         }
         if (typeof newPassword !== "string" ||
-            newPassword.length < 12) {
+            newPassword.length < 6) {
             return res.status(400).json({
                 success: false,
-                message: "New password must contain at least 12 characters.",
+                message: "New password must contain at least 6 characters.",
             });
         }
         const passwordHash = await bcryptjs_1.default.hash(newPassword, 12);

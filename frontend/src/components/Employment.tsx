@@ -21,7 +21,7 @@ type Field =
   | "employment_type"
   | "employment_status";
 
-const API_URL = "http://localhost:4000/api/employees";
+const API_URL = "/api/employees";
 
 const DEPARTMENT_NAMES: Record<string, string> = {
   SALES: "Sales",

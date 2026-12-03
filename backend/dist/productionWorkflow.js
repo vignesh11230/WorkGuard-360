@@ -1,0 +1,1502 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const crypto_1 = require("crypto");
+const db_1 = require("./db");
+const authMiddleware_1 = require("./authMiddleware");
+const router = (0, express_1.Router)();
+router.use(authMiddleware_1.authenticateToken);
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const fail = (res, code, message) => res.status(code).json({ success: false, message });
+const asText = (value, max = 250) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const errorResponse = (res, error) => {
+    console.error("Production workflow error:", error);
+    return fail(res, 500, "Production workflow request failed. Check backend logs.");
+};
+// Register metadata is optional for legacy clients. Explicit null clears a field.
+const registerLimits = {
+    nlp_number: 80, customer_ot_number: 100, customer_po_number: 100,
+    print_method: 10, order_source: 100, current_stage: 100, current_action: 150,
+};
+function registerFields(body) {
+    const fields = {};
+    for (const [key, limit] of Object.entries(registerLimits)) {
+        if (body?.[key] === undefined)
+            continue;
+        const raw = body[key];
+        if (raw !== null && (typeof raw !== "string" || raw.trim().length > limit))
+            throw new Error(`Invalid ${key} (maximum ${limit} characters).`);
+        fields[key] = raw === null ? null : raw.trim() || null;
+    }
+    if (fields.print_method) {
+        fields.print_method = fields.print_method.toUpperCase();
+        if (!["OP", "DP", "WL"].includes(fields.print_method))
+            throw new Error("Print method must be OP, DP or WL.");
+    }
+    if (body?.order_date !== undefined) {
+        const date = body.order_date;
+        if (date === null || date === "")
+            fields.order_date = null;
+        else {
+            if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+                date.startsWith("0000") || !Number.isFinite(Date.parse(date)) ||
+                new Date(date).toISOString().slice(0, 10) !== date)
+                throw new Error("Invalid order date.");
+            fields.order_date = date;
+        }
+    }
+    if (body?.owner_employee_id !== undefined) {
+        const owner = body.owner_employee_id;
+        if (owner !== null && owner !== "" && (typeof owner !== "string" || !uuid.test(owner)))
+            throw new Error("Invalid order owner.");
+        fields.owner_employee_id = owner || null;
+    }
+    return fields;
+}
+async function validRegisterOwner(client, owner) {
+    if (!owner)
+        return true;
+    const result = await client.query(`SELECT id FROM public.employees WHERE id=$1 AND employment_status='active' FOR SHARE`, [owner]);
+    return Boolean(result.rowCount);
+}
+// Match employee HR departments to workflow departments.
+// Includes mappings such as DESIGNING -> DESIGN
+// and PACKING -> DISPATCH.
+const departmentMatchSql = (employeeAlias, departmentExpression) => `(
+  EXISTS (
+    SELECT 1
+    FROM public.workflow_departments wd
+    CROSS JOIN LATERAL regexp_split_to_table(COALESCE(${employeeAlias}.department, ''), ',') AS membership(department_name)
+    WHERE wd.id = ${departmentExpression}
+      AND wd.is_active = true
+      AND (
+        lower(btrim(membership.department_name)) IN (
+          lower(btrim(wd.name)),
+          lower(btrim(wd.code))
+        )
+        OR EXISTS (
+          SELECT 1
+          FROM public.workflow_department_mappings m
+          WHERE m.workflow_department_id = wd.id
+            AND lower(btrim(m.employee_department)) =
+                lower(btrim(membership.department_name))
+        )
+      )
+  )
+)`;
+// Lock the production order before its task.
+async function lockedTask(client, taskId) {
+    const lookup = await client.query(`SELECT order_id
+     FROM public.production_order_tasks
+     WHERE id = $1`, [taskId]);
+    if (!lookup.rowCount)
+        return null;
+    const order = await client.query(`SELECT *
+     FROM public.production_orders
+     WHERE id = $1
+     FOR UPDATE`, [lookup.rows[0].order_id]);
+    const task = await client.query(`SELECT *
+     FROM public.production_order_tasks
+     WHERE id = $1
+     FOR UPDATE`, [taskId]);
+    if (!order.rowCount || !task.rowCount)
+        return null;
+    return {
+        order: order.rows[0],
+        task: task.rows[0],
+    };
+}
+// Production notifications are written in the same transaction as the job.
+async function notifyJob(client, taskId, audience, type, title, message, key, employeeId = null) {
+    const result = await client.query(`INSERT INTO public.production_notifications
+    (recipient_user_id, task_id, order_id, notification_type, title, message, deduplication_key, priority)
+    SELECT u.id, t.id, t.order_id, $3::text,
+      CASE WHEN $3::text = 'job_ready' AND o.priority = 'urgent' THEN 'Urgent job available'
+           WHEN $3::text = 'job_ready' AND o.priority = 'high' THEN 'High priority job available'
+           ELSE $4::text END,
+      t.step_name || ' (' || COALESCE(o.nlp_number,o.order_number) || COALESCE('-' || lpad(pd.design_number::text,GREATEST(2,length(pd.design_number::text)),'0') || ' ' || pd.design_name,'') || '): ' || $5, $6,
+      CASE WHEN o.priority = 'urgent' THEN 'urgent' WHEN o.priority = 'high' THEN 'high' ELSE 'normal' END
+    FROM public.production_order_tasks t
+    JOIN public.production_orders o ON o.id = t.order_id
+    LEFT JOIN public.production_designs pd ON pd.id=t.design_id AND pd.order_id=t.order_id
+    CROSS JOIN public.app_users u
+    LEFT JOIN public.employees e ON e.id = u.employee_id
+    WHERE t.id = $1 AND u.is_active = true AND (
+      ($2 = 'admins' AND u.role = 'admin') OR
+      (u.role = 'employee' AND e.employment_status = 'active' AND (
+        ($2 = 'employee' AND e.id = $7::uuid) OR
+        ($2 = 'assigned' AND e.id = t.assigned_employee_id
+          AND (t.department_id IS NULL OR ${departmentMatchSql("e", "t.department_id")})) OR
+        ($2 = 'queue' AND t.assigned_employee_id IS NULL AND t.status = 'ready'
+          AND o.status = 'active' AND ${departmentMatchSql("e", "t.department_id")}) OR
+        ($2 = 'others' AND e.id IS DISTINCT FROM t.assigned_employee_id
+          AND ${departmentMatchSql("e", "t.department_id")}
+          AND EXISTS (SELECT 1 FROM public.production_notifications n
+            WHERE n.recipient_user_id = u.id AND n.task_id = t.id
+              AND n.notification_type = 'job_ready'))
+      ))
+    ) ON CONFLICT (recipient_user_id, deduplication_key) DO NOTHING`, [taskId, audience, type, title, message, key, employeeId]);
+    return result.rowCount ?? 0;
+}
+async function notifyReady(client, task, key) {
+    return await notifyJob(client, task.id, task.assigned_employee_id ? "assigned" : "queue", "job_ready", "New job available", "Ready to start. Open My Production.", key);
+}
+// Store production audit history.
+async function logEvent(client, req, orderId, taskId, action, before, after, details = {}) {
+    const event = await client.query(`INSERT INTO public.workflow_task_events
+     (
+       order_id,
+       task_id,
+       actor_user_id,
+       action,
+       previous_status,
+       new_status,
+       details
+     )
+     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING id, created_at`, [
+        orderId,
+        taskId,
+        req.user.userId,
+        action,
+        before,
+        after,
+        JSON.stringify(details),
+    ]);
+    if (!taskId)
+        return;
+    const current = await client.query(`SELECT * FROM public.production_order_tasks WHERE id = $1`, [taskId]);
+    const task = current.rows[0];
+    if (!task)
+        return;
+    await client.query(`INSERT INTO public.daily_report_events
+    (department_id,work_date,source_event_id,actor_user_id,action,details,created_at)
+    SELECT t.department_id, ($2::timestamptz AT TIME ZONE 'Asia/Kolkata')::date,
+      $1,$3,$4,jsonb_build_object('task_id',t.id,'order_id',o.id,
+      'order_number',COALESCE(o.nlp_number,o.order_number),'step_name',t.step_name,
+      'previous_status',$5::text,'new_status',$6::text,'updated_by',$7::text,'event_details',$8::jsonb),$2
+    FROM public.production_order_tasks t JOIN public.production_orders o ON o.id=t.order_id
+    WHERE t.id=$9 AND t.department_id IS NOT NULL ON CONFLICT(source_event_id) DO NOTHING`, [event.rows[0].id, event.rows[0].created_at, req.user.userId, action, before, after, req.user.username, JSON.stringify(details), taskId]);
+    const key = `${taskId}:${action}:${(0, crypto_1.randomUUID)()}`;
+    if (action === "task_reassigned" || (task.assignment_mode !== "team" && ["task_started", "task_submitted", "task_approved", "task_rejected"].includes(action))) {
+        await client.query(`UPDATE public.production_order_tasks SET assignment_mode = CASE WHEN assigned_employee_id IS NULL THEN 'department' ELSE 'individual' END WHERE id = $1`, [taskId]);
+        await client.query(`UPDATE public.production_task_assignments SET assignment_status = 'removed', removed_at = NOW(), updated_at = NOW() WHERE task_id = $1 AND employee_id IS DISTINCT FROM $2::uuid AND assignment_status <> 'removed'`, [taskId, task.assigned_employee_id]);
+        if (task.assigned_employee_id) {
+            const state = task.status === 'completed' ? 'completed' : ['in_progress', 'awaiting_approval', 'needs_correction'].includes(task.status) ? 'in_progress' : 'assigned';
+            await client.query(`INSERT INTO public.production_task_assignments (task_id, employee_id, assignment_role, assignment_source, assignment_status) VALUES ($1,$2,'lead',$3,$4) ON CONFLICT (task_id,employee_id) DO UPDATE SET assignment_role='lead', assignment_status=EXCLUDED.assignment_status, removed_at=NULL, updated_at=NOW()`, [taskId, task.assigned_employee_id, action === 'task_started' && req.user.role === 'employee' ? 'self_claim' : 'admin', state]);
+        }
+    }
+    if (action === 'task_started') {
+        const person = await client.query(`SELECT concat_ws(' ',first_name,last_name) AS name FROM public.employees WHERE id=$1`, [task.assigned_employee_id]);
+        await notifyJob(client, taskId, 'admins', 'job_accepted', 'Job started', `${person.rows[0]?.name || req.user.username} started this job.`, key + ':admin');
+        if (details.claimed_from_queue === true && task.assigned_employee_id)
+            await notifyJob(client, taskId, 'others', 'job_taken', 'Job already taken', 'Another employee has taken this job. Please wait for the next available job.', key + ':others');
+    }
+    else if (action === 'task_reassigned') {
+        if (details.previous_employee_id && details.previous_employee_id !== task.assigned_employee_id)
+            await notifyJob(client, taskId, 'employee', 'job_reassigned', 'Job reassigned', 'This job is no longer assigned to you.', key + ':old', String(details.previous_employee_id));
+        if (task.assigned_employee_id)
+            await notifyJob(client, taskId, 'assigned', 'job_assigned', 'Job assigned to you', task.status === 'blocked' ? 'Upcoming job. Wait for prerequisites.' : 'Open My Production to view your job.', key + ':new');
+        else if (task.status === 'ready')
+            await notifyReady(client, task, key + ':queue');
+    }
+    else if (action === 'instructions_updated' || action === 'instructions_removed') {
+        if (task.assigned_employee_id || task.status === 'ready')
+            await notifyJob(client, taskId, task.assigned_employee_id ? 'assigned' : 'queue', 'instructions_updated', 'Job instructions changed', 'Open My Production to view current instructions.', key);
+    }
+    else if (action === 'task_submitted') {
+        await notifyJob(client, taskId, 'admins', 'job_submitted', 'Job submitted', 'An operation was submitted for completion.', key);
+    }
+    else if (action === 'task_approved' || action === 'task_rejected') {
+        await notifyJob(client, taskId, 'assigned', action, 'Job review updated', action === 'task_approved' ? 'Your job was approved.' : 'Corrections are required.', key);
+    }
+}
+// Check whether an employee is active and belongs
+// to the required production department.
+async function employeeEligible(client, employeeId, departmentId) {
+    const result = await client.query(`SELECT 1
+     FROM public.employees e
+     WHERE e.id = $1
+       AND e.employment_status = 'active'
+       AND (
+         $2::uuid IS NULL
+         OR ${departmentMatchSql("e", "$2::uuid")}
+       )`, [employeeId, departmentId]);
+    return (result.rowCount ?? 0) > 0;
+}
+// Admin may act on any task.
+// Employees may act on their assigned tasks or
+// unassigned tasks in their department queue.
+async function canActOnTask(client, req, task) {
+    if (req.user.role === "admin")
+        return true;
+    const employeeId = req.user.employeeId;
+    if (!employeeId)
+        return false;
+    if (task.assigned_employee_id) {
+        return (task.assigned_employee_id === employeeId &&
+            (await employeeEligible(client, employeeId, task.department_id)));
+    }
+    if (!task.department_id || task.assignment_mode !== "department")
+        return false;
+    return employeeEligible(client, employeeId, task.department_id);
+}
+// Unlock blocked tasks only after every prerequisite
+// has completed or been skipped.
+// Mark the production order completed when all tasks finish.
+async function unlockAndFinish(client, orderId, designId) {
+    const released = await client.query(`UPDATE public.production_order_tasks t
+     SET
+       status = 'ready',
+       updated_at = NOW()
+     WHERE t.order_id = $1
+       AND t.design_id = $2
+       AND t.status = 'blocked'
+       AND NOT EXISTS (
+         SELECT 1
+         FROM public.production_task_dependencies d
+         JOIN public.production_order_tasks p
+           ON p.id = d.prerequisite_task_id
+          AND p.order_id = d.order_id AND p.design_id = d.design_id
+         WHERE d.task_id = t.id AND d.order_id = t.order_id AND d.design_id = t.design_id
+           AND p.status NOT IN ('completed', 'skipped')
+       ) RETURNING t.*`, [orderId, designId]);
+    for (const task of released.rows)
+        await notifyReady(client, task, `${task.id}:ready`);
+    const summary = await client.query(`SELECT
+       COUNT(*)::int AS total,
+       COUNT(*) FILTER (
+         WHERE design_id IS NOT NULL AND status IN ('completed', 'skipped')
+       )::int AS done
+     FROM public.production_order_tasks
+     WHERE order_id = $1`, [orderId]);
+    const { total, done } = summary.rows[0];
+    if (total > 0 && total === done) {
+        await client.query(`UPDATE public.production_orders
+       SET
+         status = 'completed',
+         completed_at = NOW(),
+         updated_at = NOW()
+       WHERE id = $1
+         AND status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM public.production_designs d WHERE d.order_id = $1 AND NOT EXISTS (SELECT 1 FROM public.production_order_tasks t WHERE t.order_id = $1 AND t.design_id = d.id))`, [orderId]);
+    }
+}
+// =====================================================
+// GET WORKFLOW DEPARTMENTS
+// GET /api/production/departments
+// =====================================================
+router.get("/departments", (0, authMiddleware_1.requireRole)("admin"), async (_req, res) => {
+    try {
+        const result = await db_1.pool.query(`SELECT id, code, name, is_active
+       FROM public.workflow_departments
+       WHERE is_active = true
+       ORDER BY name`);
+        return res.json({
+            success: true,
+            departments: result.rows,
+        });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+// =====================================================
+// GET PRODUCTION TEMPLATE
+// GET /api/production/template
+// =====================================================
+router.get("/template", (0, authMiddleware_1.requireRole)("admin"), async (_req, res) => {
+    try {
+        const templateResult = await db_1.pool.query(`SELECT *
+       FROM public.workflow_templates
+       WHERE code = 'COMPANY_PRODUCTION'
+       ORDER BY version DESC
+       LIMIT 1`);
+        if (!templateResult.rowCount) {
+            return fail(res, 404, "Company workflow template not found.");
+        }
+        const template = templateResult.rows[0];
+        const [steps, dependencies] = await Promise.all([
+            db_1.pool.query(`SELECT
+           s.*,
+           d.name AS department_name,
+           e.employee_code AS default_employee_code
+         FROM public.workflow_template_steps s
+         LEFT JOIN public.workflow_departments d
+           ON d.id = s.department_id
+         LEFT JOIN public.employees e
+           ON e.id = s.default_employee_id
+         WHERE s.template_id = $1 AND NOT s.is_archived
+         ORDER BY s.display_order, s.name`, [template.id]),
+            db_1.pool.query(`SELECT step_id, prerequisite_step_id
+         FROM public.workflow_step_dependencies
+         WHERE template_id = $1`, [template.id]),
+        ]);
+        return res.json({
+            success: true,
+            template,
+            steps: steps.rows,
+            dependencies: dependencies.rows,
+        });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+// Template edits are serialized with order creation. Archived steps remain
+// in the dependency graph so omitted steps can still be traversed.
+router.post("/template/steps", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const name = asText(req.body?.name, 200);
+    const department = req.body?.department_id;
+    const parents = req.body?.prerequisite_ids ?? [];
+    if (!name || typeof department !== "string" || !uuid.test(department) || !Array.isArray(parents) || parents.some((id) => typeof id !== "string" || !uuid.test(id)))
+        return fail(res, 400, "Invalid operation details.");
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const t = await client.query(`SELECT id FROM public.workflow_templates WHERE code='COMPANY_PRODUCTION' ORDER BY version DESC LIMIT 1 FOR UPDATE`);
+        if (!t.rowCount) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Template not found.");
+        }
+        const id = t.rows[0].id;
+        const d = await client.query(`SELECT id FROM public.workflow_departments WHERE id=$1 AND is_active`, [department]);
+        const unique = [...new Set(parents)];
+        const valid = await client.query(`SELECT id FROM public.workflow_template_steps WHERE template_id=$1 AND NOT is_archived AND id=ANY($2::uuid[])`, [id, unique]);
+        if (!d.rowCount || valid.rowCount !== unique.length) {
+            await client.query("ROLLBACK");
+            return fail(res, 400, "Invalid department or prerequisite.");
+        }
+        const step = await client.query(`INSERT INTO public.workflow_template_steps (template_id,step_code,name,department_id,is_required,requires_approval,display_order) VALUES ($1,$2,$3,$4,false,$5,(SELECT COALESCE(MAX(display_order),0)+1 FROM public.workflow_template_steps WHERE template_id=$1)) RETURNING *`, [id, `CUSTOM_${(0, crypto_1.randomUUID)()}`, name, department, req.body?.requires_approval === true]);
+        for (const parent of unique)
+            await client.query(`INSERT INTO public.workflow_step_dependencies (template_id,step_id,prerequisite_step_id) VALUES ($1,$2,$3)`, [id, step.rows[0].id, parent]);
+        await client.query("COMMIT");
+        return res.status(201).json({ success: true, step: step.rows[0] });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+router.delete("/template/steps/:id", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const id = String(req.params.id);
+    if (!uuid.test(id))
+        return fail(res, 400, "Invalid operation ID.");
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const t = await client.query(`SELECT id FROM public.workflow_templates WHERE code='COMPANY_PRODUCTION' ORDER BY version DESC LIMIT 1 FOR UPDATE`);
+        const result = await client.query(`UPDATE public.workflow_template_steps SET is_archived=true WHERE id=$1 AND template_id=$2 AND NOT is_archived`, [id, t.rows[0]?.id ?? null]);
+        if (!result.rowCount) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Operation not found.");
+        }
+        await client.query("COMMIT");
+        return res.json({ success: true });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+// =====================================================
+// GET PRODUCTION ORDERS
+// GET /api/production/orders
+// =====================================================
+router.get("/orders", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    try {
+        const admin = req.user.role === "admin";
+        const result = await db_1.pool.query(`SELECT
+         o.*,
+         TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
+         TO_CHAR(o.delivery_date, 'YYYY-MM-DD') AS delivery_date,
+         (SELECT concat_ws(' ', e.first_name, e.last_name) FROM public.employees e WHERE e.id=o.owner_employee_id) AS owner_name,
+         (SELECT COUNT(*)::int FROM public.production_designs pd WHERE pd.order_id = o.id) AS design_count,
+         COUNT(t.id)::int AS total_tasks,
+         COUNT(t.id) FILTER (
+           WHERE t.status IN ('completed', 'skipped')
+         )::int AS completed_tasks
+       FROM public.production_orders o
+       LEFT JOIN public.production_order_tasks t
+         ON t.order_id = o.id
+       WHERE $1::boolean
+          OR EXISTS (
+            SELECT 1
+            FROM public.production_order_tasks x
+            JOIN public.employees e
+              ON e.id = $2::uuid
+             AND e.employment_status = 'active'
+            WHERE x.order_id = o.id
+              AND (
+                x.assigned_employee_id = e.id
+                OR (
+                  x.assigned_employee_id IS NULL
+                  AND x.department_id IS NOT NULL
+                  AND ${departmentMatchSql("e", "x.department_id")}
+                )
+              )
+          )
+       GROUP BY o.id
+       ORDER BY o.created_at DESC
+       LIMIT 200`, [admin, req.user.employeeId]);
+        return res.json({
+            success: true,
+            orders: result.rows,
+        });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+// =====================================================
+// EMPLOYEE DEPARTMENT QUEUE
+// GET /api/production/my-tasks
+// =====================================================
+router.get("/my-tasks", (0, authMiddleware_1.requireRole)("employee"), async (req, res) => {
+    try {
+        const employeeId = req.user.employeeId;
+        if (!employeeId) {
+            return fail(res, 403, "Employee account is not linked to an employee record.");
+        }
+        const result = await db_1.pool.query(`SELECT
+           t.*,
+           o.order_number,
+           o.customer_name,
+           COALESCE(pd.design_name, o.product_name) AS product_name,
+           pd.design_name, pd.design_number, pd.quantity AS design_quantity, pd.print_method AS design_print_method,
+           o.priority,
+           TO_CHAR(COALESCE(pd.delivery_date,o.delivery_date), 'YYYY-MM-DD') AS delivery_date,
+           d.name AS department_name,
+           CASE
+             WHEN t.assigned_employee_id = $1::uuid
+               THEN 'assigned'
+             ELSE 'department_queue'
+           END AS queue_type
+         FROM public.production_order_tasks t
+         JOIN public.production_orders o
+           ON o.id = t.order_id
+         LEFT JOIN public.production_designs pd ON pd.id = t.design_id AND pd.order_id = t.order_id
+         LEFT JOIN public.workflow_departments d
+           ON d.id = t.department_id
+         JOIN public.employees e
+           ON e.id = $1::uuid
+          AND e.employment_status = 'active'
+         WHERE (
+             (t.assigned_employee_id = e.id
+               AND (t.department_id IS NULL OR ${departmentMatchSql("e", "t.department_id")}))
+             OR (
+                o.status = 'active'
+                AND (t.status = 'ready' OR (t.assignment_mode = 'department' AND t.status IN ('in_progress','needs_correction','awaiting_approval')))
+                AND
+               t.assigned_employee_id IS NULL
+               AND t.department_id IS NOT NULL
+               AND ${departmentMatchSql("e", "t.department_id")}
+             )
+           )
+         ORDER BY
+           CASE t.status
+             WHEN 'ready' THEN 0
+             WHEN 'in_progress' THEN 1
+             WHEN 'needs_correction' THEN 2
+             ELSE 3
+           END,
+           o.created_at DESC`, [employeeId]);
+        return res.json({
+            success: true,
+            tasks: result.rows,
+        });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+// =====================================================
+// CREATE PRODUCTION ORDER
+// POST /api/production/orders
+//
+// Corrected:
+// 1. Explicit order number generation.
+// 2. Required steps included automatically.
+// 3. Skipped optional steps do not break dependencies.
+// 4. Department queues remain unassigned by default.
+// 5. Workflow cycles are rejected.
+// =====================================================
+router.post("/orders", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const customer = asText(req.body?.customer_name);
+    let product = asText(req.body?.product_name);
+    const quantity = Number(req.body?.quantity);
+    const unit = asText(req.body?.unit, 40) || "pieces";
+    const priority = req.body?.priority ?? "normal";
+    const deliveryDate = req.body?.delivery_date ?? null;
+    const selected = req.body?.selected_step_codes;
+    const rawDesigns = req.body?.designs;
+    if (rawDesigns !== undefined && (!Array.isArray(rawDesigns) || !rawDesigns.length || rawDesigns.length > 100))
+        return fail(res, 400, "Provide 1–100 designs.");
+    const designs = [];
+    const inputs = rawDesigns ?? [{ design_name: product, quantity, unit, print_method: req.body?.print_method, delivery_date: deliveryDate, selected_step_codes: selected }];
+    for (const item of inputs) {
+        const name = asText(item?.design_name);
+        const rawQty = item?.quantity;
+        const qty = rawQty == null || rawQty === "" ? null : (typeof rawQty === "number" || typeof rawQty === "string" ? Number(rawQty) : NaN);
+        const codes = item?.selected_step_codes ?? selected;
+        const method = asText(item?.print_method ?? req.body?.print_method, 10).toUpperCase() || null;
+        const date = item?.delivery_date ?? deliveryDate;
+        const designUnit = asText(item?.unit, 40) || unit;
+        if (!name || (qty !== null && (!Number.isFinite(qty) || qty <= 0)) || !Array.isArray(codes) || !codes.length || codes.length > 100 || codes.some((c) => typeof c !== "string") || (method && !["OP", "DP", "WL"].includes(method)) || designUnit !== unit || (date !== null && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)))
+            return fail(res, 400, "Invalid design details, operations, date or unit.");
+        designs.push({ name, description: asText(item?.description, 2000) || null, quantity: qty, unit: designUnit, printMethod: method, deliveryDate: date, selected: codes });
+    }
+    product = product || designs[0].name;
+    // Order quantity is independent of optional design and print allocations.
+    const rawAllocations = req.body?.print_allocations ?? {};
+    if (typeof rawAllocations !== "object" || Array.isArray(rawAllocations) || Object.keys(rawAllocations).some(k => !["OP", "DP", "WL"].includes(k)))
+        return fail(res, 400, "Invalid print allocations.");
+    const printAllocations = {};
+    for (const key of ["OP", "DP", "WL"]) {
+        const raw = rawAllocations[key];
+        const value = raw == null || raw === "" ? null : (typeof raw === "number" || typeof raw === "string" ? Number(raw) : NaN);
+        if (value !== null && (!Number.isFinite(value) || value < 0))
+            return fail(res, 400, "Invalid print allocation quantity.");
+        printAllocations[key] = value;
+    }
+    if (Object.values(printAllocations).reduce((sum, v) => sum + (v ?? 0), 0) > quantity)
+        return fail(res, 400, "Print allocations cannot exceed total quantity.");
+    let register;
+    try {
+        register = registerFields(req.body);
+    }
+    catch (error) {
+        return fail(res, 400, error.message);
+    }
+    if (!customer ||
+        !product ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0 ||
+        !["normal", "high", "urgent"].includes(priority) ||
+        (deliveryDate !== null &&
+            (typeof deliveryDate !== "string" ||
+                !/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)))) {
+        return fail(res, 400, "Provide customer, product, positive quantity, and valid selected_step_codes.");
+    }
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const templateResult = await client.query(`SELECT *
+         FROM public.workflow_templates
+         WHERE code = 'COMPANY_PRODUCTION'
+           AND is_active = true
+         ORDER BY version DESC
+         LIMIT 1
+         FOR SHARE`);
+        if (!templateResult.rowCount) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "Workflow template is inactive. Validate and activate it first.");
+        }
+        const template = templateResult.rows[0];
+        const stepResult = await client.query(`SELECT *
+         FROM public.workflow_template_steps
+         WHERE template_id = $1
+         ORDER BY display_order, id`, [template.id]);
+        const steps = stepResult.rows;
+        const byId = new Map(steps.map((step) => [step.id, step]));
+        const allCodes = new Set(steps.filter(step => !step.is_archived).map((step) => step.step_code));
+        if (!(await validRegisterOwner(client, register.owner_employee_id))) {
+            await client.query("ROLLBACK");
+            return fail(res, 400, "Order owner must be an active employee.");
+        }
+        // Explicit unique order number.
+        const orderNumber = `WG-${Date.now()}-${(0, crypto_1.randomUUID)()
+            .slice(0, 8)
+            .toUpperCase()}`;
+        const orderResult = await client.query(`INSERT INTO public.production_orders
+         (
+           order_number,
+           customer_name,
+           product_name,
+           quantity,
+           unit,
+           priority,
+           delivery_date,
+           template_id,
+           status,
+           created_by, nlp_number, order_date, customer_ot_number,
+           customer_po_number, print_method, order_source, owner_employee_id,
+           current_stage, current_action, print_allocations
+         )
+         VALUES
+         ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb)
+         RETURNING *, TO_CHAR(order_date, 'YYYY-MM-DD') AS order_date,
+           TO_CHAR(delivery_date, 'YYYY-MM-DD') AS delivery_date`, [
+            orderNumber,
+            customer,
+            product,
+            quantity,
+            unit,
+            priority,
+            deliveryDate,
+            template.id,
+            req.user.userId,
+            register.nlp_number ?? null, register.order_date ?? null,
+            register.customer_ot_number ?? null, register.customer_po_number ?? null,
+            register.print_method ?? null, register.order_source ?? null,
+            register.owner_employee_id ?? null, register.current_stage ?? null,
+            register.current_action ?? null, JSON.stringify(printAllocations),
+        ]);
+        const order = orderResult.rows[0];
+        let taskCount = 0;
+        let dependencyCount = 0;
+        const createdDesigns = [];
+        for (const [index, design] of designs.entries()) {
+            const requested = new Set(design.selected);
+            if ([...requested].some((code) => !allCodes.has(code))) {
+                await client.query("ROLLBACK");
+                return fail(res, 400, "Unknown operation selected.");
+            }
+            const included = steps.filter((step) => requested.has(step.step_code));
+            if (!included.length) {
+                await client.query("ROLLBACK");
+                return fail(res, 400, "Select at least one operation.");
+            }
+            const edgeResult = await client.query(`SELECT step_id, prerequisite_step_id
+         FROM public.workflow_step_dependencies
+         WHERE template_id = $1`, [template.id]);
+            const edges = edgeResult.rows;
+            const includedIds = new Set(included.map((step) => step.id));
+            // Build the original workflow dependency graph.
+            const parents = new Map();
+            for (const edge of edges) {
+                if (!byId.has(edge.step_id) ||
+                    !byId.has(edge.prerequisite_step_id)) {
+                    throw new Error("Workflow dependency references an unknown step.");
+                }
+                parents.set(edge.step_id, [
+                    ...(parents.get(edge.step_id) ?? []),
+                    edge.prerequisite_step_id,
+                ]);
+            }
+            // Check the entire original graph for cycles.
+            const originalVisiting = new Set();
+            const originalFinished = new Set();
+            const originalHasCycle = (stepId) => {
+                if (originalVisiting.has(stepId))
+                    return true;
+                if (originalFinished.has(stepId))
+                    return false;
+                originalVisiting.add(stepId);
+                for (const parentId of parents.get(stepId) ?? []) {
+                    if (originalHasCycle(parentId))
+                        return true;
+                }
+                originalVisiting.delete(stepId);
+                originalFinished.add(stepId);
+                return false;
+            };
+            if (steps.some((step) => originalHasCycle(step.id))) {
+                await client.query("ROLLBACK");
+                return fail(res, 409, "Workflow contains a dependency cycle.");
+            }
+            // Build effective dependencies.
+            //
+            // When a step is skipped, traverse backwards until
+            // the nearest included prerequisite is found.
+            //
+            // Example:
+            // CUTTING -> PUNCHING -> SCORING -> HOLES -> CHECKING
+            //
+            // If PUNCHING, SCORING and HOLES are skipped:
+            // CUTTING -> CHECKING
+            //
+            // This works for other optional branches too.
+            const effective = new Set();
+            for (const step of included) {
+                const visited = new Set();
+                const visit = (currentId) => {
+                    for (const parentId of parents.get(currentId) ?? []) {
+                        if (visited.has(parentId))
+                            continue;
+                        visited.add(parentId);
+                        if (includedIds.has(parentId)) {
+                            effective.add(`${step.id}:${parentId}`);
+                        }
+                        else {
+                            visit(parentId);
+                        }
+                    }
+                };
+                visit(step.id);
+            }
+            // Validate the resulting selected-step graph.
+            const effectiveParents = new Map();
+            for (const pair of effective) {
+                const [childId, parentId] = pair.split(":");
+                effectiveParents.set(childId, [
+                    ...(effectiveParents.get(childId) ?? []),
+                    parentId,
+                ]);
+            }
+            const visiting = new Set();
+            const finished = new Set();
+            const hasCycle = (stepId) => {
+                if (visiting.has(stepId))
+                    return true;
+                if (finished.has(stepId))
+                    return false;
+                visiting.add(stepId);
+                for (const parentId of effectiveParents.get(stepId) ?? []) {
+                    if (hasCycle(parentId))
+                        return true;
+                }
+                visiting.delete(stepId);
+                finished.add(stepId);
+                return false;
+            };
+            if (included.some((step) => hasCycle(step.id))) {
+                await client.query("ROLLBACK");
+                return fail(res, 409, "Selected operations contain a dependency cycle.");
+            }
+            const designResult = await client.query(`INSERT INTO public.production_designs (order_id, design_number, design_name, description, quantity, unit, print_method, delivery_date, current_stage, current_action) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`, [order.id, index + 1, design.name, design.description, design.quantity, design.unit, design.printMethod, design.deliveryDate, register.current_stage ?? null, register.current_action ?? null]);
+            const designId = designResult.rows[0].id;
+            createdDesigns.push(designResult.rows[0]);
+            const taskIds = new Map();
+            // Generate tasks without automatically assigning
+            // them to a particular employee.
+            for (const step of included) {
+                const taskResult = await client.query(`INSERT INTO public.production_order_tasks
+           (
+             order_id,
+             template_step_id,
+             step_code,
+             step_name,
+             description,
+             department_id,
+             assigned_employee_id,
+             status,
+             requires_approval,
+             planned_minutes, design_id
+           )
+           VALUES
+           ($1,$2,$3,$4,$5,$6,NULL,'blocked',$7,$8,$9)
+           RETURNING id`, [
+                    order.id,
+                    step.id,
+                    step.step_code,
+                    step.name,
+                    step.description,
+                    step.department_id,
+                    step.requires_approval,
+                    step.planned_minutes, designId,
+                ]);
+                taskIds.set(step.id, taskResult.rows[0].id);
+            }
+            // Save dependencies between actual order tasks.
+            for (const pair of effective) {
+                const [childId, parentId] = pair.split(":");
+                const childTaskId = taskIds.get(childId);
+                const parentTaskId = taskIds.get(parentId);
+                if (!childTaskId || !parentTaskId) {
+                    throw new Error("Unable to resolve production task dependency.");
+                }
+                await client.query(`INSERT INTO public.production_task_dependencies
+           (
+             order_id,
+             task_id,
+             prerequisite_task_id, design_id
+           )
+           VALUES ($1,$2,$3,$4)`, [
+                    order.id,
+                    childTaskId,
+                    parentTaskId, designId,
+                ]);
+            }
+            // Make tasks with no outstanding dependencies ready.
+            await unlockAndFinish(client, order.id, designId);
+            taskCount += included.length;
+            dependencyCount += effective.size;
+        }
+        await logEvent(client, req, order.id, null, "order_created", null, "active", {
+            designs: createdDesigns.map(d => ({ id: d.id, design_number: d.design_number })),
+            template_version: template.version,
+            generated_dependencies: dependencyCount,
+            register,
+        });
+        await client.query("COMMIT");
+        return res.status(201).json({
+            success: true,
+            order,
+            task_count: taskCount, designs: createdDesigns,
+        });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+// =====================================================
+// GET ORDER DETAILS
+// GET /api/production/orders/:id
+// =====================================================
+router.get("/orders/:id", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const orderId = String(req.params.id);
+    if (!uuid.test(orderId)) {
+        return fail(res, 400, "Invalid order ID.");
+    }
+    try {
+        // Check permission before returning order details.
+        const access = await db_1.pool.query(`SELECT o.*, TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date, TO_CHAR(o.delivery_date, 'YYYY-MM-DD') AS delivery_date, (SELECT concat_ws(' ', e.first_name, e.last_name) FROM public.employees e WHERE e.id=o.owner_employee_id) AS owner_name
+       FROM public.production_orders o
+       WHERE o.id = $1
+         AND (
+           $2::boolean
+           OR EXISTS (
+             SELECT 1
+             FROM public.production_order_tasks t
+             JOIN public.employees e
+               ON e.id = $3::uuid
+              AND e.employment_status = 'active'
+             WHERE t.order_id = o.id
+               AND (
+                 t.assigned_employee_id = e.id
+                 OR (
+                   t.assigned_employee_id IS NULL
+                   AND t.department_id IS NOT NULL
+                   AND ${departmentMatchSql("e", "t.department_id")}
+                 )
+               )
+           )
+         )`, [
+            orderId,
+            req.user.role === "admin",
+            req.user.employeeId,
+        ]);
+        if (!access.rowCount) {
+            return fail(res, 404, "Order not found or access denied.");
+        }
+        const [tasks, dependencies, designs] = await Promise.all([
+            db_1.pool.query(`SELECT
+           t.*,
+           d.name AS department_name,
+           e.employee_code,
+           e.first_name,
+           e.last_name
+         FROM public.production_order_tasks t
+         LEFT JOIN public.workflow_departments d
+           ON d.id = t.department_id
+         LEFT JOIN public.employees e
+           ON e.id = t.assigned_employee_id
+         WHERE t.order_id = $1
+         ORDER BY t.created_at, t.step_name`, [orderId]),
+            db_1.pool.query(`SELECT task_id, prerequisite_task_id, design_id
+         FROM public.production_task_dependencies
+         WHERE order_id = $1`, [orderId]),
+            db_1.pool.query(`SELECT pd.*, (SELECT COUNT(*)::int FROM public.production_order_tasks t WHERE t.design_id=pd.id) AS total_tasks, (SELECT COUNT(*)::int FROM public.production_order_tasks t WHERE t.design_id=pd.id AND t.status IN ('completed','skipped')) AS completed_tasks FROM public.production_designs pd WHERE pd.order_id=$1 ORDER BY pd.design_number`, [orderId]),
+        ]);
+        return res.json({
+            success: true,
+            order: access.rows[0],
+            designs: designs.rows,
+            tasks: tasks.rows,
+            dependencies: dependencies.rows,
+        });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+// =====================================================
+// GET ORDER AUDIT HISTORY
+// GET /api/production/orders/:id/history
+// =====================================================
+router.get("/orders/:id/history", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const orderId = String(req.params.id);
+    if (!uuid.test(orderId)) {
+        return fail(res, 400, "Invalid order ID.");
+    }
+    try {
+        const access = await db_1.pool.query(`SELECT 1
+         FROM public.production_orders o
+         WHERE o.id = $1
+           AND (
+             $2::boolean
+             OR EXISTS (
+               SELECT 1
+               FROM public.production_order_tasks t
+               JOIN public.employees e
+                 ON e.id = $3::uuid
+                AND e.employment_status = 'active'
+               WHERE t.order_id = o.id
+                 AND (
+                   t.assigned_employee_id = e.id
+                   OR (
+                     t.assigned_employee_id IS NULL
+                     AND t.department_id IS NOT NULL
+                     AND ${departmentMatchSql("e", "t.department_id")}
+                   )
+                 )
+             )
+           )`, [
+            orderId,
+            req.user.role === "admin",
+            req.user.employeeId,
+        ]);
+        if (!access.rowCount) {
+            return fail(res, 403, "Order not found or access denied.");
+        }
+        const result = await db_1.pool.query(`SELECT *
+         FROM public.workflow_task_events
+         WHERE order_id = $1
+         ORDER BY created_at DESC, id DESC
+         LIMIT 500`, [orderId]);
+        return res.json({
+            success: true,
+            events: result.rows,
+        });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+// =====================================================
+// START OR CLAIM TASK
+// PATCH /api/production/tasks/:id/start
+// =====================================================
+router.patch("/tasks/:id/start", async (req, res) => {
+    const taskId = String(req.params.id);
+    if (!uuid.test(taskId)) {
+        return fail(res, 400, "Invalid task ID.");
+    }
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const found = await lockedTask(client, taskId);
+        if (!found) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Task not found.");
+        }
+        const { order, task } = found;
+        if (order.status !== "active" ||
+            task.status !== "ready") {
+            await client.query("ROLLBACK");
+            return fail(res, 409, task.assigned_employee_id && task.assigned_employee_id !== req.user.employeeId && req.user.role === "employee" ? "This job has already been taken. Please wait for the next available job." : "Task is not ready to start.");
+        }
+        if (!(await canActOnTask(client, req, task))) {
+            await client.query("ROLLBACK");
+            return fail(res, 403, "You cannot start this task.");
+        }
+        // Verify dependencies again while holding the
+        // order and task locks.
+        const blocked = await client.query(`SELECT 1
+         FROM public.production_task_dependencies d
+         JOIN public.production_order_tasks p
+           ON p.id = d.prerequisite_task_id
+         WHERE d.task_id = $1
+           AND p.status NOT IN ('completed', 'skipped')
+         LIMIT 1`, [task.id]);
+        if (blocked.rowCount) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "Previous operations are not completed.");
+        }
+        const employeeId = task.assignment_mode === "department" && !task.assigned_employee_id
+            ? null
+            : task.assigned_employee_id;
+        const result = await client.query(`UPDATE public.production_order_tasks
+         SET
+           status = 'in_progress',
+           assigned_employee_id = $2,
+           started_at = COALESCE(started_at, NOW()),
+           updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`, [task.id, employeeId]);
+        await logEvent(client, req, order.id, task.id, "task_started", task.status, "in_progress", { employee_id: employeeId, claimed_from_queue: task.assigned_employee_id == null && employeeId != null });
+        await client.query("COMMIT");
+        return res.json({
+            success: true,
+            task: result.rows[0],
+        });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+// =====================================================
+// COMPLETE OR SUBMIT TASK
+// PATCH /api/production/tasks/:id/complete
+// =====================================================
+router.patch("/tasks/:id/complete", async (req, res) => {
+    const taskId = String(req.params.id);
+    if (!uuid.test(taskId)) {
+        return fail(res, 400, "Invalid task ID.");
+    }
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const found = await lockedTask(client, taskId);
+        if (!found) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Task not found.");
+        }
+        const { order, task } = found;
+        if (order.status !== "active" ||
+            !["in_progress", "needs_correction"].includes(task.status)) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "Task must be in progress or under correction.");
+        }
+        if ((req.user.role !== "admin" && task.assignment_mode !== "department" && (!task.assigned_employee_id || task.assigned_employee_id !== req.user.employeeId)) ||
+            !(await canActOnTask(client, req, task))) {
+            await client.query("ROLLBACK");
+            return fail(res, 403, "You cannot complete this task.");
+        }
+        const nextStatus = task.requires_approval
+            ? "awaiting_approval"
+            : "completed";
+        const result = await client.query(`UPDATE public.production_order_tasks
+   SET
+     status = $2::varchar,
+     completion_note = $3::text,
+     completed_at = CASE
+       WHEN $2::varchar = 'completed' THEN NOW()
+       ELSE NULL
+     END,
+     updated_at = NOW()
+   WHERE id = $1
+   RETURNING *`, [
+            task.id,
+            nextStatus,
+            asText(req.body?.note, 2000) || null,
+        ]);
+        await logEvent(client, req, order.id, task.id, "task_submitted", task.status, nextStatus);
+        if (nextStatus === "completed") {
+            await unlockAndFinish(client, order.id, task.design_id);
+        }
+        await client.query("COMMIT");
+        return res.json({
+            success: true,
+            task: result.rows[0],
+        });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+// =====================================================
+// ADMIN APPROVAL OR REJECTION
+// PATCH /api/production/tasks/:id/review
+// =====================================================
+router.patch("/tasks/:id/review", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const taskId = String(req.params.id);
+    if (!uuid.test(taskId)) {
+        return fail(res, 400, "Invalid task ID.");
+    }
+    const decision = req.body?.decision;
+    if (!["approved", "rejected"].includes(decision)) {
+        return fail(res, 400, "Decision must be approved or rejected.");
+    }
+    const comment = asText(req.body?.comment, 2000);
+    if (decision === "rejected" && !comment) {
+        return fail(res, 400, "Rejection comment is required.");
+    }
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const found = await lockedTask(client, taskId);
+        if (!found) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Task not found.");
+        }
+        const { order, task } = found;
+        if (order.status !== "active" ||
+            task.status !== "awaiting_approval") {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "Task is not awaiting approval.");
+        }
+        const nextStatus = decision === "approved"
+            ? "completed"
+            : "needs_correction";
+        const result = await client.query(`UPDATE public.production_order_tasks
+   SET
+     status = $2::varchar,
+     completed_at = CASE
+       WHEN $2::varchar = 'completed' THEN NOW()
+       ELSE NULL
+     END,
+     updated_at = NOW()
+   WHERE id = $1
+   RETURNING *`, [task.id, nextStatus]);
+        await logEvent(client, req, order.id, task.id, `task_${decision}`, task.status, nextStatus, { comment });
+        if (nextStatus === "completed") {
+            await unlockAndFinish(client, order.id, task.design_id);
+        }
+        await client.query("COMMIT");
+        return res.json({
+            success: true,
+            task: result.rows[0],
+        });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+// =====================================================
+// ADMIN EMPLOYEE REASSIGNMENT
+// PATCH /api/production/tasks/:id/reassign
+// =====================================================
+router.patch("/tasks/:id/reassign", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const taskId = String(req.params.id);
+    if (!uuid.test(taskId)) {
+        return fail(res, 400, "Invalid task ID.");
+    }
+    const employeeId = req.body?.employee_id;
+    if (employeeId !== null &&
+        (typeof employeeId !== "string" ||
+            !uuid.test(employeeId))) {
+        return fail(res, 400, "Provide employee_id UUID or null for department queue.");
+    }
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const found = await lockedTask(client, taskId);
+        if (!found) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Task not found.");
+        }
+        const { order, task } = found;
+        if (order.status !== "active" ||
+            [
+                "completed",
+                "skipped",
+                "awaiting_approval",
+            ].includes(task.status)) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "Cannot reassign this task in its current state.");
+        }
+        if (employeeId &&
+            !(await employeeEligible(client, employeeId, task.department_id))) {
+            await client.query("ROLLBACK");
+            return fail(res, 400, "Employee is not active or does not belong to this workflow department.");
+        }
+        if (employeeId === null && !["ready", "blocked"].includes(task.status)) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "Assign active work to another eligible employee instead of returning it to the queue.");
+        }
+        if (employeeId === null &&
+            !task.department_id) {
+            await client.query("ROLLBACK");
+            return fail(res, 400, "This task has no department queue.");
+        }
+        const result = await client.query(`UPDATE public.production_order_tasks
+         SET
+           assigned_employee_id = $2,
+           updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`, [task.id, employeeId]);
+        await logEvent(client, req, order.id, task.id, "task_reassigned", task.status, task.status, {
+            previous_employee_id: task.assigned_employee_id,
+            new_employee_id: employeeId,
+        });
+        await client.query("COMMIT");
+        return res.json({
+            success: true,
+            task: result.rows[0],
+        });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+// =====================================================
+// GET ELIGIBLE EMPLOYEES FOR AN OPERATION
+// =====================================================
+router.get("/tasks/:id/eligible-employees", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const taskId = String(req.params.id);
+    if (!uuid.test(taskId)) {
+        return fail(res, 400, "Invalid task ID.");
+    }
+    try {
+        const taskResult = await db_1.pool.query(`SELECT id, department_id
+         FROM public.production_order_tasks
+         WHERE id = $1`, [taskId]);
+        if (!taskResult.rowCount) {
+            return fail(res, 404, "Operation not found.");
+        }
+        const task = taskResult.rows[0];
+        const result = await db_1.pool.query(`SELECT
+           e.id,
+           e.employee_code,
+           e.first_name,
+           e.last_name,
+           e.department
+         FROM public.employees e
+         WHERE e.employment_status = 'active'
+           AND (
+             $1::uuid IS NULL
+             OR ${departmentMatchSql("e", "$1::uuid")}
+           )
+         ORDER BY e.first_name, e.last_name`, [task.department_id]);
+        return res.json({
+            success: true,
+            employees: result.rows,
+        });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+// =====================================================
+// ADMIN OPERATION INSTRUCTIONS
+// =====================================================
+router.patch("/tasks/:id/instructions", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const taskId = String(req.params.id);
+    if (!uuid.test(taskId)) {
+        return fail(res, 400, "Invalid task ID.");
+    }
+    const raw = req.body?.admin_instructions;
+    if (raw !== null && typeof raw !== "string") {
+        return fail(res, 400, "Invalid instructions.");
+    }
+    if (typeof raw === "string" && raw.length > 10000) {
+        return fail(res, 400, "Instructions cannot exceed 10,000 characters.");
+    }
+    const instructions = typeof raw === "string"
+        ? raw.trim() || null
+        : null;
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const found = await lockedTask(client, taskId);
+        if (!found) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Operation not found.");
+        }
+        const { order, task } = found;
+        if (order.status !== "active" ||
+            ["completed", "skipped"].includes(task.status)) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "Instructions cannot be changed for closed operations.");
+        }
+        const result = await client.query(`UPDATE public.production_order_tasks
+         SET
+           admin_instructions = $2,
+           instructions_updated_at = NOW(),
+           updated_at = NOW()
+         WHERE id = $1
+         RETURNING *`, [taskId, instructions]);
+        await logEvent(client, req, order.id, task.id, instructions
+            ? "instructions_updated"
+            : "instructions_removed", task.status, task.status, {
+            previous_instructions: task.admin_instructions ?? null,
+            new_instructions: instructions,
+        });
+        await client.query("COMMIT");
+        return res.json({
+            success: true,
+            message: instructions
+                ? "Instructions saved successfully."
+                : "Instructions removed successfully.",
+            task: result.rows[0],
+        });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+// Edit register metadata without changing task status or assignments.
+router.patch("/orders/:id/register", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const id = String(req.params.id);
+    if (!uuid.test(id))
+        return fail(res, 400, "Invalid order ID.");
+    let fields;
+    try {
+        fields = registerFields(req.body);
+    }
+    catch (error) {
+        return fail(res, 400, error.message);
+    }
+    const keys = Object.keys(fields);
+    if (!keys.length)
+        return fail(res, 400, "No register fields supplied.");
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const found = await client.query(`SELECT *, TO_CHAR(order_date, 'YYYY-MM-DD') AS order_date, TO_CHAR(delivery_date, 'YYYY-MM-DD') AS delivery_date FROM public.production_orders WHERE id=$1 FOR UPDATE`, [id]);
+        if (!found.rowCount) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Order not found.");
+        }
+        const before = found.rows[0];
+        if (!["draft", "active", "on_hold"].includes(before.status)) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, "Closed order cannot be edited.");
+        }
+        if (!(await validRegisterOwner(client, fields.owner_employee_id))) {
+            await client.query("ROLLBACK");
+            return fail(res, 400, "Order owner must be an active employee.");
+        }
+        // Keys originate only from the fixed registerFields whitelist.
+        const result = await client.query(`UPDATE public.production_orders SET ${keys.map((key, i) => `${key}=$${i + 2}`).join(", ")}, updated_at=NOW() WHERE id=$1 RETURNING *, TO_CHAR(order_date, 'YYYY-MM-DD') AS order_date, TO_CHAR(delivery_date, 'YYYY-MM-DD') AS delivery_date`, [id, ...keys.map(key => fields[key])]);
+        await logEvent(client, req, id, null, "order_register_updated", before.status, before.status, {
+            previous: Object.fromEntries(keys.map(key => [key, before[key]])),
+            updated: fields,
+        });
+        await client.query("COMMIT");
+        return res.json({ success: true, order: result.rows[0] });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+router.delete("/orders/:id", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const id = String(req.params.id);
+    if (!uuid.test(id))
+        return fail(res, 400, "Invalid order ID.");
+    const client = await db_1.pool.connect();
+    try {
+        await client.query("BEGIN");
+        const found = await client.query("SELECT order_number FROM public.production_orders WHERE id=$1 FOR UPDATE", [id]);
+        if (!found.rowCount) {
+            await client.query("ROLLBACK");
+            return fail(res, 404, "Order not found.");
+        }
+        if (req.body?.confirmation !== found.rows[0].order_number) {
+            await client.query("ROLLBACK");
+            return fail(res, 400, "Order number confirmation does not match.");
+        }
+        await client.query("DELETE FROM public.production_notifications WHERE order_id=$1 OR task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)", [id]);
+        await client.query("DELETE FROM public.workflow_task_events WHERE order_id=$1 OR task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)", [id]);
+        await client.query("DELETE FROM public.production_task_assignments WHERE task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)", [id]);
+        await client.query("DELETE FROM public.production_task_dependencies WHERE task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1) OR prerequisite_task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)", [id]);
+        await client.query("DELETE FROM public.production_order_tasks WHERE order_id=$1", [id]);
+        await client.query("DELETE FROM public.production_designs WHERE order_id=$1", [id]);
+        await client.query("DELETE FROM public.production_orders WHERE id=$1", [id]);
+        await client.query("COMMIT");
+        return res.json({ success: true });
+    }
+    catch (error) {
+        await client.query("ROLLBACK");
+        return errorResponse(res, error);
+    }
+    finally {
+        client.release();
+    }
+});
+// Recover notifications for existing ready jobs without changing workflow state.
+// Use the same deduplication key as unlockAndFinish.
+async function recoverReadyNotifications() {
+    let recovered = 0;
+    let checked = 0;
+    try {
+        const orders = await db_1.pool.query(`SELECT id FROM public.production_orders WHERE status = 'active' ORDER BY id`);
+        for (const candidate of orders.rows) {
+            const client = await db_1.pool.connect();
+            try {
+                await client.query("BEGIN");
+                const order = await client.query(`SELECT id FROM public.production_orders WHERE id = $1 AND status = 'active' FOR UPDATE`, [candidate.id]);
+                let inserted = 0;
+                if (order.rowCount) {
+                    const tasks = await client.query(`SELECT t.* FROM public.production_order_tasks t WHERE t.order_id = $1 AND t.status = 'ready' AND NOT EXISTS (SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id = d.prerequisite_task_id WHERE d.task_id = t.id AND p.status NOT IN ('completed', 'skipped')) ORDER BY t.id FOR UPDATE OF t`, [candidate.id]);
+                    for (const task of tasks.rows) {
+                        inserted += await notifyReady(client, task, `${task.id}:ready`);
+                    }
+                    checked += tasks.rows.length;
+                }
+                await client.query("COMMIT");
+                recovered += inserted;
+            }
+            catch (error) {
+                await client.query("ROLLBACK");
+                throw error;
+            }
+            finally {
+                client.release();
+            }
+        }
+        console.info(`[Production notifications] Recovery complete: ${checked} ready jobs checked, ${recovered} notifications created.`);
+    }
+    catch (error) {
+        console.error("[Production notifications] Recovery failed:", error);
+    }
+}
+console.info("[Production notifications] Starting ready-job recovery...");
+void recoverReadyNotifications();
+// Independent department manual; never modifies production tasks.
+router.get("/manual/:department", async (req, res) => {
+    try {
+        const result = await db_1.pool.query(`SELECT i.* FROM public.department_manual_instructions i JOIN public.workflow_departments d ON d.id=i.department_id WHERE lower(d.name)=lower($1) AND d.is_active AND ($2::boolean OR EXISTS (SELECT 1 FROM public.employees e WHERE e.id=$3::uuid AND e.employment_status='active' AND ${departmentMatchSql("e", "d.id")})) ORDER BY i.display_order,i.created_at`, [req.params.department, req.user.role === 'admin', req.user.employeeId]);
+        return res.json({ success: true, instructions: result.rows });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+router.post("/manual/:department", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const title = asText(req.body?.title, 200), instruction = asText(req.body?.instruction, 10000);
+    if (!title || !instruction)
+        return fail(res, 400, "Title and instruction required.");
+    try {
+        const r = await db_1.pool.query(`INSERT INTO public.department_manual_instructions(department_id,title,instruction,created_by,updated_by) SELECT id,$2,$3,$4,$4 FROM public.workflow_departments WHERE lower(name)=lower($1) AND is_active RETURNING *`, [req.params.department, title, instruction, req.user.userId]);
+        if (!r.rowCount)
+            return fail(res, 404, "Department not found.");
+        return res.status(201).json({ success: true, instruction: r.rows[0] });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+router.patch("/manual/:department/:id", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    const title = asText(req.body?.title, 200), instruction = asText(req.body?.instruction, 10000);
+    if (!title || !instruction || !uuid.test(String(req.params.id)))
+        return fail(res, 400, "Invalid instruction.");
+    try {
+        const r = await db_1.pool.query(`UPDATE public.department_manual_instructions i SET title=$3,instruction=$4,updated_by=$5,updated_at=NOW() FROM public.workflow_departments d WHERE i.department_id=d.id AND lower(d.name)=lower($1) AND i.id=$2 RETURNING i.*`, [req.params.department, req.params.id, title, instruction, req.user.userId]);
+        if (!r.rowCount)
+            return fail(res, 404, "Instruction not found.");
+        return res.json({ success: true, instruction: r.rows[0] });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+router.delete("/manual/:department/:id", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    if (!uuid.test(String(req.params.id)))
+        return fail(res, 400, "Invalid ID.");
+    try {
+        const r = await db_1.pool.query(`DELETE FROM public.department_manual_instructions i USING public.workflow_departments d WHERE i.department_id=d.id AND lower(d.name)=lower($1) AND i.id=$2`, [req.params.department, req.params.id]);
+        if (!r.rowCount)
+            return fail(res, 404, "Instruction not found.");
+        return res.json({ success: true });
+    }
+    catch (error) {
+        return errorResponse(res, error);
+    }
+});
+exports.default = router;

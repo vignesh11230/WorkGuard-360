@@ -1,5 +1,4 @@
 
-
 /* =====================================================
 
    WORKGUARD 360
@@ -2673,3 +2672,32 @@
 @keyframes wgn-crystal-ring { 0%,100% { transform:rotate(0); } 20%,60% { transform:rotate(-12deg); } 40%,80% { transform:rotate(12deg); } }
 @media(max-width:600px) { .wg-topbar-left { gap:12px; } .wg-topbar-crystal .wgn-center .wgn-panel { position:fixed; top:68px; left:10px; right:10px; width:auto; max-height:calc(100dvh - 82px); } }
 @media(prefers-reduced-motion:reduce) { .wgn-center .wgn-bell,.wgn-center .wgn-bell::before,.wgn-center .wgn-bell > svg,.wgn-center .wgn-count { animation:none !important; transition:none !important; } }
+
+/* Body-level notification overlay: independent of dashboard stacking contexts. */
+.wgn-center.wgn-portal {
+  position: fixed;
+  z-index: 2147483000;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  isolation: isolate;
+  color-scheme: light;
+  font-family: inherit;
+}
+.wgn-center.wgn-portal .wgn-panel {
+  position: relative;
+  inset: auto;
+  width: var(--wgn-panel-width, 490px);
+  height: var(--wgn-panel-height, 790px);
+  max-height: var(--wgn-panel-height, 790px);
+  max-width: calc(100vw - 28px);
+  transform-origin: top left;
+}
+@media (max-width: 600px) {
+  .wgn-center.wgn-portal .wgn-panel {
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wgn-center.wgn-portal .wgn-panel { animation: none !important; }
+}

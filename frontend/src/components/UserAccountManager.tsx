@@ -4,7 +4,7 @@ import type { Employee } from "../types/employee";
 import { authHeaders } from "../utils/auth";
 import "./UserAccountManager.css";
 
-const API_URL = "http://localhost:4000/api/auth/users";
+const API_URL = "/api/auth/users";
 
 interface UserAccount {
   id: string;
@@ -142,8 +142,8 @@ export default function UserAccountManager({ employees }: Props) {
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); clearNotice();
-    if (!employeeId || !username.trim() || password.length < 12) {
-      setError("Select an employee, enter a username and use a password of at least 12 characters.");
+    if (!employeeId || !username.trim() || password.length < 6) {
+      setError("Select an employee, enter a username and use a password of at least 6 characters.");
       return;
     }
     setSaving(true);
@@ -199,7 +199,7 @@ export default function UserAccountManager({ employees }: Props) {
   async function handleResetPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dialog || dialog.type !== "reset" || busyAccountId) return;
-    if (resetPassword.length < 12) { setError("New password must contain at least 12 characters."); return; }
+    if (resetPassword.length < 6) { setError("New password must contain at least 6 characters."); return; }
     const account = dialog.account;
     clearNotice(); setBusyAccountId(account.id);
     try {
@@ -248,7 +248,7 @@ export default function UserAccountManager({ employees }: Props) {
           </div>
           <div className="wg-ua-form-row">
             <div className="wg-ua-field"><label htmlFor="wg-ua-username">Username</label><input id="wg-ua-username" value={username} onChange={e => setUsername(e.target.value)} placeholder="Username" autoComplete="off" disabled={saving} required/></div>
-            <div className="wg-ua-field"><label htmlFor="wg-ua-password">Temporary Password</label><div className="wg-ua-password-field"><input id="wg-ua-password" type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimum 12 characters" minLength={12} autoComplete="new-password" disabled={saving} required/><button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Hide password" : "Show password"}><Icon name={showPassword ? "eye-off" : "eye"}/></button></div></div>
+            <div className="wg-ua-field"><label htmlFor="wg-ua-password">Temporary Password</label><div className="wg-ua-password-field"><input id="wg-ua-password" type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimum 6 characters" minLength={6} autoComplete="new-password" disabled={saving} required/><button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Hide password" : "Show password"}><Icon name={showPassword ? "eye-off" : "eye"}/></button></div></div>
           </div>
           <button className="wg-ua-primary" type="submit" disabled={saving || loading || employeesWithoutAccounts.length === 0}>{saving ? "Creating account..." : "Create Login Account"}</button>
           {!loading && employeesWithoutAccounts.length === 0 && <p className="wg-ua-help">All available employees already have login accounts.</p>}
@@ -295,9 +295,9 @@ export default function UserAccountManager({ employees }: Props) {
             <input id="wg-ua-delete-confirm" autoComplete="off" placeholder="DELETE" value={confirmText} onChange={e => setConfirmText(e.target.value)} disabled={busyAccountId !== null}/>
             <div className="wg-ua-dialog-actions"><button type="button" className="wg-ua-cancel" onClick={closeDialog} disabled={busyAccountId !== null}>Cancel</button><button type="button" className="wg-ua-delete-confirm" onClick={() => void handleDeleteAccount()} disabled={confirmText !== "DELETE" || busyAccountId !== null}>{busyAccountId ? "Deleting..." : "Delete Account"}</button></div>
           </> : <form onSubmit={e => void handleResetPassword(e)}>
-            <label htmlFor="wg-ua-reset-password">New password (at least 12 characters)</label>
-            <div className="wg-ua-password-field"><input id="wg-ua-reset-password" type={showResetPassword ? "text" : "password"} value={resetPassword} onChange={e => setResetPassword(e.target.value)} minLength={12} autoComplete="new-password" placeholder="New password" disabled={busyAccountId !== null} required/><button type="button" onClick={() => setShowResetPassword(v => !v)} aria-label={showResetPassword ? "Hide password" : "Show password"}><Icon name={showResetPassword ? "eye-off" : "eye"}/></button></div>
-            <div className="wg-ua-dialog-actions"><button type="button" className="wg-ua-cancel" onClick={closeDialog} disabled={busyAccountId !== null}>Cancel</button><button type="submit" className="wg-ua-primary" disabled={resetPassword.length < 12 || busyAccountId !== null}>{busyAccountId ? "Resetting..." : "Reset Password"}</button></div>
+            <label htmlFor="wg-ua-reset-password">New password (at least 6 characters)</label>
+            <div className="wg-ua-password-field"><input id="wg-ua-reset-password" type={showResetPassword ? "text" : "password"} value={resetPassword} onChange={e => setResetPassword(e.target.value)} minLength={6} autoComplete="new-password" placeholder="New password" disabled={busyAccountId !== null} required/><button type="button" onClick={() => setShowResetPassword(v => !v)} aria-label={showResetPassword ? "Hide password" : "Show password"}><Icon name={showResetPassword ? "eye-off" : "eye"}/></button></div>
+            <div className="wg-ua-dialog-actions"><button type="button" className="wg-ua-cancel" onClick={closeDialog} disabled={busyAccountId !== null}>Cancel</button><button type="submit" className="wg-ua-primary" disabled={resetPassword.length < 6 || busyAccountId !== null}>{busyAccountId ? "Resetting..." : "Reset Password"}</button></div>
           </form>}
           {error && <p className="wg-ua-dialog-error" role="alert">{error}</p>}
         </section>

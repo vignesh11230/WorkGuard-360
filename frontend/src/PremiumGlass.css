@@ -1,0 +1,22 @@
+/* Final shell layer: import after all existing stylesheets. */
+.wg-layout .wg-sidebar {background:linear-gradient(155deg,#fff 0%,#edf5ff 48%,#fff 100%)!important; border:1px solid #d5e4fa!important;box-shadow:0 12px 36px #244a8014!important;backdrop-filter:blur(20px);}
+.wg-layout .wg-sidebar .wg-brand{min-height:76px;padding:12px 10px;gap:9px;}
+.wg-layout .wg-sidebar .wg-brand-mark{width:40px;height:40px;flex:0 0 40px;border-radius:13px;background:linear-gradient(145deg,#36d1ff,#1764ff 55%,#4244e8)!important;box-shadow:0 5px 15px #1764ff55,inset 0 1px 1px #fff9!important;}
+.wg-layout .wg-sidebar .wg-brand-copy strong{font-size:16px;color:#10234b;}
+.wg-layout .wg-sidebar .wg-brand-copy strong span{color:#1764ff;}
+.wg-layout .wg-sidebar .wg-command-search{min-height:40px;background:#ffffffd9!important;border:1px solid #cbdffb!important;border-radius:12px;box-shadow:0 4px 12px #285ca012;}
+.wg-layout .wg-sidebar .wg-nav-item:hover,.wg-layout .wg-sidebar .wg-nav-item.active{background:linear-gradient(110deg,#ffe5ee,#fff5f8)!important;color:#a71950!important;box-shadow:inset 3px 0 #db2777,0 3px 10px #db277712!important;transform:none;}
+.wg-layout .wg-sidebar .wg-nav-item:hover .wg-nav-icon,.wg-layout .wg-sidebar .wg-nav-item.active .wg-nav-icon{background:#fbd4e4!important;color:#b51c55!important;box-shadow:none!important;}
+.wg-layout .wg-sidebar .wg-nav-item.active::before{display:none;}
+.wg-layout .wg-sidebar .wg-user-mini{background:linear-gradient(120deg,#fff,#e8f2ff)!important;color:#18365b!important;border:1px solid #d4e3f8!important;}
+.wg-layout .wg-sidebar .wg-user-mini-copy strong{color:#18365b!important;}.wg-layout .wg-sidebar .wg-user-mini-copy small{color:#526b87!important;}
+.wg-layout .wg-sidebar .wg-sidebar-footer{background:transparent!important;}
+.wg-layout .wg-topbar.wg-topbar-crystal{min-height:58px;height:auto;padding:8px 22px!important;background:#ffffffc9!important;}
+.wg-layout .wg-topbar-crystal .wg-topbar-left{width:100%;gap:12px;}.wg-topbar-crystal .wgn-center{margin-left:auto!important;}
+.wg-glass-home{background:#e5efff;border:1px solid #c9ddff;color:#175bea;border-radius:10px;width:36px;height:36px;font-size:23px;cursor:pointer;}.wg-glass-crumb{flex:1;color:#405b83;font-size:13px;font-weight:650;}
+.wg-layout .wg-glass-dashboard{padding:18px 22px!important;background:radial-gradient(ellipse at 90% 0%,#dcecff 0,transparent 55%),#f5f8fd!important;}
+.wg-glass-board{display:grid;gap:14px;min-width:0;}.wg-glass-board .wg-welcome-panel{position:relative;overflow:hidden;min-height:100px;padding:20px 24px;margin:0;background:linear-gradient(110deg,#fff,#eaf5ff 65%,#cde7ff)!important;}.wg-glass-board .wg-welcome-art{color:#1764ff;opacity:.65;}.wg-glass-board .wg-welcome-art span{color:#1764ff!important;}.wg-glass-board .wg-kpi-grid{margin:0;gap:12px;}.wg-glass-board .wg-kpi-card{min-height:0;padding:14px 16px;}.wg-glass-board .wg-kpi-card>strong{margin-top:7px;}.wg-glass-board .wg-kpi-card>small{color:#64748b;}
+.wg-glass-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start;}.wg-glass-columns .wg-dashboard-section{margin:0;padding:15px;min-width:0;}.wg-glass-columns .wg-department-launch{grid-column:2;grid-row:1 / span 2;}.wg-glass-columns .wg-section-title{margin:0 0 12px;}.wg-glass-columns .wg-department-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}.wg-glass-columns .wg-department-grid button{min-height:43px;padding:8px;background:linear-gradient(135deg,#fff,#edf5ff);}.wg-glass-columns .wg-department-grid button:hover{background:#e1efff;border-color:#91bcff;}.wg-glass-columns .wg-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}.wg-glass-columns .wg-quick-grid button{min-height:82px;padding:10px;}.wg-glass-columns .wg-quick-icon{margin-bottom:5px;width:28px;height:28px;}.wg-glass-columns .wg-quick-grid b{bottom:8px;right:8px;}
+@media(max-width:1050px){.wg-glass-columns{grid-template-columns:1fr;}.wg-glass-columns .wg-department-launch{grid-column:auto;grid-row:auto;}}
+@media(max-width:760px){.wg-layout .wg-glass-dashboard{padding:12px!important;}.wg-layout .wg-sidebar .wg-brand{padding:7px 0;}.wg-glass-crumb{font-size:11px;}.wg-glass-columns .wg-quick-grid{grid-template-columns:1fr;}}
+@media(prefers-reduced-motion:reduce){.wg-layout .wg-sidebar *,.wg-glass-board *{animation:none!important;transition:none!important;}}

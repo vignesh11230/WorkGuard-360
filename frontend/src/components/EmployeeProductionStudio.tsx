@@ -4,7 +4,7 @@ import { authHeaders } from "../utils/auth";
 import "./EmployeeProductionStudio.css";
 
 type Job = {id:string; step_name:string; status:string; queue_type:string; department_name?:string; order_number?:string; product_name?:string; customer_name?:string; description?:string; admin_instructions?:string|null; instructions_updated_at?:string|null; completion_note?:string; priority?:string; delivery_date?:string; requires_approval?:boolean};
-const root = "http://localhost:4000/api/production";
+const root = "/api/production";
 const label = (s:string) => s.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
 const finished = (j:Job) => ["completed","skipped"].includes(j.status);
 const available = (j:Job) => j.queue_type === "department_queue" && j.status === "ready";

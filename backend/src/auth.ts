@@ -183,12 +183,12 @@ router.post(
         typeof username !== "string" ||
         !username.trim() ||
         typeof password !== "string" ||
-        password.length < 12
+        password.length < 6
       ) {
         return res.status(400).json({
           success: false,
           message:
-            "Valid employee ID, username, and password of at least 12 characters are required.",
+            "Valid employee ID, username, and password of at least 6 characters are required.",
         });
       }
 
@@ -346,11 +346,11 @@ router.patch(
         typeof currentPassword !== "string" ||
         typeof newPassword !== "string" ||
         !currentPassword ||
-        newPassword.length < 12
+        newPassword.length < 6
       ) {
         return res.status(400).json({
           success: false,
-          message: "Current password and a new password of at least 12 characters are required.",
+          message: "Current password and a new password of at least 6 characters are required.",
         });
       }
 
@@ -426,11 +426,11 @@ router.patch(
 
       if (
         typeof newPassword !== "string" ||
-        newPassword.length < 12
+        newPassword.length < 6
       ) {
         return res.status(400).json({
           success: false,
-          message: "New password must contain at least 12 characters.",
+          message: "New password must contain at least 6 characters.",
         });
       }
 

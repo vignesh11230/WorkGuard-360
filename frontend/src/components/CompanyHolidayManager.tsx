@@ -4,7 +4,7 @@ import { authHeaders } from "../utils/auth";
 import type { LoggedInUser } from "./Login";
 import "./CompanyHolidayManager.css";
 
-const API_URL = "http://localhost:4000/api/holidays";
+const API_URL = "/api/holidays";
 interface CompanyHoliday { id: string; holiday_date: string; holiday_name: string; }
 interface Props { user: LoggedInUser; }
 type Filter = "all" | "upcoming" | "past";

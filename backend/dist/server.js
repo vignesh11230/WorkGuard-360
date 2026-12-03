@@ -15,11 +15,18 @@ const leaves_1 = __importDefault(require("./leaves"));
 const holidays_1 = __importDefault(require("./holidays"));
 const leaveBalances_1 = __importDefault(require("./leaveBalances"));
 const notifications_1 = __importDefault(require("./notifications"));
+const productionWorkflow_1 = __importDefault(require("./productionWorkflow"));
+const dailyReports_1 = __importDefault(require("./dailyReports"));
 const app = (0, express_1.default)();
 const port = Number(process.env.PORT ?? 4000);
 // Middleware
 app.use((0, cors_1.default)());
 app.use(express_1.default.json());
+// Production Workflow API
+app.use("/api/production", productionWorkflow_1.default);
+// Daily Report API
+app.use("/api/daily-reports", dailyReports_1.default);
+// Authentication API
 app.use("/api/auth", auth_1.default);
 // Notifications API
 app.use("/api/notifications", notifications_1.default);
@@ -96,6 +103,10 @@ app.listen(port, () => {
     console.log("Company Holidays API: /api/holidays");
     console.log("Leave API: /api/leaves");
     console.log("Leave Balance API: /api/leave-balances");
+    console.log("Production API: /api/production");
+    console.log("Daily Report API: /api/daily-reports");
+    console.log("Notifications API: /api/notifications");
+    console.log("5S Policy API: /api/5s");
     console.log("Health Check: /api/health");
     console.log("----------------------------------");
 });

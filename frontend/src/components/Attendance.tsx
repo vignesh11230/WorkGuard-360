@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Employee } from "../types/employee";
 
-const API_URL = "http://localhost:4000/api/attendance";
+const API_URL = "/api/attendance";
 
 type AttendanceStatus = "present" | "absent" | "leave" | "half_day";
 

@@ -118,7 +118,8 @@ router.get("/jobs", async (req, res) => {
         status,
         submitted_at,
         reviewed_at,
-        reviewer_comment
+        reviewer_comment,
+        completion_remarks
       FROM public.five_s_daily_submissions
       WHERE job_id = $1
       ORDER BY work_date ASC
@@ -274,348 +275,75 @@ router.post("/jobs", (0, authMiddleware_1.requireRole)("admin"), async (req, res
         client.release();
     }
 });
-// PATCH /api/5s/jobs/:id/start
-router.patch("/jobs/:id/start", (0, authMiddleware_1.requireRole)("employee"), async (req, res) => {
-    if (!uuid.test(String(req.params.id))) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid job ID.",
-        });
-    }
-    try {
-        const result = await db_1.pool.query(`
-        UPDATE public.five_s_jobs
-        SET
-          status = 'in_progress',
-          started_at = NOW(),
-          updated_at = NOW()
-        WHERE
-          id = $1
-          AND assigned_employee_id = $2
-          AND status = 'assigned'
-        RETURNING *
-        `, [req.params.id, req.user.employeeId]);
-        if (!result.rowCount) {
-            return res.status(409).json({
-                success: false,
-                message: "Job cannot be started. Check assignment or current status.",
+// Employee-only start and completion. Lock parent before daily record.
+for (const daily of [false, true]) {
+    for (const complete of [false, true]) {
+        const route = `/jobs/:id${daily ? "/daily/:dailyId" : ""}/${complete ? "complete" : "start"}`;
+        router.patch(route, (0, authMiddleware_1.requireRole)("employee"), (req, res, next) => {
+            if (!complete || !req.is("multipart/form-data"))
+                return next();
+            upload.single("photo")(req, res, error => {
+                if (error)
+                    return res.status(400).json({ success: false, message: "Invalid photo or photo exceeds 5 MB." });
+                next();
             });
-        }
-        await db_1.pool.query(`
-        INSERT INTO public.five_s_audit
-          (job_id, actor_user_id, actor_username, action)
-        VALUES ($1, $2, $3, 'started')
-        `, [
-            req.params.id,
-            req.user.userId,
-            req.user.username,
-        ]);
-        return res.json({
-            success: true,
-            job: result.rows[0],
+        }, async (req, res) => {
+            const jobId = String(req.params.id);
+            const dailyId = String(req.params.dailyId ?? "");
+            if (!uuid.test(jobId) || (daily && !uuid.test(dailyId)))
+                return res.status(400).json({ success: false, message: "Invalid assignment ID." });
+            const mime = req.file ? isImage(req.file.buffer) : null;
+            if (req.file && !mime)
+                return res.status(400).json({ success: false, message: "Only JPEG, PNG or WEBP photos are accepted." });
+            const client = await db_1.pool.connect();
+            let filename = null;
+            try {
+                await client.query("BEGIN");
+                const deny = async (message) => {
+                    await client.query("ROLLBACK");
+                    return res.status(409).json({ success: false, message });
+                };
+                const job = await client.query(`SELECT * FROM public.five_s_jobs WHERE id=$1 AND assigned_employee_id=$2 AND schedule_type=$3 FOR UPDATE`, [jobId, req.user.employeeId, daily ? "continuous" : "single"]);
+                if (!job.rowCount)
+                    return await deny("Assignment unavailable.");
+                let record = job.rows[0];
+                if (daily) {
+                    if (!["assigned", "in_progress", "pending_review", "rejected"].includes(record.status))
+                        return await deny("Job is not active.");
+                    const result = await client.query(`SELECT *, work_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date AS is_today FROM public.five_s_daily_submissions WHERE id=$1 AND job_id=$2 FOR UPDATE`, [dailyId, jobId]);
+                    if (!result.rowCount || !result.rows[0].is_today)
+                        return await deny("Work is available only on its scheduled date.");
+                    record = result.rows[0];
+                }
+                if (complete ? record.status !== "in_progress" : ![daily ? "pending" : "assigned", "rejected"].includes(record.status))
+                    return await deny("Invalid work status. Refresh and try again.");
+                if (complete && req.file && mime) {
+                    const name = (0, node_crypto_1.randomUUID)() + (mime === "image/png" ? ".png" : mime === "image/webp" ? ".webp" : ".jpg");
+                    await promises_1.default.mkdir(dir, { recursive: true });
+                    await promises_1.default.writeFile(node_path_1.default.join(dir, name), req.file.buffer, { flag: "wx" });
+                    filename = name;
+                    await client.query(`INSERT INTO public.five_s_evidence (job_id,daily_submission_id,submitted_by,filename,mime_type,file_size) VALUES ($1,$2,$3,$4,$5,$6)`, [jobId, daily ? dailyId : null, req.user.userId, name, mime, req.file.size]);
+                }
+                const status = complete ? "completed" : "in_progress";
+                const table = daily ? "five_s_daily_submissions" : "five_s_jobs";
+                await client.query(`UPDATE public.${table} SET status=$1, updated_at=NOW()${complete ? ", completion_remarks=$3" : ""} WHERE id=$2`, complete ? [status, daily ? dailyId : jobId, safe(req.body?.remarks, 2000) || null] : [status, daily ? dailyId : jobId]);
+                if (daily)
+                    await client.query(`UPDATE public.five_s_jobs SET status=CASE WHEN NOT EXISTS (SELECT 1 FROM public.five_s_daily_submissions WHERE job_id=$1 AND status NOT IN ('completed','approved')) THEN 'completed' ELSE 'in_progress' END, updated_at=NOW() WHERE id=$1`, [jobId]);
+                await client.query("COMMIT");
+                return res.json({ success: true, message: complete ? "Work completed." : "Work started." });
+            }
+            catch (error) {
+                await client.query("ROLLBACK");
+                if (filename)
+                    await promises_1.default.unlink(node_path_1.default.join(dir, filename)).catch(() => { });
+                return fail(res, error);
+            }
+            finally {
+                client.release();
+            }
         });
     }
-    catch (error) {
-        return fail(res, error);
-    }
-});
-// POST /api/5s/jobs/:id/evidence
-router.post("/jobs/:id/evidence", (0, authMiddleware_1.requireRole)("employee"), (req, res, next) => {
-    upload.single("photo")(req, res, (error) => {
-        if (error) {
-            return res.status(400).json({
-                success: false,
-                message: error instanceof multer_1.default.MulterError
-                    ? "Photo must be 5 MB or smaller."
-                    : "Invalid upload.",
-            });
-        }
-        next();
-    });
-}, async (req, res) => {
-    if (!uuid.test(String(req.params.id))) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid job ID.",
-        });
-    }
-    if (!req.file) {
-        return res.status(400).json({
-            success: false,
-            message: "Capture a photo first.",
-        });
-    }
-    const mime = isImage(req.file.buffer);
-    if (!mime) {
-        return res.status(400).json({
-            success: false,
-            message: "Only valid JPEG, PNG or WEBP images are accepted.",
-        });
-    }
-    const extension = mime === "image/png"
-        ? ".png"
-        : mime === "image/webp"
-            ? ".webp"
-            : ".jpg";
-    const filename = `${(0, node_crypto_1.randomUUID)()}${extension}`;
-    const client = await db_1.pool.connect();
-    let saved = false;
-    try {
-        await client.query("BEGIN");
-        const job = await client.query(`
-        SELECT id, status
-        FROM public.five_s_jobs
-        WHERE id = $1
-          AND assigned_employee_id = $2
-          AND schedule_type = 'single' 
-        FOR UPDATE
-        `, [req.params.id, req.user.employeeId]);
-        if (!job.rowCount ||
-            !["in_progress", "rejected"].includes(job.rows[0].status)) {
-            await client.query("ROLLBACK");
-            return res.status(409).json({
-                success: false,
-                message: "Only your in-progress or rejected jobs can accept evidence.",
-            });
-        }
-        await promises_1.default.mkdir(dir, { recursive: true });
-        await promises_1.default.writeFile(node_path_1.default.join(dir, filename), req.file.buffer, { flag: "wx" });
-        saved = true;
-        const evidence = await client.query(`
-        INSERT INTO public.five_s_evidence
-          (job_id, submitted_by, filename, mime_type, file_size)
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING id, created_at
-        `, [
-            req.params.id,
-            req.user.userId,
-            filename,
-            mime,
-            req.file.size,
-        ]);
-        await client.query(`
-        UPDATE public.five_s_jobs
-        SET
-          status = 'pending_review',
-          submitted_at = NOW(),
-          reviewed_at = NULL,
-          reviewer_comment = NULL,
-          updated_at = NOW()
-        WHERE id = $1
-        `, [req.params.id]);
-        await client.query(`
-        INSERT INTO public.five_s_audit
-          (
-            job_id,
-            actor_user_id,
-            actor_username,
-            action,
-            details
-          )
-        VALUES ($1, $2, $3, 'evidence_submitted', $4)
-        `, [
-            req.params.id,
-            req.user.userId,
-            req.user.username,
-            evidence.rows[0].id,
-        ]);
-        await client.query("COMMIT");
-        return res.status(201).json({
-            success: true,
-            evidence: evidence.rows[0],
-        });
-    }
-    catch (error) {
-        await client.query("ROLLBACK");
-        if (saved) {
-            await promises_1.default
-                .unlink(node_path_1.default.join(dir, filename))
-                .catch(() => { });
-        }
-        return fail(res, error);
-    }
-    finally {
-        client.release();
-    }
-});
-/**
- * POST /api/5s/jobs/:id/daily/:dailyId/evidence
- *
- * Employee submits a photo for today's scheduled workday.
- * Sundays and company holidays have no daily record.
- */
-router.post("/jobs/:id/daily/:dailyId/evidence", (0, authMiddleware_1.requireRole)("employee"), (req, res, next) => {
-    upload.single("photo")(req, res, (error) => {
-        if (error) {
-            return res.status(400).json({
-                success: false,
-                message: error instanceof multer_1.default.MulterError
-                    ? "Photo must be 5 MB or smaller."
-                    : "Invalid photo upload.",
-            });
-        }
-        next();
-    });
-}, async (req, res) => {
-    const jobId = String(req.params.id);
-    const dailyId = String(req.params.dailyId);
-    if (!uuid.test(jobId) || !uuid.test(dailyId)) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid job or daily submission ID.",
-        });
-    }
-    if (!req.file) {
-        return res.status(400).json({
-            success: false,
-            message: "Capture a photo before submitting.",
-        });
-    }
-    const mime = isImage(req.file.buffer);
-    if (!mime) {
-        return res.status(400).json({
-            success: false,
-            message: "Only JPEG, PNG and WEBP photos are accepted.",
-        });
-    }
-    const extension = mime === "image/png"
-        ? ".png"
-        : mime === "image/webp"
-            ? ".webp"
-            : ".jpg";
-    const filename = `${(0, node_crypto_1.randomUUID)()}${extension}`;
-    const client = await db_1.pool.connect();
-    let saved = false;
-    try {
-        await client.query("BEGIN");
-        const assignedJob = await client.query(`
-        SELECT id
-        FROM public.five_s_jobs
-        WHERE id = $1
-          AND assigned_employee_id = $2
-          AND schedule_type = 'continuous'
-          AND status IN ('assigned', 'in_progress')
-        FOR UPDATE
-        `, [jobId, req.user.employeeId]);
-        if (!assignedJob.rowCount) {
-            await client.query("ROLLBACK");
-            return res.status(403).json({
-                success: false,
-                message: "Continuous job is not available for submission.",
-            });
-        }
-        const daily = await client.query(`
-        SELECT id, status, TO_CHAR(work_date, 'YYYY-MM-DD') AS work_date
-        FROM public.five_s_daily_submissions
-        WHERE id = $1 AND job_id = $2
-        FOR UPDATE
-        `, [dailyId, jobId]);
-        if (!daily.rowCount) {
-            await client.query("ROLLBACK");
-            return res.status(403).json({
-                success: false,
-                message: "Daily assignment is not available.",
-            });
-        }
-        const record = daily.rows[0];
-        if (!["pending", "rejected"].includes(record.status)) {
-            await client.query("ROLLBACK");
-            return res.status(409).json({
-                success: false,
-                message: "This workday has already been submitted.",
-            });
-        }
-        const today = await client.query(`
-        SELECT TO_CHAR(
-          (NOW() AT TIME ZONE 'Asia/Kolkata')::date,
-          'YYYY-MM-DD'
-        ) AS today
-        `);
-        if (record.work_date !== today.rows[0].today) {
-            await client.query("ROLLBACK");
-            return res.status(409).json({
-                success: false,
-                message: "Daily evidence must be submitted on its scheduled workday.",
-            });
-        }
-        await promises_1.default.mkdir(dir, { recursive: true });
-        await promises_1.default.writeFile(node_path_1.default.join(dir, filename), req.file.buffer, { flag: "wx" });
-        saved = true;
-        const evidence = await client.query(`
-        INSERT INTO public.five_s_evidence
-          (
-            job_id,
-            daily_submission_id,
-            submitted_by,
-            filename,
-            mime_type,
-            file_size
-          )
-        VALUES ($1, $2, $3, $4, $5, $6)
-        RETURNING id, created_at
-        `, [
-            jobId,
-            dailyId,
-            req.user.userId,
-            filename,
-            mime,
-            req.file.size,
-        ]);
-        await client.query(`
-        UPDATE public.five_s_daily_submissions
-        SET
-          status = 'submitted',
-          submitted_at = NOW(),
-          reviewed_at = NULL,
-          reviewer_id = NULL,
-          reviewer_comment = NULL,
-          updated_at = NOW()
-        WHERE id = $1
-        `, [dailyId]);
-        await client.query(`
-        UPDATE public.five_s_jobs
-        SET
-          status = 'in_progress',
-          started_at = COALESCE(started_at, NOW()),
-          updated_at = NOW()
-        WHERE id = $1
-        `, [jobId]);
-        await client.query(`
-        INSERT INTO public.five_s_audit
-          (
-            job_id,
-            actor_user_id,
-            actor_username,
-            action,
-            details
-          )
-        VALUES ($1, $2, $3, 'daily_evidence_submitted', $4)
-        `, [
-            jobId,
-            req.user.userId,
-            req.user.username,
-            `Daily submission ${dailyId}`,
-        ]);
-        await client.query("COMMIT");
-        return res.status(201).json({
-            success: true,
-            evidence: evidence.rows[0],
-            message: "Daily photo submitted successfully.",
-        });
-    }
-    catch (error) {
-        await client.query("ROLLBACK");
-        if (saved) {
-            await promises_1.default
-                .unlink(node_path_1.default.join(dir, filename))
-                .catch(() => { });
-        }
-        return fail(res, error);
-    }
-    finally {
-        client.release();
-    }
-});
+}
 // GET /api/5s/evidence/:id/photo
 router.get("/evidence/:id/photo", async (req, res) => {
     if (!uuid.test(String(req.params.id))) {
@@ -734,238 +462,6 @@ router.get("/jobs/:id/history", async (req, res) => {
     }
     catch (error) {
         return fail(res, error);
-    }
-});
-// PATCH /api/5s/jobs/:id/review
-router.patch("/jobs/:id/review", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
-    if (!uuid.test(String(req.params.id))) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid job ID.",
-        });
-    }
-    const decision = req.body?.decision;
-    const comment = safe(req.body?.comment, 2000);
-    if (!["approved", "rejected"].includes(decision) ||
-        (decision === "rejected" && !comment)) {
-        return res.status(400).json({
-            success: false,
-            message: "Choose approve or reject; rejection requires a comment.",
-        });
-    }
-    const client = await db_1.pool.connect();
-    try {
-        await client.query("BEGIN");
-        const result = await client.query(`
-        UPDATE public.five_s_jobs
-        SET
-          status = $1,
-          reviewed_at = NOW(),
-          reviewer_id = $2,
-          reviewer_comment = $3,
-          updated_at = NOW()
-        WHERE
-          id = $4
-          AND status = 'pending_review'
-          AND schedule_type = 'single'
-        RETURNING *
-        `, [
-            decision,
-            req.user.userId,
-            comment || null,
-            req.params.id,
-        ]);
-        if (!result.rowCount) {
-            await client.query("ROLLBACK");
-            return res.status(409).json({
-                success: false,
-                message: "This job is no longer pending review.",
-            });
-        }
-        await client.query(`
-        INSERT INTO public.five_s_audit
-          (
-            job_id,
-            actor_user_id,
-            actor_username,
-            action,
-            details
-          )
-        VALUES ($1, $2, $3, $4, $5)
-        `, [
-            req.params.id,
-            req.user.userId,
-            req.user.username,
-            decision,
-            comment,
-        ]);
-        await client.query("COMMIT");
-        return res.json({
-            success: true,
-            job: result.rows[0],
-        });
-    }
-    catch (error) {
-        await client.query("ROLLBACK");
-        return fail(res, error);
-    }
-    finally {
-        client.release();
-    }
-});
-/**
- * PATCH /api/5s/jobs/:id/daily/:dailyId/review
- *
- * Admin approves or rejects one workday.
- */
-router.patch("/jobs/:id/daily/:dailyId/review", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
-    const jobId = String(req.params.id);
-    const dailyId = String(req.params.dailyId);
-    if (!uuid.test(jobId) || !uuid.test(dailyId)) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid job or daily submission ID.",
-        });
-    }
-    const decision = req.body?.decision;
-    const comment = safe(req.body?.comment, 2000);
-    if (decision !== "approved" &&
-        decision !== "rejected") {
-        return res.status(400).json({
-            success: false,
-            message: "Decision must be approved or rejected.",
-        });
-    }
-    if (decision === "rejected" && !comment) {
-        return res.status(400).json({
-            success: false,
-            message: "A comment is required when rejecting work.",
-        });
-    }
-    const client = await db_1.pool.connect();
-    try {
-        await client.query("BEGIN");
-        const jobResult = await client.query(`
-        SELECT id
-        FROM public.five_s_jobs
-        WHERE id = $1
-          AND schedule_type = 'continuous'
-        FOR UPDATE
-        `, [jobId]);
-        if (!jobResult.rowCount) {
-            await client.query("ROLLBACK");
-            return res.status(404).json({
-                success: false,
-                message: "Continuous job not found.",
-            });
-        }
-        const dailyResult = await client.query(`
-        SELECT id, status
-        FROM public.five_s_daily_submissions
-        WHERE id = $1
-          AND job_id = $2
-        FOR UPDATE
-        `, [dailyId, jobId]);
-        if (!dailyResult.rowCount) {
-            await client.query("ROLLBACK");
-            return res.status(404).json({
-                success: false,
-                message: "Daily submission not found.",
-            });
-        }
-        if (dailyResult.rows[0].status !== "submitted") {
-            await client.query("ROLLBACK");
-            return res.status(409).json({
-                success: false,
-                message: "Only submitted daily work can be reviewed.",
-            });
-        }
-        await client.query(`
-        UPDATE public.five_s_daily_submissions
-        SET
-          status = $1,
-          reviewer_id = $2,
-          reviewer_comment = $3,
-          reviewed_at = NOW(),
-          updated_at = NOW()
-        WHERE id = $4
-        `, [
-            decision,
-            req.user.userId,
-            comment || null,
-            dailyId,
-        ]);
-        const progress = await client.query(`
-        SELECT
-          COUNT(*)::integer AS total_days,
-          COUNT(*) FILTER (
-            WHERE status = 'approved'
-          )::integer AS approved_days
-        FROM public.five_s_daily_submissions
-        WHERE job_id = $1
-        `, [jobId]);
-        const { total_days, approved_days } = progress.rows[0];
-        const allApproved = total_days > 0 && total_days === approved_days;
-        await client.query(`
-        UPDATE public.five_s_jobs
-        SET
-          status = $1,
-          reviewed_at = CASE
-            WHEN $2 THEN NOW()
-            ELSE NULL
-          END,
-          reviewer_id = CASE
-            WHEN $2 THEN $3::uuid
-            ELSE NULL
-          END,
-          updated_at = NOW()
-        WHERE id = $4
-        `, [
-            allApproved ? "approved" : "in_progress",
-            allApproved,
-            req.user.userId,
-            jobId,
-        ]);
-        await client.query(`
-        INSERT INTO public.five_s_audit
-          (
-            job_id,
-            actor_user_id,
-            actor_username,
-            action,
-            details
-          )
-        VALUES ($1, $2, $3, $4, $5)
-        `, [
-            jobId,
-            req.user.userId,
-            req.user.username,
-            `daily_${decision}`,
-            JSON.stringify({
-                daily_submission_id: dailyId,
-                decision,
-                comment,
-            }),
-        ]);
-        await client.query("COMMIT");
-        return res.json({
-            success: true,
-            message: allApproved
-                ? "All working days approved. Job completed."
-                : `Daily work ${decision} successfully.`,
-            progress: {
-                total_days,
-                approved_days,
-                completed: allApproved,
-            },
-        });
-    }
-    catch (error) {
-        await client.query("ROLLBACK");
-        return fail(res, error);
-    }
-    finally {
-        client.release();
     }
 });
 exports.default = router;

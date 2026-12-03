@@ -331,8 +331,8 @@ export default function AccountProfile({
       }
 
       const endpoint = isAdmin
-        ? `http://localhost:4000/api/employees/${localEmployee.id}`
-        : `http://localhost:4000/api/employees/${localEmployee.id}/profile`;
+        ? `/api/employees/${localEmployee.id}`
+        : `/api/employees/${localEmployee.id}/profile`;
 
       const response = await fetch(endpoint, {
         method: "PUT",
@@ -408,7 +408,7 @@ export default function AccountProfile({
       formData.append("photo", file);
 
       const response = await fetch(
-        `http://localhost:4000/api/employees/${localEmployee.id}/photo`,
+        `/api/employees/${localEmployee.id}/photo`,
         {
           method: "POST",
           headers: authHeaders(),
@@ -488,7 +488,7 @@ export default function AccountProfile({
   const photoUrl = localEmployee?.profile_photo_url
     ? localEmployee.profile_photo_url.startsWith("http")
       ? localEmployee.profile_photo_url
-      : `http://localhost:4000${localEmployee.profile_photo_url}`
+      : `${localEmployee.profile_photo_url}`
     : null;
 
   return (

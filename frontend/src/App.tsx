@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { ChangeEvent, FormEvent, CSSProperties } from "react";
 
 import NotificationCenter from "./components/NotificationCenter";
-import EmployeeSummary from "./components/EmployeeSummary";
+import { Users, Zap, CalendarDays, UserCheck, UserX, Clock, CalendarCheck, FileText, BarChart3, ChevronRight } from "lucide-react";
 import EmployeeForm from "./components/EmployeeForm";
 import EmployeeTable from "./components/EmployeeTable";
 import SearchableSelect from "./components/SearchableSelect";
@@ -16,6 +16,7 @@ import Settings from "./components/Settings";
 import EmployeeDashboard from "./components/EmployeeDashboard";
 import EmployeeProductionStudio from "./components/EmployeeProductionStudio";
 import ProductionIntelligence from "./components/ProductionIntelligence";
+import DailyReportWorkspace from "./components/DailyReportWorkspace";
 
 import FiveSManagement from "./components/FiveSManagement";
 
@@ -36,8 +37,9 @@ import "./App.css";
 import "./WorkGuardModern.css";
 import "./ProductionNavigation.css";
 import "./AccountMenuUpgrade.css";
+import "./ReferenceUI.css";
 
-const API_URL = "http://localhost:4000/api/employees";
+const API_URL = "/api/employees";
 
 const productionDepartments = [
   ["overview", "Production Overview", "◈"],
@@ -468,18 +470,46 @@ async function handleDelete(id: string): Promise<void> {
     }
   }
 
+  const [todayAttendance, setTodayAttendance] = useState<{employee_id: string; status: string}[] | null>(null);
+  useEffect(() => {
+    setTodayAttendance(null);
+    if (!token || !isAdmin || activePage !== "dashboard" || pathname === "/") return;
+    const controller = new AbortController();
+    let busy = false;
+    const refresh = async () => {
+      if (busy || controller.signal.aborted) return;
+      busy = true;
+      try {
+        const response = await fetch("/api/attendance", {headers: authHeaders(), signal: controller.signal});
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.attendance)) throw new Error("Attendance unavailable");
+        if (!controller.signal.aborted) setTodayAttendance(data.attendance);
+      } catch {
+        if (!controller.signal.aborted) setTodayAttendance(null);
+      } finally { busy = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [token, isAdmin, activePage, pathname]);
+
+  const attendanceCount = (status: string) => todayAttendance === null || loading || !apiConnected ? null : new Set(todayAttendance.filter(record => record.status === status && employees.some(employee => employee.id === record.employee_id && employee.employment_status !== "inactive")).map(record => record.employee_id)).size;
+
   // Visiting "/" always displays Login; protected pages require a session.
   if (pathname === "/" || !token || !user) {
     return <Login onLogin={handleLogin} />;
   }
 
   const navigation = [
+    
     ...(!isAdmin ? [{id:"dashboard",label:"Dashboard",icon:"◈",group:"WORKSPACE"}] : []),
     ...(isAdmin ? [{ id: "employees", label: "Employees", icon: "♙", group: "WORKSPACE" }] : []),
     { id: "attendance", label: "Attendance", icon: "◷", group: "WORKSPACE" },
     { id: "leave", label: "PTO", icon: "▤", group: "WORKSPACE" },
-    { id: "fiveS", label: "5S Policy", icon: "✦", group: "WORKSPACE" },
+    { id: "fiveS", label: isAdmin ? "Task Planner" : "My Jobs", icon: "✦", group: "WORKSPACE" },
     { id: "holidays", label: "Announcements", icon: "▣", group: "WORKSPACE" },
+    ...(isAdmin ? [{ id: "daily-report", label: "WorkLog", icon: "▤", group: "WORKSPACE" }] : []),
     ...(isAdmin ? productionDepartments.map(([id, label, icon]) => ({
       id: id === "overview" ? "production" : `production-${id}`,
       label, icon, group: "PRODUCTION MANAGEMENT",
@@ -490,14 +520,15 @@ async function handleDelete(id: string): Promise<void> {
 
   const visibleNavigation = navigation.filter(item => `${item.label} ${item.group}`.toLowerCase().includes(navQuery.trim().toLowerCase()));
   const pageTitles: Record<string, { title: string; description: string }> = {
+    "daily-report": {title:"Daily Report",description:"Department activity and daily responsibilities."},
     "my-production": {title:"My Production Workspace",description:"Your authorized production jobs and department queue."},
-    dashboard: { title: "Overview", description: "Your workforce at a glance." },
+    dashboard: { title: "Overview", description: "Your workforce, production and operations at a glance." },
   production: {
   title: "Production Intelligence",
   description: "Monitor orders, manage workflows and track production operations.",
 },
 fiveS: {
-  title: "5S Policy",
+  title: isAdmin ? "Task Planner" : "My Jobs",
   description: "Assign, complete and verify workplace responsibilities.",
 },
 
@@ -525,7 +556,7 @@ fiveS: {
   const inactiveEmployees = employees.filter((employee) => employee.employment_status === "inactive").length;
 
   return (
-    <div className={`wg-layout ${sidebarCollapsed ? "wg-sidebar-collapsed" : ""}`}>
+    <div className={`wg-layout wg-reference ${activePage === "dashboard" && isAdmin ? "wg-reference-dashboard" : ""} ${sidebarCollapsed ? "wg-sidebar-collapsed" : ""}`}>
       <aside className="wg-sidebar">
         <div className="wg-brand">
           <div className="wg-brand-mark"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="m9 12 2 2 4-5"/></svg></div>
@@ -718,12 +749,11 @@ fiveS: {
         <div className="wg-topbar wg-topbar-crystal">
           <div className="wg-topbar-left">
             <NotificationCenter key={token} onOpenProduction={(notice) => { setJobTarget(previous => ({orderId: notice.order_id, taskId: notice.task_id, taken: notice.notification_type === "job_taken", version: (previous?.version ?? 0) + 1})); setActivePage(isAdmin ? "production" : "my-production"); setProductionExpanded(true); setNavQuery(""); setShowForm(false); setError(""); setSuccess(""); }} />
-            
           </div>
         </div>
 
         <div className="wg-page-content">
-          {activePage !== "attendance" && activePage !== "leave" && (
+          {activePage !== "attendance" && activePage !== "leave" && !selectedProduction && (
   <div className="wg-page-heading">
             <div><div className="wg-eyebrow">{isAdmin ? "ADMIN CONSOLE" : "EMPLOYEE PORTAL"}</div><h1>{activeMeta.title}</h1><p>{activeMeta.description}</p></div>
             {activePage === "employees" && isAdmin && <button className="add-employee-button wg-primary-action" onClick={toggleForm} type="button">{showForm ? "Cancel" : "+ Add Employee"}</button>}
@@ -733,26 +763,15 @@ fiveS: {
           {error && activePage !== "employees" && <p className="error-message wg-global-message">{error}</p>}
           {success && activePage !== "employees" && <p className="success-message wg-global-message">{success}</p>}
 
-          {activePage === "dashboard" && !isAdmin && <EmployeeDashboard user={user} onNavigate={page => {setJobTarget(null);setActivePage(page);}} onJob={id => {setJobTarget(previous => ({orderId:null,taskId:id,taken:false,version:(previous?.version ?? 0)+1}));setActivePage("my-production");}} />}
+          {activePage === "dashboard" && !isAdmin && <EmployeeDashboard user={user} onNavigate={page => {setJobTarget(null);setActivePage(page === "daily-report" ? "fiveS" : page);}} onJob={id => {setJobTarget(previous => ({orderId:null,taskId:id,taken:false,version:(previous?.version ?? 0)+1}));setActivePage("my-production");}} />}
           {activePage === "dashboard" && isAdmin && (
             <>
-              <section className="wg-welcome-panel">
-                <div><span className="wg-welcome-kicker">YOUR WORKSPACE</span><h2>Good to see you, {user.username}.</h2><p>Here’s what’s happening across your workforce today.</p></div>
-                <div className="wg-welcome-art" aria-hidden="true"><span>360</span><i /><i /><i /></div>
-              </section>
-              {isAdmin && <div className="wg-kpi-grid">
-                <article className="wg-kpi-card"><div className="wg-kpi-top"><span>Total employees</span><span className="wg-kpi-icon blue">♙</span></div><strong>{employees.length}</strong><small>People in your organisation</small></article>
-                <article className="wg-kpi-card"><div className="wg-kpi-top"><span>Active employees</span><span className="wg-kpi-icon green">✓</span></div><strong>{activeEmployees}</strong><small>Currently active</small></article>
-                <article className="wg-kpi-card"><div className="wg-kpi-top"><span>On leave</span><span className="wg-kpi-icon amber">◷</span></div><strong>{onLeaveEmployees}</strong><small>Marked as on leave</small></article>
-                <article className="wg-kpi-card"><div className="wg-kpi-top"><span>Inactive</span><span className="wg-kpi-icon slate">—</span></div><strong>{inactiveEmployees}</strong><small>Inactive employee records</small></article>
-              </div>}
-              {isAdmin && <section className="wg-dashboard-section"><div className="wg-section-title"><div><h2>People overview</h2><p>Employee status across your organisation</p></div><button type="button" className="wg-text-action" onClick={() => setActivePage("employees")}>View directory →</button></div><EmployeeSummary employees={employees} /></section>}
-              <section className="wg-dashboard-section"><div className="wg-section-title"><div><h2>Quick access</h2><p>Jump straight into the tools you use most</p></div></div><div className="wg-quick-grid">
-                <button type="button" onClick={() => setActivePage("attendance")}><span className="wg-quick-icon blue">◷</span><strong>Attendance</strong><small>Calendar and work hours</small><b>→</b></button>
-                <button type="button" onClick={() => setActivePage("leave")}><span className="wg-quick-icon violet">▤</span><strong>Leave requests</strong><small>Applications and approvals</small><b>→</b></button>
-                <button type="button" onClick={() => setActivePage("holidays")}><span className="wg-quick-icon amber">▣</span><strong>Holidays</strong><small>Company calendar</small><b>→</b></button>
-              </div></section>
-              <section className="wg-dashboard-section wg-status-strip"><span className={apiConnected ? "online" : "offline"} /><div><strong>{apiConnected ? "Backend connected" : "Backend connection needs attention"}</strong><small>{apiConnected ? "Your employee data is up to date." : "Check that the backend server is running."}</small></div></section>
+              <section className="ref-hero"><svg className="ref-wave" viewBox="0 0 1000 180" preserveAspectRatio="none" aria-hidden="true"><path d="M0 165 C130 185 220 190 310 92 S420 30 490 105 S590 170 670 75 S770 115 810 92 S860 0 1000 40" fill="none" stroke="#70faff" strokeWidth="2"/><path d="M0 175 C180 210 240 160 330 110 S430 65 510 130 S650 130 720 65 S840 160 1000 65 V180 H0Z" fill="#82bfff" opacity=".17"/></svg><div><small>YOUR WORKSPACE</small><h2>Good to see you, {user.username}.</h2><p>Here’s what’s happening across your workforce today.</p></div><div className="ref-orbit"><strong>360</strong></div></section>
+              <div className="ref-kpis">{[{name:"Total employees",n:employees.length,desc:"People in your organisation",Icon:Users,tone:"blue"},{name:"Present",n:attendanceCount("present"),desc:"Present today",Icon:UserCheck,tone:"green"},{name:"Absent",n:attendanceCount("absent"),desc:"Recorded absent today",Icon:UserX,tone:"violet"},{name:"Half Day",n:attendanceCount("half_day"),desc:"Half-day attendance today",Icon:Clock,tone:"amber"}].map(({name,n,desc,Icon,tone})=><article key={name} className={`ref-tile ref-${tone}`} style={name === "Absent" ? ({"--accent":"#dc2626","--tint":"#ffd6df"} as CSSProperties) : undefined}><span className="ref-icon"><Icon size={30}/></span><div><h3>{name}</h3><strong>{n ?? "—"}</strong><p>{desc}</p></div><span className="ref-percent">{n === null ? "—" : employees.length ? Math.round(n/employees.length*100)+"%" : "0%"}</span></article>)}</div>
+              <div className="ref-section-heading"><Users/><div><h2>People overview</h2><p>Employee status across your organisation</p></div><button type="button" onClick={()=>setActivePage("employees")}>View directory →</button></div>
+              <div className="ref-people"><section className="ref-distribution"><div className="ref-section-heading"><BarChart3/><div><h2>Workforce distribution</h2><p>Employee status breakdown</p></div></div><div className="ref-bar" role="img" aria-label="Workforce status distribution">{[activeEmployees,onLeaveEmployees,inactiveEmployees].map((n,i)=><span key={i} style={{flex:n,background:["#08bd65","#ffb520","#91a4c1"][i]}}/>)}</div><div className="ref-legend">{["Active","On leave","Inactive"].map((name,i)=><div key={name}><i style={{background:["#08bd65","#ffb520","#91a4c1"][i]}}/>{name}<b>{employees.length?Math.round([activeEmployees,onLeaveEmployees,inactiveEmployees][i]/employees.length*100):0}%</b></div>)}</div></section><section className="ref-donut-card"><div className="ref-donut" style={{background:employees.length?`conic-gradient(#08bd65 0 ${activeEmployees/employees.length*100}%,#ffb520 0 ${(activeEmployees+onLeaveEmployees)/employees.length*100}%,#91a4c1 0)` : "#e1e9f5"}}><div><strong>{employees.length}</strong><small>Employees</small></div></div><div className="ref-donut-list">{["Active","On leave","Inactive"].map((name,i)=><div key={name}><i style={{background:["#08bd65","#ffb520","#91a4c1"][i]}}/>{name}<b>{[activeEmployees,onLeaveEmployees,inactiveEmployees][i]}</b><b>{employees.length?Math.round([activeEmployees,onLeaveEmployees,inactiveEmployees][i]/employees.length*100):0}%</b></div>)}</div></section></div>
+              <div className="ref-section-heading"><Zap/><div><h2>Quick access</h2><p>Jump straight into the tools you use most</p></div></div><div className="ref-quick">{[{name:"Attendance",desc:"Calendar and work hours",page:"attendance",Icon:CalendarCheck,tone:"blue"},{name:"Leave requests",desc:"Applications and approvals",page:"leave",Icon:FileText,tone:"violet"},{name:"Holidays",desc:"Company calendar",page:"holidays",Icon:CalendarDays,tone:"amber"}].map(({name,desc,page,Icon,tone})=><button type="button" key={page} className={`ref-tile ref-${tone}`} onClick={()=>setActivePage(page)}><span className="ref-icon"><Icon size={30}/></span><div><h3>{name}</h3><p>{desc}</p></div><ChevronRight size={20}/></button>)}</div>
+              {!apiConnected&&<p role="alert">Backend connection needs attention.</p>}
             </>
           )}
 
@@ -764,6 +783,7 @@ fiveS: {
             {loading ? <p className="info-message">Loading employees...</p> : filteredEmployees.length > 0 ? <EmployeeTable employees={filteredEmployees} onEdit={handleEdit} onDelete={handleDelete} onStatusChange={handleStatusChange} /> : <div className="no-employees-found"><h3>No employees found</h3><p>{searchTerm || selectedDepartment !== "All" ? "Try changing your search or selecting All Departments." : "Add your first employee to see the employee list here."}</p>{(searchTerm || selectedDepartment !== "All") && <button type="button" className="clear-search-button" onClick={() => { setSearchTerm(""); setSelectedDepartment("All"); }}>Clear Filters</button>}</div>}
           </section>}
 
+          {activePage === "daily-report" && <section className="wg-module-page">{isAdmin ? <DailyReportWorkspace key={user.username} admin={isAdmin} /> : <button type="button" onClick={()=>setActivePage("fiveS")}>Open My Jobs</button>}</section>}
           {activePage === "attendance" && <section className="wg-module-page"><AttendanceCalendar employees={employees} user={user} /></section>}
  {isAdmin && activePage === "production" && (
   <section className="wg-module-page">

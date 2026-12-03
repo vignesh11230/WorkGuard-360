@@ -135,7 +135,7 @@ export default function EmployeeDashboard({
         specs.map(async ([key, path, field]) => {
           try {
             const response = await fetch(
-              "http://localhost:4000/api/" + path,
+              "/api/" + path,
               {
                 headers: authHeaders(),
                 signal: controller.signal,

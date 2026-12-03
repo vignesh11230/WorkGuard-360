@@ -46,7 +46,7 @@ type NotificationFilter =
   | "hr";
 
 const API_URL =
-  "http://localhost:4000/api/notifications";
+  "/api/notifications";
 
 const FILTERS: {
   value: NotificationFilter;

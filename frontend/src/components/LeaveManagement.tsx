@@ -6,9 +6,9 @@ import { authHeaders } from "../utils/auth";
 import "./LeaveStatusFilter.css";
 import "./LeaveManagementUpgrade.css";
 
-const API_URL = "http://localhost:4000/api/leaves";
-const BALANCE_API_URL = "http://localhost:4000/api/leave-balances";
-const HOLIDAY_API_URL = "http://localhost:4000/api/holidays";
+const API_URL = "/api/leaves";
+const BALANCE_API_URL = "/api/leave-balances";
+const HOLIDAY_API_URL = "/api/holidays";
 
 type LeaveStatus = "pending" | "approved" | "rejected";
 type LeaveType = "casual" | "sick" | "earned" | "other";
@@ -79,10 +79,16 @@ const leaveLabels: Record<LeaveType, string> = {
 function LeaveManagement({ employees, user }: LeaveManagementProps) {
   const isAdmin = user.role === "admin";
   const [leaves, setLeaves] = useState<LeaveRecord[]>([]);
+  const [balanceLoading, setBalanceLoading] = useState(false);
+  const [balanceError, setBalanceError] = useState("");
   const [dashboardBalances, setDashboardBalances] = useState<LeaveBalance[]>([]);
   const [activeLeaveTab, setActiveLeaveTab] = useState<"requests" | "balance">("requests");
   const [balanceEmployeeId, setBalanceEmployeeId] = useState(user.employeeId ?? "");
   const [balanceDashboardYear, setBalanceDashboardYear] = useState(new Date().getFullYear());
+  const [mode, setMode] = useState<"single" | "multiple">("single");
+  const [dates,setDates] = useState<string[]>([]);
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [holidayReady, setHolidayReady] = useState(false);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
 
   const [form, setForm] = useState(() => ({
@@ -127,24 +133,22 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
     }
   }, []);
 
+  const balanceRequest = useRef(0);
   const fetchDashboardBalances = useCallback(async () => {
-    if (!balanceEmployeeId) {
-      setDashboardBalances([]);
-      return;
-    }
+    const request = ++balanceRequest.current;
+    setBalanceError("");
+    setDashboardBalances([]);
+    setBalanceLoading(Boolean(balanceEmployeeId));
+    if (!balanceEmployeeId) return;
     try {
-      const response = await fetch(
-        `${BALANCE_API_URL}?year=${balanceDashboardYear}&employee_id=${balanceEmployeeId}`,
-        { headers: authHeaders() }
-      );
+      const response = await fetch(`${BALANCE_API_URL}?year=${balanceDashboardYear}&employee_id=${balanceEmployeeId}`, { headers: authHeaders() });
       const data: BalanceResponse = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error("Unable to load leave balance.");
-      }
-      setDashboardBalances(data.balances ?? []);
+      if (!response.ok || !data.success) throw new Error("Unable to load leave balance.");
+      if (request === balanceRequest.current) setDashboardBalances(data.balances ?? []);
     } catch (err) {
-      setDashboardBalances([]);
-      setError(err instanceof Error ? err.message : "Unable to load leave balance.");
+      if (request === balanceRequest.current) setBalanceError(err instanceof Error ? err.message : "Unable to load leave balance.");
+    } finally {
+      if (request === balanceRequest.current) setBalanceLoading(false);
     }
   }, [balanceEmployeeId, balanceDashboardYear]);
 
@@ -158,8 +162,10 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
       }
 
       setHolidays(data.holidays ?? []);
+      setHolidayReady(true);
     } catch {
       setHolidays([]);
+      setHolidayReady(false);
     }
   }, []);
 
@@ -204,8 +210,8 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
   }
 
   const requestedDays = useMemo(
-    () => countLeaveDays(form.start_date, form.end_date),
-    [form.start_date, form.end_date, holidayDates]
+    () => mode === "multiple" ? dates.length : countLeaveDays(form.start_date, form.end_date),
+    [form.start_date, form.end_date, holidayDates, mode, dates]
   );
 
   const stats = useMemo(() => ({
@@ -280,24 +286,26 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
       return;
     }
 
-    if (!form.start_date || !form.end_date) {
+    if (mode === "multiple" ? !dates.length : (!form.start_date || !form.end_date)) {
       setError("Please select both leave dates.");
       return;
     }
 
-    if (form.end_date < form.start_date) {
+    if (mode !== "multiple" && form.end_date < form.start_date) {
       setError("End date cannot be earlier than start date.");
       return;
     }
 
     if (
-      new Date(`${form.start_date}T00:00:00Z`).getUTCFullYear() !==
+      mode !== "multiple" && new Date(`${form.start_date}T00:00:00Z`).getUTCFullYear() !==
       new Date(`${form.end_date}T00:00:00Z`).getUTCFullYear()
     ) {
       setError("Please submit separate leave requests for different years.");
       return;
     }
 
+    if (!holidayReady) { setError("Holiday calendar unavailable. Please refresh."); return; }
+    if (mode !== "multiple" && leaves.some(l=>l.employee_id===form.employee_id&&l.status!=="rejected"&&l.start_date<=form.end_date&&l.end_date>=form.start_date&&countLeaveDays(l.start_date>form.start_date?l.start_date:form.start_date,l.end_date<form.end_date?l.end_date:form.end_date)>0)) {setError("Selected dates overlap an existing leave request.");return;}
     if (requestedDays === 0) {
       setError("The selected dates contain no eligible leave days.");
       return;
@@ -311,6 +319,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           ...form,
+          ...(mode === "multiple" ? {start_date:dates[0],end_date:dates[dates.length-1],selected_dates:dates} : {}),
           employee_id: isAdmin ? form.employee_id : user.employeeId,
         }),
       });
@@ -327,6 +336,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
         ...initialForm,
         employee_id: isAdmin ? "" : (user.employeeId ?? ""),
       });
+      setDates([]);
       setSuccess(data.message || "Leave request submitted successfully.");
       await fetchLeaves();
     } catch (err) {
@@ -538,50 +548,26 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
             <option value="other">Other Leave</option>
           </select>
 
-          <div className="leave-date-fields">
-            <div>
-              <label htmlFor="leave-start">Start Date</label>
-              <input
-                id="leave-start"
-                type="date"
-                value={form.start_date}
-                onChange={(event) => {
-                  updateForm("start_date", event.target.value);
-                  if (
-                    form.end_date &&
-                    event.target.value &&
-                    form.end_date.slice(0, 4) !== event.target.value.slice(0, 4)
-                  ) {
-                    updateForm("end_date", "");
-                  }
-                }}
-                required
-              />
-            </div>
-
-            <div>
-              <label htmlFor="leave-end">End Date</label>
-              <input
-                id="leave-end"
-                type="date"
-                min={form.start_date || undefined}
-                value={form.end_date}
-                onChange={(event) =>
-                  updateForm("end_date", event.target.value)
-                }
-                required
-              />
-            </div>
+          <div className="pto-mode" role="group" aria-label="Leave duration">
+            <button type="button" aria-pressed={mode === "single"} onClick={() => {setMode("single");setDates([]);setForm(f=>({...f,start_date:"",end_date:""}));}}>One day</button>
+            <button type="button" aria-pressed={mode === "multiple"} onClick={()=>{setMode("multiple");setDates([]);setForm(f=>({...f,start_date:"",end_date:""}));}}>Multiple dates</button>
           </div>
-
-          {form.start_date && form.end_date && form.end_date >= form.start_date && (
-            <div className="requested-leave-days">
-              <span>Eligible leave days requested</span>
-              <strong>{requestedDays} days</strong>
-              <small>Sundays and company holidays are excluded.</small>
-            </div>
-          )}
-
+          <div className="pto-calendar">
+            <div className="pto-month"><button type="button" aria-label="Previous month" onClick={()=>setMonth(m=>new Date(m.getFullYear(),m.getMonth()-1,1))}>‹</button><strong>{month.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}</strong><button type="button" aria-label="Next month" onClick={()=>setMonth(m=>new Date(m.getFullYear(),m.getMonth()+1,1))}>›</button></div>
+            <div className="pto-days">{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=><small key={d}>{d}</small>)}
+            {Array.from({length:(month.getDay()+6)%7},(_,i)=><span key={`blank-${i}`}/>)}
+            {Array.from({length:new Date(month.getFullYear(),month.getMonth()+1,0).getDate()},(_,i)=>{
+              const d=new Date(month.getFullYear(),month.getMonth(),i+1);const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(i+1).padStart(2,"0")}`;
+              const holiday=holidays.find(h=>h.holiday_date.slice(0,10)===iso);const off=d.getDay()===0||holidayDates.has(iso);const edge=mode==="multiple"?dates.includes(iso):iso===form.start_date||iso===form.end_date;
+              const reserved=leaves.some(l=>l.employee_id===form.employee_id&&l.status!=="rejected"&&iso>=l.start_date&&iso<=l.end_date);
+              return <button type="button" key={iso} disabled={off||reserved||!holidayReady} title={holiday?.holiday_name||(off?"Sunday":reserved?"Existing leave":iso)} aria-label={`${iso}${holiday?` ${holiday.holiday_name}`:off?" Sunday":reserved?" Existing leave":""}`} aria-pressed={edge} className={`${off?"off":""} ${reserved?"reserved":""} ${edge?"edge":""}`} onClick={()=>{if(mode==="multiple"){if(dates.length&&dates[0].slice(0,4)!==iso.slice(0,4)){setError("Select dates within one leave year.");return;}setError("");setDates(old=>old.includes(iso)?old.filter(x=>x!==iso):[...old,iso].sort());return;}setError("");setForm(f=>({...f,start_date:iso,end_date:iso}));}}>{i+1}</button>;
+            })}</div>
+            <div className="pto-legend"><span>● Selected</span><span>● Holiday / Sunday</span><span>● Existing leave</span></div>
+          </div>
+          {!holidayReady&&<p role="alert">Holiday calendar unavailable. Refresh before applying.</p>}
+          <div className="pto-selection"><strong>{mode==="multiple"?`${dates.length} dates selected`:form.start_date?displayDate(form.start_date):"Select a date"}</strong><button type="button" onClick={()=>{setDates([]);setForm(f=>({...f,start_date:"",end_date:""}));}}>Clear</button></div>
+          {mode==="multiple"&&<div className="pto-date-chips">{dates.map(d=><button type="button" key={d} onClick={()=>setDates(old=>old.filter(x=>x!==d))}>{displayDate(d)} ×</button>)}</div>}
+          <div className="requested-leave-days"><span>Actual leave deduction</span><strong>{requestedDays} {requestedDays===1?"day":"days"}</strong><small>{form.start_date&&form.end_date?Math.round((Date.parse(form.end_date)-Date.parse(form.start_date))/86400000)+1-requestedDays:0} non-working days excluded</small></div>
           <label htmlFor="leave-reason">Reason</label>
           <textarea
             id="leave-reason"
@@ -601,7 +587,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
               submitting ||
               (isAdmin && employees.length === 0) ||
               !form.employee_id ||
-              requestedDays === 0
+              !holidayReady || !form.reason.trim() || requestedDays === 0
             }
           >
             {submitting ? "Submitting..." : "Submit Leave Request"}
@@ -773,44 +759,21 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
       </div>
       </>}
 
-      {activeLeaveTab === "balance" && (
-        <section className="leave-requests-card leave-balance-panel">
-          <div className="leave-list-heading">
-            <div><h3>Leave History</h3><p>View allocated, used and remaining leave days.</p></div>
-          </div>
-          <div className="leave-filters">
-            {isAdmin && (
-              <select aria-label="Select employee for leave balance" value={balanceEmployeeId} onChange={(event) => setBalanceEmployeeId(event.target.value)}>
-                <option value="">Select employee</option>
-                {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.employee_code} - {employee.first_name} {employee.last_name ?? ""}</option>)}
-              </select>
-            )}
-            <select aria-label="Leave year" value={balanceDashboardYear} onChange={(event) => setBalanceDashboardYear(Number(event.target.value))}>
-              {[new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1].map((year) => <option key={year} value={year}>{year}</option>)}
-            </select>
-            <button type="button" className="leave-refresh-button" onClick={() => void fetchDashboardBalances()}>↻ Refresh</button>
-          </div>
-          {!balanceEmployeeId ? (
-            <p className="info-message">Select an employee to view leave balance.</p>
-          ) : dashboardBalances.length === 0 ? (
-            <p className="info-message">No leave balance records found for this employee and year.</p>
-          ) : (
-            <div className="leave-balance-table-wrap">
-              <table className="leave-balance-table">
-                <thead><tr><th>Leave Type</th><th>Allocated</th><th>Used</th><th>Remaining</th></tr></thead>
-                <tbody>{dashboardBalances.map((balance) => (
-                  <tr key={balance.id}>
-                    <td>{leaveLabels[balance.leave_type]}</td>
-                    <td>{Number(balance.total_days)}</td>
-                    <td>{Number(balance.used_days)}</td>
-                    <td><strong>{Number(balance.remaining_days)}</strong></td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
+      {activeLeaveTab === "balance" && (() => {
+        const ready = !!balanceEmployeeId && !balanceLoading && !balanceError && dashboardBalances.length > 0;
+        const totals = dashboardBalances.reduce((a, r) => ({ allocated: a.allocated + Number(r.total_days), used: a.used + Number(r.used_days), remaining: a.remaining + Number(r.remaining_days) }), { allocated: 0, used: 0, remaining: 0 });
+        const history = leaves.filter(r => r.employee_id === balanceEmployeeId && r.start_date.slice(0, 4) <= String(balanceDashboardYear) && r.end_date.slice(0, 4) >= String(balanceDashboardYear));
+        return <section className="li-dashboard">
+          <header className="li-head"><div><small>TIME OFF / ANNUAL OVERVIEW</small><h3>Leave Intelligence</h3><p>Track your allowance, utilization and request activity.</p></div><div className="li-controls">
+            {isAdmin && <select aria-label="Employee" value={balanceEmployeeId} onChange={e => setBalanceEmployeeId(e.target.value)}><option value="">Select employee</option>{employees.map(e => <option key={e.id} value={e.id}>{e.employee_code} · {e.first_name}</option>)}</select>}
+            <button type="button" aria-label="Previous year" disabled={balanceDashboardYear <= 2000} onClick={() => setBalanceDashboardYear(y => y-1)}>‹</button><strong>{balanceDashboardYear}</strong><button type="button" aria-label="Next year" disabled={balanceDashboardYear >= 2100} onClick={() => setBalanceDashboardYear(y => y+1)}>›</button>
+          </div></header>
+          <div className="li-metrics">{([['Allocated', totals.allocated], ['Used', totals.used], ['Remaining', totals.remaining]] as const).map(([label,value],i) => <div className={'li-metric li-tone-'+i} key={label}><span>{label}</span><strong>{ready ? value : '—'} <small>days</small></strong><small>{['Annual allowance','Approved leave','Available allowance'][i]}</small></div>)}</div>
+          <div className="li-columns"><section className="li-panel"><h4>Leave allowance by type</h4><p>Approved usage against annual allocation</p>
+          {!balanceEmployeeId ? <div className="li-empty">Select an employee to view allowances.</div> : balanceLoading ? <div className="li-empty" role="status">Loading allowances…</div> : balanceError ? <div className="li-empty" role="alert">{balanceError}<button type="button" onClick={() => void fetchDashboardBalances()}>Retry</button></div> : !ready ? <div className="li-empty"><span className="li-empty-icon" aria-hidden="true">▤</span><strong>Allowance not configured</strong><p>{isAdmin ? 'Configure leave balances for this employee and year.' : 'Contact your administrator to configure your annual leave allowance.'}</p></div> : dashboardBalances.map(r => <div className="li-allowance" key={r.id}><div><strong>{leaveLabels[r.leave_type]}</strong><span>{Number(r.remaining_days)} days remaining</span></div><progress aria-label={leaveLabels[r.leave_type]+' used'} max={Math.max(1,Number(r.total_days))} value={Math.min(Number(r.used_days),Math.max(1,Number(r.total_days)))}/><small>{Number(r.used_days)} used / {Number(r.total_days)} allocated</small></div>)}
+          </section><section className="li-panel"><h4>Request activity</h4><p>Requests overlapping {balanceDashboardYear}</p><div className="li-statuses">{(['pending','approved','rejected'] as const).map(status => <div key={status}><span className={'leave-status-badge '+status}>{status}</span><strong>{balanceEmployeeId && !loading && !error ? history.filter(r=>r.status===status).length : '—'}</strong></div>)}</div><div className="li-timeline">{!balanceEmployeeId ? <div className="li-empty">Select an employee.</div> : loading ? <div className="li-empty">Loading requests…</div> : error ? <div className="li-empty">{error}</div> : history.length === 0 ? <div className="li-empty">No requests for this year.</div> : history.map(r => <article key={r.id}><div><strong>{leaveLabels[r.leave_type]}</strong><small>{displayDate(r.start_date)}{r.start_date!==r.end_date ? ' – '+displayDate(r.end_date) : ''}</small></div><span className={'leave-status-badge '+r.status}>{r.status}</span></article>)}</div><button className="li-link" type="button" onClick={() => setActiveLeaveTab('requests')}>View leave requests →</button></section></div>
+        </section>;
+      })()}
     </section>
   );
 }

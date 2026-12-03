@@ -2,12 +2,14 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useId,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
+import { createPortal } from "react-dom";
 import { authHeaders } from "../utils/auth";
 import "./NotificationCenter.css";
 
@@ -58,7 +60,7 @@ type IconName =
   | "empty"
   | "alert";
 
-const API = "http://localhost:4000/api/notifications";
+const API = "/api/notifications";
 
 const FILTERS: Filter[] = [
   "All",
@@ -392,18 +394,26 @@ export default function NotificationCenter({
     return { width: 490, height: 790 };
   });
   const drag = useRef<{ x: number; y: number; width: number; height: number; maxWidth: number; maxHeight: number } | null>(null);
-  const [bounds, setBounds] = useState({ width: 490, height: 790 });
+  const [bounds, setBounds] = useState({ width: 490, height: 790, left: 14, top: 68 });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const measure = () => {
-      const rect = root.current?.getBoundingClientRect();
+      const rect = bell.current?.getBoundingClientRect();
       if (!rect) return;
-      setBounds({ width: Math.max(1, window.innerWidth - rect.left - 14), height: Math.max(1, window.innerHeight - rect.bottom - 29) });
+      const mobile = window.innerWidth <= 600;
+      const width = Math.max(1, window.innerWidth - 28);
+      const left = mobile ? 10 : Math.max(14, Math.min(rect.left, window.innerWidth - Math.min(360, width) - 14));
+      const top = Math.max(10, Math.min(rect.bottom + 16, window.innerHeight - 120));
+      setBounds({ left, top, width: Math.max(1, window.innerWidth - left - 14), height: Math.max(1, window.innerHeight - top - 14) });
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -508,7 +518,8 @@ export default function NotificationCenter({
     const outside = (event: PointerEvent) => {
       if (
         event.target instanceof Node &&
-        !root.current?.contains(event.target)
+        !root.current?.contains(event.target) &&
+        !panel.current?.contains(event.target)
       ) {
         setOpen(false);
       }
@@ -725,7 +736,8 @@ export default function NotificationCenter({
         )}
       </button>
 
-      {open && (
+      {open && createPortal(
+        <div className="wgn-center wgn-portal" style={{ left: bounds.left, top: bounds.top }}>
         <section
           id={panelId}
           className="wgn-panel"
@@ -1292,6 +1304,8 @@ export default function NotificationCenter({
             }}
           />
         </section>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -1,4 +1,3 @@
-
 import { Router, type Request, type Response } from "express";
 import type { PoolClient } from "pg";
 import { randomUUID } from "crypto";
@@ -202,7 +201,7 @@ async function logEvent(
   after: string | null,
   details: Record<string, unknown> = {}
 ) {
-  await client.query(
+  const event = await client.query(
     `INSERT INTO public.workflow_task_events
      (
        order_id,
@@ -213,7 +212,7 @@ async function logEvent(
        new_status,
        details
      )
-     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING id, created_at`,
     [
       orderId,
       taskId,
@@ -228,8 +227,17 @@ async function logEvent(
   const current = await client.query(`SELECT * FROM public.production_order_tasks WHERE id = $1`, [taskId]);
   const task = current.rows[0];
   if (!task) return;
+  await client.query(`INSERT INTO public.daily_report_events
+    (department_id,work_date,source_event_id,actor_user_id,action,details,created_at)
+    SELECT t.department_id, ($2::timestamptz AT TIME ZONE 'Asia/Kolkata')::date,
+      $1,$3,$4,jsonb_build_object('task_id',t.id,'order_id',o.id,
+      'order_number',COALESCE(o.nlp_number,o.order_number),'step_name',t.step_name,
+      'previous_status',$5::text,'new_status',$6::text,'updated_by',$7::text,'event_details',$8::jsonb),$2
+    FROM public.production_order_tasks t JOIN public.production_orders o ON o.id=t.order_id
+    WHERE t.id=$9 AND t.department_id IS NOT NULL ON CONFLICT(source_event_id) DO NOTHING`,
+    [event.rows[0].id,event.rows[0].created_at,req.user!.userId,action,before,after,req.user!.username,JSON.stringify(details),taskId]);
   const key = `${taskId}:${action}:${randomUUID()}`;
-  if (["task_started", "task_reassigned", "task_submitted", "task_approved", "task_rejected"].includes(action)) {
+  if (action === "task_reassigned" || (task.assignment_mode !== "team" && ["task_started", "task_submitted", "task_approved", "task_rejected"].includes(action))) {
     await client.query(`UPDATE public.production_order_tasks SET assignment_mode = CASE WHEN assigned_employee_id IS NULL THEN 'department' ELSE 'individual' END WHERE id = $1`, [taskId]);
     await client.query(`UPDATE public.production_task_assignments SET assignment_status = 'removed', removed_at = NOW(), updated_at = NOW() WHERE task_id = $1 AND employee_id IS DISTINCT FROM $2::uuid AND assignment_status <> 'removed'`, [taskId, task.assigned_employee_id]);
     if (task.assigned_employee_id) {
@@ -301,7 +309,7 @@ async function canActOnTask(
     );
   }
 
-  if (!task.department_id) return false;
+  if (!task.department_id || task.assignment_mode !== "department") return false;
 
   return employeeEligible(
     client,
@@ -592,7 +600,7 @@ router.get(
                AND (t.department_id IS NULL OR ${departmentMatchSql("e", "t.department_id")}))
              OR (
                 o.status = 'active'
-                AND t.status = 'ready'
+                AND (t.status = 'ready' OR (t.assignment_mode = 'department' AND t.status IN ('in_progress','needs_correction','awaiting_approval')))
                 AND
                t.assigned_employee_id IS NULL
                AND t.department_id IS NOT NULL
@@ -641,27 +649,40 @@ router.post(
   async (req, res) => {
     const customer = asText(req.body?.customer_name);
     let product = asText(req.body?.product_name);
-    let quantity = Number(req.body?.quantity);
+    const quantity = Number(req.body?.quantity);
     const unit = asText(req.body?.unit, 40) || "pieces";
     const priority = req.body?.priority ?? "normal";
     const deliveryDate = req.body?.delivery_date ?? null;
     const selected = req.body?.selected_step_codes;
     const rawDesigns = req.body?.designs;
     if (rawDesigns !== undefined && (!Array.isArray(rawDesigns) || !rawDesigns.length || rawDesigns.length > 100)) return fail(res, 400, "Provide 1–100 designs.");
-    const designs: { name: string; description: string | null; quantity: number; unit: string; printMethod: string | null; deliveryDate: string | null; selected: string[] }[] = [];
+    const designs: { name: string; description: string | null; quantity: number | null; unit: string; printMethod: string | null; deliveryDate: string | null; selected: string[] }[] = [];
     const inputs = rawDesigns ?? [{ design_name: product, quantity, unit, print_method: req.body?.print_method, delivery_date: deliveryDate, selected_step_codes: selected }];
     for (const item of inputs) {
       const name = asText(item?.design_name);
-      const qty = Number(item?.quantity);
+      const rawQty = item?.quantity;
+      const qty = rawQty == null || rawQty === "" ? null : (typeof rawQty === "number" || typeof rawQty === "string" ? Number(rawQty) : NaN);
       const codes = item?.selected_step_codes ?? selected;
       const method = asText(item?.print_method ?? req.body?.print_method, 10).toUpperCase() || null;
       const date = item?.delivery_date ?? deliveryDate;
       const designUnit = asText(item?.unit, 40) || unit;
-      if (!name || !Number.isFinite(qty) || qty <= 0 || !Array.isArray(codes) || !codes.length || codes.length > 100 || codes.some((c: unknown) => typeof c !== "string") || (method && !["OP", "DP", "WL"].includes(method)) || designUnit !== unit || (date !== null && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date))) return fail(res, 400, "Invalid design details, operations, date or unit.");
+      if (!name || (qty !== null && (!Number.isFinite(qty) || qty <= 0)) || !Array.isArray(codes) || !codes.length || codes.length > 100 || codes.some((c: unknown) => typeof c !== "string") || (method && !["OP", "DP", "WL"].includes(method)) || designUnit !== unit || (date !== null && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date))) return fail(res, 400, "Invalid design details, operations, date or unit.");
       designs.push({ name, description: asText(item?.description, 2000) || null, quantity: qty, unit: designUnit, printMethod: method, deliveryDate: date, selected: codes });
     }
     product = product || designs[0].name;
-    quantity = designs.reduce((sum, d) => sum + d.quantity, 0);
+    // Order quantity is independent of optional design and print allocations.
+    const rawAllocations = req.body?.print_allocations ?? {};
+    if (typeof rawAllocations !== "object" || Array.isArray(rawAllocations) || Object.keys(rawAllocations).some(k => !["OP", "DP", "WL"].includes(k)))
+      return fail(res, 400, "Invalid print allocations.");
+    const printAllocations: Record<string, number | null> = {};
+    for (const key of ["OP", "DP", "WL"]) {
+      const raw = rawAllocations[key];
+      const value = raw == null || raw === "" ? null : (typeof raw === "number" || typeof raw === "string" ? Number(raw) : NaN);
+      if (value !== null && (!Number.isFinite(value) || value < 0)) return fail(res, 400, "Invalid print allocation quantity.");
+      printAllocations[key] = value;
+    }
+    if (Object.values(printAllocations).reduce<number>((sum, v) => sum + (v ?? 0), 0) > quantity)
+      return fail(res, 400, "Print allocations cannot exceed total quantity.");
     let register: Record<string, string | null>;
     try { register = registerFields(req.body); }
     catch (error) { return fail(res, 400, (error as Error).message); }
@@ -756,10 +777,10 @@ router.post(
            status,
            created_by, nlp_number, order_date, customer_ot_number,
            customer_po_number, print_method, order_source, owner_employee_id,
-           current_stage, current_action
+           current_stage, current_action, print_allocations
          )
          VALUES
-         ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+         ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb)
          RETURNING *, TO_CHAR(order_date, 'YYYY-MM-DD') AS order_date,
            TO_CHAR(delivery_date, 'YYYY-MM-DD') AS delivery_date`,
         [
@@ -776,7 +797,7 @@ router.post(
           register.customer_ot_number ?? null, register.customer_po_number ?? null,
           register.print_method ?? null, register.order_source ?? null,
           register.owner_employee_id ?? null, register.current_stage ?? null,
-          register.current_action ?? null,
+          register.current_action ?? null, JSON.stringify(printAllocations),
         ]
       );
 
@@ -1331,8 +1352,8 @@ router.patch(
       }
 
       const employeeId =
-        req.user!.role === "employee"
-          ? req.user!.employeeId
+        task.assignment_mode === "department" && !task.assigned_employee_id
+          ? null
           : task.assigned_employee_id;
 
       const result = await client.query(
@@ -1417,7 +1438,7 @@ router.patch(
       }
 
       if (
-        (req.user!.role !== "admin" && (!task.assigned_employee_id || task.assigned_employee_id !== req.user!.employeeId)) ||
+        (req.user!.role !== "admin" && task.assignment_mode !== "department" && (!task.assigned_employee_id || task.assigned_employee_id !== req.user!.employeeId)) ||
         !(await canActOnTask(client, req, task))
       ) {
         await client.query("ROLLBACK");
@@ -1923,6 +1944,26 @@ router.patch("/orders/:id/register", requireRole("admin"), async (req, res) => {
   finally { client.release(); }
 });
 
+router.delete("/orders/:id", requireRole("admin"), async (req,res)=>{
+  const id=String(req.params.id);
+  if(!uuid.test(id)) return fail(res,400,"Invalid order ID.");
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found=await client.query("SELECT order_number FROM public.production_orders WHERE id=$1 FOR UPDATE",[id]);
+    if(!found.rowCount){await client.query("ROLLBACK");return fail(res,404,"Order not found.");}
+    if(req.body?.confirmation!==found.rows[0].order_number){await client.query("ROLLBACK");return fail(res,400,"Order number confirmation does not match.");}
+    await client.query("DELETE FROM public.production_notifications WHERE order_id=$1 OR task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)",[id]);
+    await client.query("DELETE FROM public.workflow_task_events WHERE order_id=$1 OR task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)",[id]);
+    await client.query("DELETE FROM public.production_task_assignments WHERE task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)",[id]);
+    await client.query("DELETE FROM public.production_task_dependencies WHERE task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1) OR prerequisite_task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)",[id]);
+    await client.query("DELETE FROM public.production_order_tasks WHERE order_id=$1",[id]);
+    await client.query("DELETE FROM public.production_designs WHERE order_id=$1",[id]);
+    await client.query("DELETE FROM public.production_orders WHERE id=$1",[id]);
+    await client.query("COMMIT");return res.json({success:true});
+  } catch(error){await client.query("ROLLBACK");return errorResponse(res,error);} finally{client.release();}
+});
+
 // Recover notifications for existing ready jobs without changing workflow state.
 // Use the same deduplication key as unlockAndFinish.
 async function recoverReadyNotifications() {
@@ -1961,4 +2002,23 @@ async function recoverReadyNotifications() {
 console.info("[Production notifications] Starting ready-job recovery...");
 void recoverReadyNotifications();
 
+// Independent department manual; never modifies production tasks.
+router.get("/manual/:department", async (req,res)=>{
+ try {
+ const result=await pool.query(`SELECT i.* FROM public.department_manual_instructions i JOIN public.workflow_departments d ON d.id=i.department_id WHERE lower(d.name)=lower($1) AND d.is_active AND ($2::boolean OR EXISTS (SELECT 1 FROM public.employees e WHERE e.id=$3::uuid AND e.employment_status='active' AND ${departmentMatchSql("e","d.id")})) ORDER BY i.display_order,i.created_at`,[req.params.department,req.user!.role==='admin',req.user!.employeeId]);
+ return res.json({success:true,instructions:result.rows});
+ }catch(error){return errorResponse(res,error);}
+});
+router.post("/manual/:department",requireRole("admin"),async(req,res)=>{
+ const title=asText(req.body?.title,200), instruction=asText(req.body?.instruction,10000);
+ if(!title||!instruction)return fail(res,400,"Title and instruction required.");
+ try{const r=await pool.query(`INSERT INTO public.department_manual_instructions(department_id,title,instruction,created_by,updated_by) SELECT id,$2,$3,$4,$4 FROM public.workflow_departments WHERE lower(name)=lower($1) AND is_active RETURNING *`,[req.params.department,title,instruction,req.user!.userId]); if(!r.rowCount)return fail(res,404,"Department not found.");return res.status(201).json({success:true,instruction:r.rows[0]});}catch(error){return errorResponse(res,error);}
+});
+router.patch("/manual/:department/:id",requireRole("admin"),async(req,res)=>{
+ const title=asText(req.body?.title,200), instruction=asText(req.body?.instruction,10000);if(!title||!instruction||!uuid.test(String(req.params.id)))return fail(res,400,"Invalid instruction.");
+ try{const r=await pool.query(`UPDATE public.department_manual_instructions i SET title=$3,instruction=$4,updated_by=$5,updated_at=NOW() FROM public.workflow_departments d WHERE i.department_id=d.id AND lower(d.name)=lower($1) AND i.id=$2 RETURNING i.*`,[req.params.department,req.params.id,title,instruction,req.user!.userId]);if(!r.rowCount)return fail(res,404,"Instruction not found.");return res.json({success:true,instruction:r.rows[0]});}catch(error){return errorResponse(res,error);}
+});
+router.delete("/manual/:department/:id",requireRole("admin"),async(req,res)=>{
+ if(!uuid.test(String(req.params.id)))return fail(res,400,"Invalid ID.");try{const r=await pool.query(`DELETE FROM public.department_manual_instructions i USING public.workflow_departments d WHERE i.department_id=d.id AND lower(d.name)=lower($1) AND i.id=$2`,[req.params.department,req.params.id]);if(!r.rowCount)return fail(res,404,"Instruction not found.");return res.json({success:true});}catch(error){return errorResponse(res,error);}
+});
 export default router;

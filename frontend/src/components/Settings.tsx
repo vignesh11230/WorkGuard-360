@@ -44,7 +44,7 @@ export default function Settings({ onLogout }: Props) {
 
     try {
       const response = await fetch(
-        "http://localhost:4000/api/auth/change-password",
+        "/api/auth/change-password",
         {
           method: "PATCH",
           headers: authHeaders({

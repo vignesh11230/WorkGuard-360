@@ -1,0 +1,239 @@
+.pi-root .pi-modal.wg-smart-order{width:min(1600px,98vw)!important;max-width:98vw!important;max-height:96dvh!important;padding:12px 16px!important;overflow:auto;background:linear-gradient(145deg,#fff,#f2f7ff)!important;color:#172b4d!important;border-radius:16px!important}
+.wg-smart-order form{display:grid;gap:8px}.wg-smart-order .pi-panel-head{margin:0 0 6px!important;padding:6px 10px!important;background:#eaf2ff;border-radius:10px}.wg-smart-order h4{margin:0 0 5px!important;font-size:13px!important;color:#174caa!important}.wg-order-top{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:8px}.wg-order-info,.wg-order-quantity,.wg-order-designs,.wg-order-workflow{border:1px solid #d5e3f6;background:#fff;border-radius:10px;padding:8px;min-width:0}.pi-root .wg-smart-order .pi-form-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 8px!important}.wg-smart-order fieldset.pi-form-grid{margin:5px 0 0!important}.wg-smart-order legend{font-size:11px;color:#526581}.pi-root .wg-smart-order label{font-size:11px!important;gap:3px!important;color:#334e73!important}.pi-root .wg-smart-order input:not([type=checkbox]),.pi-root .wg-smart-order select{height:29px!important;min-height:29px!important;padding:4px 7px!important;font-size:12px!important;box-sizing:border-box;width:100%;min-width:0}.wg-order-quantity{background:#eff6ff}.wg-order-quantity>label{display:grid}.wg-allocation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.wg-allocation label{display:grid}.wg-quantity-status{font-size:11px;margin-top:8px;color:#175b9e}.wg-design-list{display:grid;gap:5px}.wg-design-row{border:1px solid #d5e3f6;border-radius:8px;padding:5px 8px;min-width:0}.wg-smart-order .pi-catalog-head{margin:3px 0!important;gap:5px}.wg-smart-order .pi-catalog-head button,.wg-design-list>button{padding:4px 8px!important;min-height:25px!important;font-size:11px!important}.pi-root .wg-smart-order .pi-catalog-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px!important;max-height:none!important;overflow:visible!important}.pi-root .wg-smart-order .pi-catalog-item label{min-height:22px!important;padding:3px 5px!important;font-size:10px!important;line-height:1.2}.wg-smart-order .pi-catalog-item>button{padding:2px 5px!important}.wg-smart-order .pi-modal-actions{position:sticky;bottom:0;background:#edf4ff;border-radius:8px;padding:6px!important;margin:0!important;display:flex;align-items:center;gap:8px}.wg-order-summary{margin-right:auto;font-size:12px;color:#174caa}.wg-smart-order .pi-warning{margin:3px 0!important;font-size:11px}.wg-smart-order button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}@media(max-width:900px){.wg-order-top{grid-template-columns:1fr}.pi-root .wg-smart-order .pi-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pi-root .wg-smart-order .pi-catalog-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.pi-root .pi-modal.wg-smart-order{width:97vw!important;max-width:1800px!important;max-height:96dvh!important;padding:10px!important;color-scheme:light;box-sizing:border-box}
+.wg-smart-order .wg-order-top{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.pi-root .wg-smart-order .pi-form-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pi-root .pi-modal.wg-smart-order input:not([type=checkbox]),.pi-root .pi-modal.wg-smart-order select{background:#fff!important;color:#172b4d!important;border:1px solid #cdddf2!important;border-radius:6px!important;color-scheme:light!important}
+.wg-method-card{display:grid;gap:5px;padding:7px;border:1px solid #cdddf2;border-radius:8px;background:#fff;min-width:0}
+.wg-method-card:nth-child(2){background:#ecfdf5}.wg-method-card:nth-child(3){background:#f5f3ff}
+.wg-method-card button,.wg-workflow-controls button{border:1px solid #cdddf2;border-radius:5px;background:#edf4ff;color:#174caa;padding:5px 8px;cursor:pointer;font-size:11px}
+.pi-root .wg-smart-order button.wg-method-active{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important}
+.wg-workflow-controls{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.pi-root .wg-smart-order .pi-catalog-list{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px!important}
+.pi-root .wg-smart-order .pi-catalog-item{min-height:25px!important}
+.pi-root .wg-smart-order .pi-catalog-item:has(input:checked){background:#eaf2ff!important;border-color:#a9c6fa!important}
+.pi-root .wg-smart-order .pi-modal-actions{position:static!important}
+@media(min-width:1200px){.pi-root .wg-smart-order .pi-catalog-list{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:900px){.wg-smart-order .wg-order-top{grid-template-columns:1fr}.pi-root .wg-smart-order .pi-form-grid,.pi-root .wg-smart-order .pi-catalog-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:550px){.wg-smart-order .wg-allocation{grid-template-columns:1fr}}
+/* Order information — 3 × 3 grid */
+
+.pi-root .wg-smart-order .wg-order-info {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 12px 10px;
+  padding: 12px !important;
+}
+
+/* Full-width section heading */
+.pi-root .wg-smart-order .wg-order-info > h4 {
+  grid-column: 1 / -1;
+  margin: 0 !important;
+}
+
+/* Combine both existing form groups */
+.pi-root .wg-smart-order .wg-order-info > .pi-form-grid {
+  display: contents !important;
+}
+
+/* Remove unnecessary subheading */
+.pi-root .wg-smart-order .wg-order-info legend {
+  display: none !important;
+}
+
+/* Equal field dimensions */
+.pi-root .wg-smart-order .wg-order-info label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px !important;
+  min-width: 0;
+  margin: 0 !important;
+  font-size: 12px !important;
+  font-weight: 600;
+}
+
+/* Arrange all nine fields */
+.wg-order-info > div.pi-form-grid > label:nth-child(1) {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.wg-order-info > div.pi-form-grid > label:nth-child(2) {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.wg-order-info > fieldset > label:nth-of-type(1) {
+  grid-row: 2;
+  grid-column: 3;
+}
+
+.wg-order-info > fieldset > label:nth-of-type(2) {
+  grid-row: 3;
+  grid-column: 1;
+}
+
+.wg-order-info > fieldset > label:nth-of-type(3) {
+  grid-row: 3;
+  grid-column: 2;
+}
+
+.wg-order-info > fieldset > label:nth-of-type(4) {
+  grid-row: 3;
+  grid-column: 3;
+}
+
+.wg-order-info > div.pi-form-grid > label:nth-child(3) {
+  grid-row: 4;
+  grid-column: 1;
+}
+
+.wg-order-info > div.pi-form-grid > label:nth-child(4) {
+  grid-row: 4;
+  grid-column: 2;
+}
+
+.wg-order-info > fieldset > label:nth-of-type(5) {
+  grid-row: 4;
+  grid-column: 3;
+}
+
+/* Consistent input styling */
+.pi-root .wg-smart-order .wg-order-info input,
+.pi-root .wg-smart-order .wg-order-info select {
+  width: 100%;
+  height: 34px !important;
+  min-height: 34px !important;
+  background: #ffffff !important;
+  border: 1px solid #cdddf2 !important;
+  border-radius: 7px !important;
+  color: #172b4d !important;
+  box-sizing: border-box;
+  transition: border-color 180ms, box-shadow 180ms;
+}
+
+.pi-root .wg-smart-order .wg-order-info input:focus,
+.pi-root .wg-smart-order .wg-order-info select:focus {
+  outline: none;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px #2563eb15 !important;
+}
+
+.wg-order-info > p[role="alert"] {
+  grid-column: 1 / -1;
+}
+
+/* Mobile fallback */
+@media (max-width: 600px) {
+  .pi-root .wg-smart-order .wg-order-info {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pi-root .wg-smart-order .wg-order-info label {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+/* Smart quantity allocation lock */
+
+.wg-method-card {
+  transition: background 180ms ease,
+              opacity 180ms ease,
+              border-color 180ms ease;
+}
+
+/* Locked print method card */
+.pi-root .wg-smart-order .wg-method-locked {
+  background: #f1f3f6 !important;
+  border-color: #dce1e8 !important;
+}
+
+.pi-root .wg-method-locked label {
+  color: #94a3b8 !important;
+}
+
+/* Disabled quantity and delivery fields */
+.pi-root .wg-smart-order .wg-method-card input:disabled {
+  background: #e9edf2 !important;
+  color: #94a3b8 !important;
+  border-color: #dce1e8 !important;
+  cursor: not-allowed !important;
+  opacity: 0.75;
+}
+
+/* Disabled OP / DP / WL buttons */
+.pi-root .wg-smart-order .wg-method-card button:disabled,
+.pi-root .wg-smart-order .wg-workflow-controls button:disabled {
+  background: #edf0f4 !important;
+  color: #94a3b8 !important;
+  border-color: #dce1e8 !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  opacity: 0.7;
+}
+
+/* Lock indicator */
+.wg-method-locked > button::before {
+  content: "🔒";
+  margin-right: 5px;
+  font-size: 10px;
+}
+
+/* Active workflow method */
+.pi-root .wg-smart-order .wg-method-active:not(:disabled) {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #2563eb !important;
+}
+/* Close button — white background, black icon */
+
+.pi-root .wg-smart-order .pi-panel-head > button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+
+  padding: 0 !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+
+  background: #ffffff !important;
+  color: #000000 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+
+  font-size: 22px !important;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-sizing: border-box;
+
+  transition: all 180ms ease;
+}
+
+/* Center icon */
+.pi-root .wg-smart-order .pi-panel-head > button svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0 !important;
+  color: #000000 !important;
+}
+
+/* Hover effect */
+.pi-root .wg-smart-order .pi-panel-head > button:hover {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #000000 !important;
+}
+
+/* Click effect */
+.pi-root .wg-smart-order .pi-panel-head > button:active {
+  transform: scale(0.94);
+}

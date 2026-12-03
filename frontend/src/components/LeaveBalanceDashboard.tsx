@@ -25,7 +25,7 @@ interface LeaveBalanceDashboardProps {
   user: LoggedInUser;
 }
 
-const API_URL = "http://localhost:4000/api/leave-balances";
+const API_URL = "/api/leave-balances";
 
 const leaveTypes = [
   { key: "casual", label: "Casual Leave", color: "#60a5fa" },

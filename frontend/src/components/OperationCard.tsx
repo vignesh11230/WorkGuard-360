@@ -6,7 +6,7 @@ import "./OperationCard.css";
 import { authHeaders } from "../utils/auth";
 type Employee = { id:string; first_name:string; last_name:string; employee_code:string };
 async function request(path:string, body?:object) {
- const response=await fetch(`http://localhost:4000/api/production${path}`, {method:body?"PATCH":"GET",headers:authHeaders({"Content-Type":"application/json"}),body:body?JSON.stringify(body):undefined});
+ const response=await fetch(`/api/production${path}`, {method:body?"PATCH":"GET",headers:authHeaders({"Content-Type":"application/json"}),body:body?JSON.stringify(body):undefined});
  const data=await response.json(); if(!response.ok) throw new Error(data.message||"Request failed"); return data;
 }
 const stages = ["blocked", "ready", "in_progress", "awaiting_approval", "needs_correction", "completed", "skipped"];

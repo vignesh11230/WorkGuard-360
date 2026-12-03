@@ -31,7 +31,7 @@ type IconName =
   | "eye"
   | "eyeOff";
 
-const API_URL = "http://localhost:4000/api/auth/login";
+const API_URL = "/api/auth/login";
 
 const modules = [
   {
