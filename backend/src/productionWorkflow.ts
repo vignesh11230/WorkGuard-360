@@ -1953,7 +1953,33 @@ router.patch("/orders/:id/register", requireRole("admin"), async (req, res) => {
   const id = String(req.params.id);
   if (!uuid.test(id)) return fail(res, 400, "Invalid order ID.");
   let fields: Record<string, string | null>;
-  try { fields = registerFields(req.body); }
+ try {
+  fields = registerFields(req.body);
+
+  for (const key of ["customer_name", "product_name"] as const) {
+    const value = req.body?.[key];
+
+    if (value === undefined) continue;
+
+    if (
+      typeof value !== "string" ||
+      !value.trim() ||
+      value.trim().length > 250
+    ) {
+      throw new Error(`Invalid ${key} (1–250 characters required).`);
+    }
+
+    fields[key] = value.trim();
+  }
+
+  if (req.body?.priority !== undefined) {
+    if (!["normal", "high", "urgent"].includes(req.body.priority)) {
+      throw new Error("Invalid priority.");
+    }
+
+    fields.priority = req.body.priority;
+  }
+}
   catch (error) { return fail(res, 400, (error as Error).message); }
   const keys = Object.keys(fields);
   if (!keys.length) return fail(res, 400, "No register fields supplied.");

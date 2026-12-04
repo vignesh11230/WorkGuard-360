@@ -1190,3 +1190,13 @@
 @container(max-width:760px){.wg-enterprise-register .wg-er-body{grid-template-columns:1fr 1fr}.wg-enterprise-register .wg-er-section:last-child{grid-column:1/-1;border-top:1px solid #e4eaf1}.wg-enterprise-register .wg-er-section:nth-child(2){border-right:0}}
 @container(max-width:480px){.wg-enterprise-register .wg-er-body{grid-template-columns:1fr}.wg-enterprise-register .wg-er-section{border-right:0;border-bottom:1px solid #e4eaf1;padding:15px}.wg-enterprise-register .wg-er-header,.wg-enterprise-register .wg-er-footer{padding:12px 15px}}
 @media(prefers-reduced-motion:reduce){.wg-enterprise-register,.wg-enterprise-register *{animation:none!important;transition:none!important}}
+
+/* Edit register only — order information */
+.pi-root .pi-modal.wg-edit-register-modal{width:min(100%,900px);max-width:900px;padding:24px 28px;}
+.pi-root .pi-modal .pi-edit-order-grid{border:0;padding:0;margin:18px 0 22px;min-width:0;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr));}
+.pi-root .pi-edit-order-grid legend{font-size:15px;font-weight:750;color:#172b4d;padding:0 0 16px;}
+.pi-root .pi-edit-order-grid input:focus,.pi-root .pi-edit-order-grid select:focus{outline:none;border-color:#e11d48;box-shadow:0 0 0 3px #ffe4e6;}
+.pi-root .wg-edit-register-form .pi-primary{background:#e11d48;border-color:#e11d48;color:white;}
+.pi-root .wg-edit-register-form .pi-primary:hover:not(:disabled){background:#be123c;border-color:#be123c;}
+@media(max-width:760px){.pi-root .pi-modal .pi-edit-order-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:480px){.pi-root .pi-modal .pi-edit-order-grid{grid-template-columns:1fr;}.pi-root .pi-modal.wg-edit-register-modal{padding:18px;}}
