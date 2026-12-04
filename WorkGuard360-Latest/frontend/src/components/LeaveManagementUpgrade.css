@@ -1,0 +1,272 @@
+.leave-management-section.wg-pto {
+  --pto-blue:#245cff; --pto-ink:#14294d; --pto-muted:#607698;
+  color:var(--pto-ink); background:transparent; color-scheme:light;
+  display:flex; flex-direction:column; gap:18px; min-width:0;
+}
+.wg-pto h2,.wg-pto h3,.wg-pto h4 {color:var(--pto-ink)!important;-webkit-text-fill-color:var(--pto-ink)!important;opacity:1!important;text-shadow:none!important;}
+.wg-pto p,.wg-pto small {color:var(--pto-muted);}
+.wg-pto .leave-heading {padding:18px 22px;border:1px solid #c8d9fa;border-radius:16px;background:linear-gradient(115deg,#fff,#edf4ff);box-shadow:0 5px 18px #245cff0c;}
+.wg-pto .leave-heading h2 {font-size:26px;letter-spacing:-.7px;margin:0 0 5px;}
+.wg-pto .leave-section-tabs {display:flex;gap:6px;padding:5px;border:1px solid #d4e0f5;background:#eaf0fa;border-radius:12px;align-self:flex-start;max-width:100%;}
+.wg-pto .leave-section-tabs button {border:1px solid transparent;border-radius:8px;padding:10px 20px;background:transparent;color:#536c91;font-weight:700;cursor:pointer;}
+.wg-pto .leave-section-tabs button.active {background:#fff;color:#245cff;border-color:#c1d4ff;box-shadow:0 3px 8px #245cff18;}
+.wg-pto .leave-stat-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.wg-pto .leave-stat-card {--tone:#245cff;--wash:#eaf1ff;position:relative;overflow:hidden;min-width:0;min-height:110px;padding:19px 20px;border:1px solid #c8d8f2;border-radius:14px;background:linear-gradient(145deg,#fff,var(--wash));box-shadow:inset 0 1px 0 white,0 4px 0 #d6e1f3,0 8px 18px #244b9010;transition:transform .2s,box-shadow .2s;}
+.wg-pto .leave-stat-card.pending {--tone:#a76508;--wash:#fff5df;}
+.wg-pto .leave-stat-card.approved {--tone:#087e50;--wash:#e5f8ed;}
+.wg-pto .leave-stat-card.rejected {--tone:#c82c50;--wash:#ffeaf0;}
+.wg-pto .leave-stat-card::after {content:'';position:absolute;right:18px;top:19px;width:12px;height:12px;border-radius:50%;background:var(--tone);box-shadow:0 0 0 6px var(--wash);}
+.wg-pto .leave-stat-card span {color:#526786;font-size:12px;font-weight:750;letter-spacing:.3px;}
+.wg-pto .leave-stat-card strong {display:block;color:var(--tone);font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:9px;}
+.wg-pto .leave-stat-card:hover {transform:translateY(-3px);box-shadow:0 6px 0 #c7d7f0,0 14px 25px #245cff19;}
+.wg-pto .leave-content-grid {display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.5fr);gap:18px;align-items:start;}
+.wg-pto .leave-form-card,.wg-pto .leave-requests-card {min-width:0;padding:20px;background:#fff;border:1px solid #d1def3;border-radius:16px;box-shadow:0 6px 22px #234c8b0c;}
+.wg-pto .leave-form-card label {color:#344e75;font-weight:700;font-size:12px;}
+.wg-pto input,.wg-pto select,.wg-pto textarea {box-sizing:border-box;max-width:100%;min-width:0;background:#f8faff;color:#14294d;border:1px solid #c9d8ef;border-radius:9px;padding:11px 12px;transition:border-color .18s,box-shadow .18s;}
+.wg-pto input:focus,.wg-pto select:focus,.wg-pto textarea:focus {outline:none;border-color:#6896ff;box-shadow:0 0 0 3px #245cff17;background:white;}
+.wg-pto textarea {resize:vertical;}
+.wg-pto .leave-date-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.wg-pto .leave-date-fields input {width:100%;}
+.wg-pto .requested-leave-days {padding:12px;border:1px solid #c7d9ff;background:#edf4ff;color:#245cff;border-radius:10px;}
+.wg-pto .leave-list-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.wg-pto .leave-list-heading h3 {font-size:18px;margin:0 0 4px;}
+.wg-pto .leave-request-list {display:grid;gap:12px;}
+.wg-pto .leave-request-item {--status:#a76508;min-width:0;padding:16px;border:1px solid #d9e3f3;border-left:4px solid var(--status);border-radius:12px;background:linear-gradient(115deg,#fff,#f7faff);box-shadow:0 3px 10px #193d7909;transition:box-shadow .2s,border-color .2s;}
+.wg-pto .wg-pto-approved {--status:#13905e;}
+.wg-pto .wg-pto-rejected {--status:#d33a5a;}
+.wg-pto .leave-request-item:hover {box-shadow:0 6px 18px #245cff15;border-color:#a9c2f4;border-left-color:var(--status);}
+.wg-pto .leave-request-topline {gap:10px;align-items:flex-start;}
+.wg-pto .leave-request-topline strong {color:#14294d;font-size:15px;}
+.wg-pto .leave-request-topline small {font-size:11px;color:#607698;}
+.wg-pto .leave-status-badge {color:#965c08;background:#fff2d5;border:1px solid #f2d399;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:750;text-transform:capitalize;white-space:nowrap;}
+.wg-pto .leave-status-badge.approved {color:#087b4e;background:#e3f7ec;border-color:#a9dfc3;}
+.wg-pto .leave-status-badge.rejected {color:#b72a49;background:#ffebef;border-color:#f2b9c7;}
+.wg-pto .leave-request-details {display:flex;flex-wrap:wrap;gap:7px;margin:12px 0;color:#3d577e;}
+.wg-pto .leave-request-details span {padding:6px 9px;background:#edf3fc;border:1px solid #dce6f7;border-radius:7px;font-size:12px;}
+.wg-pto .leave-reason-text,.wg-pto .leave-review-text {overflow-wrap:anywhere;font-size:13px;line-height:1.6;}
+.wg-pto .leave-review-controls {padding-top:12px;border-top:1px solid #e0e8f5;}
+.wg-pto .leave-submit-button,.wg-pto .leave-approve-button,.wg-pto .leave-reject-button,.wg-pto .leave-refresh-button {border:1px solid transparent;border-radius:9px;padding:10px 16px;font-weight:750;cursor:pointer;transition:transform .15s,box-shadow .15s,filter .15s;}
+.wg-pto .leave-submit-button {background:linear-gradient(135deg,#478bff,#245cff);color:white;box-shadow:0 4px 10px #245cff30;}
+.wg-pto .leave-approve-button {background:#e4f7ed;color:#087b4e;border-color:#a9dfc3;}
+.wg-pto .leave-reject-button {background:#ffebef;color:#b72a49;border-color:#f2b9c7;}
+.wg-pto .leave-refresh-button {background:#edf4ff;color:#245cff;border-color:#c7d9ff;}
+.wg-pto button:not(:disabled):hover {filter:brightness(.97);}
+.wg-pto button:not(:disabled):active {transform:translateY(1px);}
+.wg-pto button:focus-visible {outline:2px solid #245cff;outline-offset:3px;}
+.wg-pto button:disabled {opacity:.55;cursor:not-allowed;}
+.wg-pto .leave-empty-state {padding:32px 16px;border:1px dashed #c7d7ee;background:#f7faff;border-radius:12px;text-align:center;}
+.wg-pto .leave-balance-table-wrap {overflow-x:auto;border:1px solid #d8e3f4;border-radius:10px;}
+.wg-pto .leave-balance-table {width:100%;border-collapse:collapse;background:white;color:#14294d;}
+.wg-pto .leave-balance-table th {background:#edf3ff;color:#45618c;font-size:12px;text-align:left;}
+.wg-pto .leave-balance-table td,.wg-pto .leave-balance-table th {padding:13px 12px;border-bottom:1px solid #e2eaf6;}
+.wg-pto .leave-balance-table tbody tr:hover {background:#f1f6ff;}
+@media(max-width:1000px){.wg-pto .leave-content-grid {grid-template-columns:minmax(0,1fr);}}
+@media(max-width:600px){.wg-pto .leave-stat-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.wg-pto .leave-stat-card {padding:13px;min-height:90px;}.wg-pto .leave-stat-card strong {font-size:27px;}.wg-pto .leave-stat-card::after {display:none;}.wg-pto .leave-heading,.wg-pto .leave-form-card,.wg-pto .leave-requests-card {padding:14px;}.wg-pto .leave-date-fields {grid-template-columns:1fr;}}
+@media(prefers-reduced-motion:reduce){.wg-pto *,.wg-pto *::after {transition:none!important;animation:none!important;}.wg-pto .leave-stat-card:hover {transform:none;}}
+/* =========================================
+   PAID TIME OFF — FLAT ENTERPRISE HEADER
+   ========================================= */
+.wg-pto .wg-pto-flat-header {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 !important;
+  position: relative;
+  overflow: hidden;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 100px;
+  padding: 22px 26px !important;
+  background: #ffffff !important;
+  border: 1px solid #dbe3ef !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+  transition: border-color 0.25s ease;
+}
+/* Interactive header border */
+.wg-pto-flat-header:hover {
+  border-color: #9bbaff !important;
+}
+/* Animated bottom accent */
+.wg-pto-flat-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 22%;
+  height: 3px;
+  background: #245cff;
+  transition: width 0.5s ease;
+  pointer-events: none;
+}
+.wg-pto-flat-header:hover::after {
+  width: 100%;
+}
+/* Header identity */
+.wg-pto-flat-identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+/* Modern flat calendar icon */
+.wg-pto-flat-icon {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: #edf2ff;
+  color: #245cff;
+  border: 1px solid #dce6ff;
+  border-radius: 12px;
+  transition:
+    background 0.25s ease,
+    color 0.25s ease;
+}
+.wg-pto-flat-header:hover .wg-pto-flat-icon {
+  background: #245cff;
+  color: #ffffff;
+}
+.wg-pto-flat-icon svg {
+  transition: transform 0.3s ease;
+}
+.wg-pto-flat-header:hover .wg-pto-flat-icon svg {
+  transform: scale(1.1);
+}
+/* Header typography */
+.wg-pto-flat-copy {
+  min-width: 0;
+}
+.wg-pto-flat-header h2 {
+  margin: 0 0 7px !important;
+  font-size: 28px !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.8px;
+  color: #142746 !important;
+  -webkit-text-fill-color: #142746 !important;
+  opacity: 1 !important;
+  filter: none !important;
+  text-shadow: none !important;
+}
+.wg-pto-flat-header p {
+  margin: 0 !important;
+  font-size: 12px !important;
+  font-weight: 400;
+  line-height: 1.6;
+  color: #64748b !important;
+  -webkit-text-fill-color: #64748b !important;
+  opacity: 1 !important;
+}
+/* Solid blue refresh button */
+.wg-pto-flat-header .wg-pto-flat-refresh {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 11px 19px !important;
+  flex-shrink: 0;
+  background: #245cff !important;
+  border: 1px solid #245cff !important;
+  border-radius: 8px !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 12px;
+  font-weight: 650;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+.wg-pto-flat-header .wg-pto-flat-refresh span {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.wg-pto-flat-header
+.wg-pto-flat-refresh:not(:disabled):hover {
+  background: #1748d9 !important;
+  border-color: #1748d9 !important;
+  color: #ffffff !important;
+}
+.wg-pto-flat-refresh svg {
+  flex-shrink: 0;
+  transition: transform 0.4s ease;
+}
+.wg-pto-flat-refresh:not(:disabled):hover svg {
+  transform: rotate(180deg);
+}
+.wg-pto-flat-refresh:not(:disabled):active {
+  transform: scale(0.96);
+}
+.wg-pto-flat-refresh:focus-visible {
+  outline: 3px solid #9bbaff;
+  outline-offset: 3px;
+}
+.wg-pto-flat-refresh:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+/* Refresh loading animation */
+.wg-pto-flat-refresh.is-refreshing svg {
+  animation: wgPtoFlatSpin 0.8s linear infinite;
+}
+@keyframes wgPtoFlatSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Mobile responsive layout */
+@media (max-width: 600px) {
+  .wg-pto .wg-pto-flat-header {
+    flex-wrap: wrap;
+    padding: 18px !important;
+    gap: 16px;
+  }
+  .wg-pto-flat-identity {
+    gap: 12px;
+  }
+  .wg-pto-flat-icon {
+    width: 48px;
+    height: 48px;
+  }
+  .wg-pto-flat-header h2 {
+    font-size: 23px !important;
+  }
+  .wg-pto-flat-header p {
+    font-size: 11px !important;
+  }
+}
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .wg-pto-flat-header,
+  .wg-pto-flat-header *,
+  .wg-pto-flat-header::after {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* Smart PTO calendar */
+.wg-pto .leave-content-grid:not(.admin-leave-layout){grid-template-columns:minmax(320px,1fr) minmax(0,1.3fr);gap:14px}.wg-pto .leave-stat-card{min-height:78px!important;padding:12px 16px!important}.wg-pto .leave-stat-card strong{font-size:26px;margin-top:3px}.wg-pto .wg-pto-flat-header{min-height:72px;padding:12px 18px!important}.wg-pto .leave-form-card{padding:16px;gap:8px}.wg-pto .pto-mode{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;background:#edf2fa;border-radius:10px}.wg-pto .pto-mode button,.wg-pto .pto-month button,.wg-pto .pto-selection button{border:0;background:transparent;color:#28466e!important;-webkit-text-fill-color:#28466e!important;border-radius:7px;padding:8px;cursor:pointer;font-weight:650}.wg-pto .pto-mode button[aria-pressed=true]{background:#245cff!important;color:white!important;-webkit-text-fill-color:white!important}.wg-pto .pto-calendar{border:1px solid #dbe5f3;border-radius:12px;padding:10px}.wg-pto .pto-month,.wg-pto .pto-selection{display:flex;align-items:center;justify-content:space-between;gap:8px}.wg-pto .pto-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}.wg-pto .pto-days small{font-size:10px;padding:5px 0}.wg-pto .pto-days button{min-height:32px;aspect-ratio:1.25;border:1px solid transparent;border-radius:7px;background:#f6f8fc;color:#14294d!important;-webkit-text-fill-color:#14294d!important;font-weight:600;cursor:pointer;padding:0}.wg-pto .pto-days button:hover:not(:disabled){border-color:#245cff;background:#eaf1ff}.wg-pto .pto-days button.inside{background:#dce8ff}.wg-pto .pto-days button.off{background:#fff1f2;color:#be123c!important;-webkit-text-fill-color:#be123c!important}.wg-pto .pto-days button.reserved{background:#fff2d5;color:#965c08!important;-webkit-text-fill-color:#965c08!important}.wg-pto .pto-days button.edge{background:#245cff!important;color:#fff!important;-webkit-text-fill-color:#fff!important}.wg-pto .pto-days button:disabled{opacity:.65;cursor:not-allowed}.wg-pto .pto-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10px;margin-top:9px;color:#245cff}.wg-pto .pto-legend span:nth-child(2){color:#be123c}.wg-pto .pto-legend span:nth-child(3){color:#965c08}.wg-pto .pto-selection{font-size:12px}.wg-pto .leave-submit-button{color:white!important;-webkit-text-fill-color:white!important}.wg-pto .leave-form-card textarea{min-height:65px;max-height:160px}@media(max-width:1000px){.wg-pto .leave-content-grid:not(.admin-leave-layout){grid-template-columns:1fr}}
+
+.pto-mode{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px}.pto-date-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pto-date-chips button{border:1px solid #b8d0ff;border-radius:20px;background:#edf4ff;color:#1749a8;padding:5px 10px;cursor:pointer;font-size:12px}
+
+/* Leave Intelligence — scoped to history only */
+.wg-pto .li-dashboard{display:grid;gap:14px;min-width:0;animation:li-enter .25s ease-out}
+@keyframes li-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.wg-pto .li-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 22px;border:1px solid #dbe5f4;border-radius:14px;background:linear-gradient(110deg,#f0f5ff,#fff)}
+.wg-pto .li-head h3{font-size:24px;margin:5px 0}.wg-pto .li-head p,.wg-pto .li-panel p{margin:3px 0;font-size:12px}.wg-pto .li-head small{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#245cff}
+.wg-pto .li-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wg-pto .li-controls select{width:auto;max-width:230px}.wg-pto .li-controls button,.wg-pto .li-empty button{background:white!important;color:#245cff!important;-webkit-text-fill-color:#245cff!important;border:1px solid #ccdafa;border-radius:8px;padding:7px 13px;cursor:pointer}.wg-pto .li-controls button{font-size:20px;line-height:1}
+.wg-pto .li-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.wg-pto .li-metric{display:grid;gap:7px;padding:16px 20px;background:#fff;border:1px solid #dbe5f4;border-radius:13px;border-top:3px solid #245cff;transition:transform .18s}.wg-pto .li-metric:hover{transform:translateY(-2px)}.wg-pto .li-tone-1{border-top-color:#d97706}.wg-pto .li-tone-2{border-top-color:#059669}.wg-pto .li-metric>span{font-size:12px;font-weight:700;color:#526786}.wg-pto .li-metric>strong{font-size:30px;color:#14294d;line-height:1.2}.wg-pto .li-metric small{font-size:11px;font-weight:500}
+.wg-pto .li-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.wg-pto .li-panel{min-width:0;background:#fff;border:1px solid #dbe5f4;border-radius:14px;padding:18px}.wg-pto .li-panel h4{font-size:16px;margin:0 0 5px}.wg-pto .li-empty{display:grid;justify-items:center;gap:8px;text-align:center;background:#f8faff;border:1px dashed #d4e0f4;border-radius:10px;padding:24px 12px;margin-top:14px;font-size:13px;color:#526786}.wg-pto .li-empty-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#e8efff;color:#245cff;font-size:24px}.wg-pto .li-allowance{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid #e7edf6}.wg-pto .li-allowance>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}.wg-pto .li-allowance span{color:#087b4e}.wg-pto .li-allowance progress{width:100%;height:8px;accent-color:#245cff;border:0;border-radius:10px;overflow:hidden}.wg-pto .li-allowance progress::-webkit-progress-bar{background:#e8eef8}.wg-pto .li-allowance progress::-webkit-progress-value{background:#245cff;border-radius:10px}.wg-pto .li-statuses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.wg-pto .li-statuses>div{display:grid;justify-items:center;gap:9px;border:1px solid #e2eaf5;border-radius:10px;padding:10px 4px}.wg-pto .li-statuses strong{font-size:23px;color:#14294d}.wg-pto .li-timeline{max-height:310px;overflow:auto}.wg-pto .li-timeline article{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #e2eaf5}.wg-pto .li-timeline article div{display:grid;gap:4px;font-size:13px}.wg-pto .li-link{margin-top:14px;background:#edf3ff!important;color:#1748b5!important;-webkit-text-fill-color:#1748b5!important;border:1px solid #d4e1ff;border-radius:8px;padding:9px 12px;cursor:pointer;font-weight:700;font-size:12px}
+@media(max-width:850px){.wg-pto .li-columns{grid-template-columns:1fr}}@media(max-width:520px){.wg-pto .li-metrics{grid-template-columns:1fr}.wg-pto .li-head{padding:14px}}@media(prefers-reduced-motion:reduce){.wg-pto .li-dashboard{animation:none}.wg-pto .li-metric:hover{transform:none}}

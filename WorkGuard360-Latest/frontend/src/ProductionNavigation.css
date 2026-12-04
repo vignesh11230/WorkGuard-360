@@ -1,0 +1,114 @@
+/* Inline production navigation — scoped to the application sidebar. */
+.wg-layout .wg-sidebar { height: 100dvh; min-height: 0; box-sizing: border-box; }
+.wg-layout .wg-sidebar .wg-brand, .wg-layout .wg-sidebar .wg-sidebar-footer { flex-shrink: 0; }
+.wg-layout .wg-sidebar .wg-navigation { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 10px 12px; scrollbar-width: thin; scrollbar-color: #dce5f0 transparent; }
+.wg-layout .wg-sidebar .wg-nav-group-label { padding: 15px 10px 5px; }
+.wg-layout .wg-sidebar .wg-nav-item { min-height: 33px; margin: 2px 0; gap: 10px; padding: 5px 10px; box-sizing: border-box; }
+.wg-layout .wg-sidebar .wg-nav-label { font-size: 12px; line-height: 1.35; white-space: normal; }
+.wg-layout .wg-sidebar .wg-department-nav-item .wg-nav-icon { color: #1764e8; }
+.wg-layout .wg-sidebar .wg-production-section-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 4px; margin: 10px 0 3px; padding: 8px 10px 5px; border: 0; background: transparent; box-shadow: none; color: #75869e; font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.wg-layout .wg-sidebar .wg-production-section-toggle:hover { color: #1764e8; background: #f4f8ff; }
+.wg-layout .wg-sidebar .wg-production-section-toggle:focus-visible, .wg-layout .wg-sidebar .wg-nav-item:focus-visible { outline: 2px solid #1685e8; outline-offset: -2px; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar .wg-production-section-toggle span:first-child { display: none; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar .wg-production-section-toggle { justify-content: center; border-top: 1px solid #e7edf5; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar .wg-nav-item { justify-content: center; padding: 5px 0; }
+@media (max-width: 760px) {
+  .wg-layout .wg-sidebar .wg-production-section-toggle span:first-child { display: none; }
+  .wg-layout .wg-sidebar .wg-production-section-toggle { justify-content: center; border-top: 1px solid #e7edf5; }
+  .wg-layout .wg-sidebar .wg-nav-item { justify-content: center; padding: 5px 0; }
+}
+
+/* WorkGuard premium navigation skin. All rules stay inside the sidebar. */
+.wg-layout .wg-sidebar {
+  width: 278px; flex-basis: 278px; background: linear-gradient(165deg,#fff 0%,#f8fbff 100%);
+  border-right: 1px solid #dce6f3; box-shadow: 4px 0 24px #173d7010;
+  color: #243952;
+}
+.wg-layout .wg-sidebar .wg-brand { min-height: 66px; padding: 0 13px; gap: 9px; border-color: #e3ebf5; }
+.wg-layout .wg-sidebar .wg-brand-mark { background: linear-gradient(145deg,#39b9ff,#1459ed 75%); border-radius: 11px; box-shadow: 0 4px 12px #1764ff35,inset 0 1px 0 #ffffff70; }
+.wg-layout .wg-sidebar .wg-brand-copy strong { color: #142b49; font-size: 17px; }
+.wg-layout .wg-sidebar .wg-brand-copy small { color: #647b99; font-size: 8px; letter-spacing: .09em; }
+.wg-layout .wg-sidebar .wg-navigation { padding: 5px 10px 8px; }
+.wg-layout .wg-sidebar .wg-nav-group-label { color: #71839c; font-size: 9px; letter-spacing: .12em; font-weight: 750; padding: 10px 10px 4px; }
+.wg-layout .wg-sidebar .wg-nav-item { position: relative; min-height: 32px; margin: 1px 0; padding: 5px 10px; gap: 10px; border: 1px solid transparent; border-radius: 8px; color: #344963; background: transparent; box-shadow: none; transition: background .15s,color .15s,border-color .15s; }
+.wg-layout .wg-sidebar .wg-nav-label { font-size: 12px; font-weight: 550; line-height: 1.3; }
+.wg-layout .wg-sidebar .wg-nav-icon { width: 20px; height: 20px; flex: 0 0 20px; display: grid; place-items: center; color: #647f9e; }
+.wg-layout .wg-sidebar .wg-department-nav-item .wg-nav-icon { color: #3979d6; }
+.wg-layout .wg-sidebar .wg-nav-item:hover { background: #edf4ff; border-color: #e1ebfb; color: #1457c7; }
+.wg-layout .wg-sidebar .wg-nav-item.active { background: linear-gradient(100deg,#e1edff,#f0f6ff); border-color: #c8ddff; color: #1255d4; box-shadow: 0 2px 6px #2163db0c; }
+.wg-layout .wg-sidebar .wg-nav-item.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: #1764ff; }
+.wg-layout .wg-sidebar .wg-nav-item.active .wg-nav-label { font-weight: 700; }
+.wg-layout .wg-sidebar .wg-nav-item.active .wg-nav-icon { color: #1764ff; }
+.wg-layout .wg-sidebar .wg-nav-active-dot { width: 5px; height: 5px; flex: 0 0 5px; margin-left: auto; border-radius: 50%; background: #1764ff; box-shadow: 0 0 0 3px #1764ff16; }
+.wg-layout .wg-sidebar .wg-production-section-toggle { margin: 9px 0 4px; padding: 8px 9px; background: #eaf2ff; border: 1px solid #dce9ff; border-radius: 8px; color: #285eaa; font-size: 9px; letter-spacing: .07em; }
+.wg-layout .wg-sidebar .wg-production-section-toggle:hover { background: #dceaff; }
+.wg-layout .wg-sidebar .wg-sidebar-footer { padding: 8px 12px 10px; background: #fff; border-color: #e1eaf5; }
+.wg-layout .wg-sidebar .wg-connection-indicator { font-size: 10px; color: #526b87; margin-bottom: 6px; }
+.wg-layout .wg-sidebar .wg-user-mini { border: 1px solid #e1eaf5; border-radius: 10px; background: #f6f9fe; padding: 7px; box-shadow: none; }
+.wg-layout .wg-sidebar .wg-user-mini-copy strong { color: #203c5e; }
+.wg-layout .wg-sidebar .wg-user-mini-copy small { color: #71839c; }
+.wg-layout .wg-sidebar .wg-logout-button { color: #526b87; background: transparent; box-shadow: none; border: 0; margin-top: 5px; padding: 5px; }
+.wg-layout .wg-sidebar .wg-logout-button:hover { color: #b42335; background: #fff0f2; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar { width: 72px; flex-basis: 72px; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar .wg-brand { flex-direction: column; justify-content: center; padding: 7px 0; gap: 4px; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar .wg-collapse-button { position: static; transform: none; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar .wg-nav-item { padding: 5px 0; justify-content: center; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar .wg-user-mini { justify-content: center; padding: 5px 0; }
+@media(max-width:760px) {
+ .wg-layout .wg-sidebar { width: 66px; flex-basis: 66px; }
+ .wg-layout .wg-sidebar .wg-brand { justify-content: center; padding: 7px 0; }
+ .wg-layout .wg-sidebar .wg-nav-item { padding: 5px 0; justify-content: center; }
+ .wg-layout .wg-sidebar .wg-sidebar-footer { padding: 8px; }
+ .wg-layout .wg-sidebar .wg-user-mini { justify-content: center; padding: 5px 0; }
+}
+@media(prefers-reduced-motion:reduce) { .wg-layout .wg-sidebar, .wg-layout .wg-sidebar .wg-nav-item { transition: none; } }
+
+/* Command navigation: restrained depth, motion and keyboard search. */
+.wg-layout .wg-sidebar { background: radial-gradient(ellipse at 0 0,#eaf3ff 0,transparent 230px),linear-gradient(180deg,#fff,#f6f9fd); }
+.wg-layout .wg-sidebar .wg-brand { min-height:72px; }
+.wg-layout .wg-sidebar .wg-command-search { display:flex; align-items:center; gap:8px; margin:8px 12px 5px; padding:8px 9px; border:1px solid #d9e4f2; border-radius:10px; background:#fff; color:#6883a6; flex-shrink:0; transition:box-shadow .2s,border-color .2s; }
+.wg-command-search:focus-within { border-color:#4388ff!important; box-shadow:0 0 0 3px #1764ff18; }
+.wg-command-search input { width:100%; min-width:0; border:0; outline:none; background:transparent; color:#183653; font:inherit; font-size:12px; padding:0; box-shadow:none; }
+.wg-command-search kbd { white-space:nowrap; font-size:9px; border:1px solid #dce5f0; border-radius:4px; padding:2px 4px; background:#f5f8fc; }
+.wg-command-search button { border:0; background:transparent; color:#526b87; cursor:pointer; padding:0 3px; }
+.wg-layout .wg-sidebar .wg-command-group { display:flex; align-items:center; justify-content:space-between; width:100%; border:0; background:transparent; color:#6c819e; font:inherit; font-size:10px; font-weight:750; letter-spacing:.09em; padding:10px 10px 5px; cursor:pointer; }
+.wg-layout .wg-sidebar .wg-command-group:hover { color:#1764ef; }
+.wg-layout .wg-sidebar .wg-nav-item { min-height:34px; transition:background .2s, color .2s, box-shadow .2s, transform .2s; }
+.wg-layout .wg-sidebar .wg-nav-item:hover { transform:translateX(2px); box-shadow:0 2px 8px #1457c70d; }
+.wg-layout .wg-sidebar .wg-nav-item.active { background:linear-gradient(110deg,#dceaff,#edf5ff); box-shadow:0 3px 10px #1764ff15,inset 0 1px 0 #fff; }
+.wg-layout .wg-sidebar .wg-nav-item.active::before { background:linear-gradient(#36b7ff,#1759ed); box-shadow:0 0 7px #1764ff60; }
+.wg-layout .wg-sidebar .wg-nav-icon { transition:transform .2s; }
+.wg-layout .wg-sidebar .wg-nav-item:hover .wg-nav-icon { transform:scale(1.09); }
+.wg-layout .wg-sidebar .wg-production-section-toggle { background:linear-gradient(110deg,#e3edff,#f4f8ff); }
+.wg-layout .wg-sidebar .wg-user-mini { background:linear-gradient(120deg,#fff,#edf4ff); box-shadow:0 3px 12px #1836530b; }
+.wg-nav-empty { padding:20px 10px; font-size:12px; color:#64748b; text-align:center; }
+.wg-layout.wg-sidebar-collapsed .wg-command-search { display:none; }
+.wg-layout.wg-sidebar-collapsed .wg-command-group span:first-child { display:none; }
+.wg-layout.wg-sidebar-collapsed .wg-command-group { justify-content:center; }
+@media(max-width:760px) { .wg-layout .wg-command-search { display:none; } .wg-layout .wg-command-group span:first-child { display:none; } .wg-layout .wg-sidebar .wg-command-group { justify-content:center; } }
+@media(prefers-reduced-motion:reduce) { .wg-layout .wg-sidebar *, .wg-layout .wg-sidebar *::before { transition:none!important; animation:none!important; } }
+
+/* Approved floating enterprise navigation. */
+.wg-layout .wg-sidebar { margin: 10px 0 10px 10px; top:10px; height:calc(100dvh - 20px); min-height:0; width:278px; flex:0 0 278px; border:1px solid #dce6f5; border-radius:18px; background:#fff; box-shadow:0 8px 30px #193c7010; }
+.wg-layout .wg-sidebar .wg-brand { min-height:62px; border:0; padding:10px 11px; gap:8px; }
+.wg-layout .wg-sidebar .wg-brand-mark { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; color:white; background:#175bea; border-radius:10px; }
+.wg-layout .wg-sidebar .wg-brand-copy strong { font-size:15px; letter-spacing:-.4px; }
+.wg-layout .wg-sidebar .wg-brand-copy small { font-size:7px; letter-spacing:0; }
+.wg-layout .wg-sidebar .wg-collapse-button { color:#7087a5; background:transparent; border:0; box-shadow:none; }
+.wg-layout .wg-sidebar .wg-command-search { margin:0 9px 8px; padding:7px; background:#f5f8fd; gap:5px; border-radius:8px; }
+.wg-layout .wg-sidebar .wg-navigation { padding:0 8px 10px; }
+.wg-layout .wg-sidebar .wg-command-group { min-height:32px; margin:7px 0 3px; padding:7px 8px; font-size:9px; letter-spacing:.025em; }
+.wg-layout .wg-sidebar .wg-production-section-toggle { min-height:36px; background:#eef4ff; border:0; margin:8px 0 4px; padding:9px 8px; letter-spacing:0; }
+.wg-layout .wg-sidebar .wg-nav-item { min-height:34px; margin:1px 0; padding:3px 5px; gap:8px; border:0; border-radius:8px; }
+.wg-layout .wg-sidebar .wg-nav-icon { width:27px; height:27px; flex:0 0 27px; border-radius:8px; background:#f3f7fc; color:#557ba9; }
+.wg-layout .wg-sidebar .wg-nav-icon svg { width:16px; height:16px; }
+.wg-layout .wg-sidebar .wg-nav-item.active { background:#e6efff; color:#1457d1; box-shadow:none; }
+.wg-layout .wg-sidebar .wg-nav-item.active .wg-nav-icon { background:#1764ed; color:white; box-shadow:0 3px 8px #1764ed25; }
+.wg-layout .wg-sidebar .wg-nav-item.active::before { left:auto; right:3px; top:8px; bottom:8px; width:3px; background:#1764ff; box-shadow:none; }
+.wg-layout .wg-sidebar .wg-nav-active-dot { display:none; }
+.wg-layout .wg-sidebar .wg-sidebar-footer { margin:0 8px; padding:9px 0 7px; border-top:1px solid #e1eaf5; border-radius:0 0 16px 16px; }
+.wg-layout .wg-sidebar .wg-user-mini { background:#f0f5fc; border:0; box-shadow:none; border-radius:10px; }
+.wg-layout .wg-sidebar .wg-avatar { background:#d9e8ff; color:#1764ef; border-radius:8px; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar { width:68px; flex-basis:68px; }
+.wg-layout.wg-sidebar-collapsed .wg-sidebar .wg-nav-item { padding:3px 0; }
+@media(max-width:760px) { .wg-layout .wg-sidebar { width:66px; flex-basis:66px; margin:5px 0 5px 5px; top:5px; height:calc(100dvh - 10px); } .wg-layout .wg-sidebar .wg-nav-item { padding:3px 0; } }

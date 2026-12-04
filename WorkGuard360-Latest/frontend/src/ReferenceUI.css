@@ -1,0 +1,208 @@
+/* Reference dashboard: loaded last, scoped to application shell. */
+.wg-layout.wg-reference{background:radial-gradient(ellipse at 80% 5%,#e1eaff,transparent 55%),#edf4fc;color:#101d49;font-family:Inter,'Segoe UI',sans-serif}
+.wg-reference .wg-sidebar{background:linear-gradient(145deg,#ffffffed,#edf5ff)!important;border:1px solid white!important;box-shadow:0 8px 24px #729bd52b!important;border-radius:20px!important;width:272px;flex-basis:272px}
+.wg-reference .wg-sidebar .wg-brand{min-height:76px;padding:12px;gap:10px}.wg-reference .wg-sidebar .wg-brand-mark{width:44px;height:44px;flex-basis:44px;border-radius:13px;background:linear-gradient(150deg,#00d9ff,#0064ff 55%,#003bdc)!important;box-shadow:0 5px 14px #009fff60,inset 0 1px 2px white}.wg-reference .wg-brand-copy strong{font-size:19px!important;color:#0b1947}.wg-reference .wg-brand-copy small{font-size:8px!important;color:#304e88}.wg-reference .wg-sidebar .wg-command-search{background:#ffffffc9!important;border:1px solid #b9d4ff!important;min-height:40px;box-shadow:0 4px 8px #4489f015}.wg-reference .wg-sidebar .wg-command-group,.wg-reference .wg-sidebar .wg-production-section-toggle{background:transparent!important;color:#173b80!important;font-size:11px!important;font-weight:750;border-top:1px solid #d5e4fa!important}.wg-reference .wg-sidebar .wg-nav-item{min-height:33px;color:#101d49!important;font-size:13px!important;font-weight:600}.wg-reference .wg-sidebar .wg-nav-icon{color:#155dd9!important;background:#e7f0ff!important}.wg-reference .wg-sidebar .wg-nav-item:hover,.wg-reference .wg-sidebar .wg-nav-item.active{background:linear-gradient(115deg,#00bdf4,#0867ff 65%,#7062ef)!important;color:white!important;box-shadow:0 5px 12px #247cff40!important}.wg-reference .wg-sidebar .wg-nav-item:hover .wg-nav-icon,.wg-reference .wg-sidebar .wg-nav-item.active .wg-nav-icon{color:white!important;background:#ffffff20!important}.wg-reference .wg-sidebar .wg-nav-item.active::before{display:none}.wg-reference .wg-sidebar .wg-user-mini{background:linear-gradient(120deg,#fff,#dcecff)!important;color:#101d49!important;border:1px solid white!important;box-shadow:0 4px 10px #5992d52b!important}.wg-reference .wg-user-mini strong,.wg-reference .wg-user-mini small{color:#101d49!important}.wg-reference .wg-sidebar .wg-avatar,.ref-profile{background:linear-gradient(140deg,#39caff,#0658ed)!important;color:white!important;border-radius:50%!important}
+.wg-reference .wg-topbar{height:70px!important;background:linear-gradient(110deg,#f8fbff,#e7efff)!important;border-bottom:1px solid white!important;box-shadow:0 4px 20px #86a8e018;display:flex;justify-content:space-between;padding:0 24px!important}.wg-reference .wg-topbar-left,.ref-crumb{display:flex;align-items:center;gap:15px;min-width:0}.ref-crumb{font-size:13px;color:#203c79}.ref-crumb button,.ref-profile,.ref-search{display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #c4d9ff;background:#f7faff;color:#0865f8;border-radius:13px;padding:9px;cursor:pointer}.ref-profile{width:38px;height:38px;font-weight:800}.ref-search{min-width:250px;justify-content:flex-start;color:#254476;font-size:13px}.ref-search kbd{margin-left:auto;background:#e1edff;padding:4px;border-radius:5px}.wg-reference-dashboard .wg-page-content{padding:18px 22px 24px!important;max-width:none}.wg-reference-dashboard .wg-page-heading{position:relative;min-height:112px;margin:0 0 14px!important;padding:6px 20px;border-left:6px solid #1678ff;background:url('./factory-header.png') right center/auto 100% no-repeat;border-radius:5px}.wg-reference-dashboard .wg-page-heading h1{font-size:38px!important;color:#0c1748!important;margin:4px 0!important}.wg-reference-dashboard .wg-page-heading p{font-size:14px!important;color:#254476!important}.wg-reference-dashboard .wg-eyebrow{font-size:12px;color:#005bff}
+.ref-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:150px;padding:22px 36px;border:2px solid #a8f6ff;border-radius:24px;background:radial-gradient(ellipse at 85% 85%,#7650f0,transparent 42%),linear-gradient(120deg,#009af5,#0063df 55%,#2843bb);box-shadow:0 0 0 5px #ffffffb0,inset 0 0 18px #64efff,0 9px 24px #4784e145;color:white}.ref-hero>div:first-of-type{z-index:1}.ref-hero small{font-size:12px;letter-spacing:.12em;font-weight:750;color:white}.ref-hero h2{font-size:clamp(20px,2.1vw,32px);margin:7px 0;color:white!important;letter-spacing:-.03em}.ref-hero p{margin:0;color:white!important;font-size:15px}.ref-wave{position:absolute;inset:0;width:100%;height:100%;z-index:-1;filter:drop-shadow(0 0 8px cyan);animation:ref-glow 5s ease-in-out infinite alternate}.ref-orbit{display:grid;place-items:center;flex:none;width:124px;height:124px;border-radius:50%;background:conic-gradient(#f6c2ff,#fff,#00f5ff,#0066ff,#f6c2ff);box-shadow:0 0 25px #6af4ff80;padding:9px}.ref-orbit strong{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(145deg,#0075df,#233da9);font-size:44px;color:white}.ref-kpis,.ref-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:14px}.ref-tile{--accent:#087bff;--tint:#c4e7ff;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-start;gap:13px;min-width:0;min-height:112px;padding:15px;border:1px solid white;border-radius:18px;background:linear-gradient(145deg,#fff,#f2f6ff);box-shadow:0 0 0 1px #c6dcff,0 8px 18px #729bd526;color:#101d49;text-align:left;transition:transform .2s,box-shadow .2s}.ref-tile::after{content:'';position:absolute;z-index:-1;bottom:-32px;left:-12%;width:125%;height:65px;border-radius:45% 65% 0 0;background:linear-gradient(120deg,transparent,var(--tint));transform:rotate(-5deg)}.ref-green{--accent:#00b956;--tint:#a9f2d9}.ref-amber{--accent:#ff8a00;--tint:#ffe0b5}.ref-violet{--accent:#803cff;--tint:#ddc8ff}.ref-icon{display:grid;place-items:center;flex:0 0 52px;height:52px;border-radius:18px;background:linear-gradient(145deg,#fff,var(--tint));color:var(--accent);box-shadow:0 6px 14px color-mix(in srgb,var(--accent) 18%,transparent)}.ref-tile h3{font-size:13px;margin:3px 0 5px;color:#101d49!important}.ref-tile strong{font-size:32px;line-height:1.1;color:#101d49}.ref-tile p,.ref-section-heading p{font-size:12px;margin:4px 0;color:#304b7e!important}.ref-percent{margin-left:auto;align-self:center;background:var(--tint);color:#16385d;border-radius:20px;padding:4px 8px;font-size:11px;font-weight:700}.ref-section-heading{display:flex;align-items:center;gap:10px;margin:17px 0 10px;color:#0079ff}.ref-section-heading h2{font-size:18px;color:#101d49!important;margin:0}.ref-section-heading button{margin-left:auto;border:1px solid #c3d9ff;border-radius:12px;padding:8px 13px;background:#f7faff;color:#005dff;font-weight:650;cursor:pointer}.ref-people{display:grid;grid-template-columns:1.8fr 1fr;gap:18px}.ref-distribution,.ref-donut-card{background:linear-gradient(145deg,#fff,#edf6ff);border:1px solid #c4d9ff;border-radius:18px;box-shadow:0 8px 20px #729bd52b,inset 0 0 0 2px #fff;padding:15px 20px;min-width:0}.ref-distribution .ref-section-heading{margin:0 0 16px}.ref-bar{height:19px;display:flex;border-radius:20px;overflow:hidden;background:#e2eaf5}.ref-legend{display:flex;gap:20px;margin-top:18px}.ref-legend>div,.ref-donut-list>div{display:flex;align-items:center;gap:8px;flex:1;font-size:12px;color:#101d49}.ref-legend b{margin-left:auto}.ref-legend i,.ref-donut-list i{width:12px;height:12px;flex:none;border-radius:50%}.ref-donut-card{display:flex;align-items:center;gap:20px}.ref-donut{width:120px;height:120px;flex:none;border-radius:50%;display:grid;place-items:center;padding:16px}.ref-donut>div{background:#f7fbff;border-radius:50%;width:100%;height:100%;display:grid;align-content:center;justify-items:center;color:#101d49}.ref-donut strong{font-size:30px}.ref-donut small{font-size:11px}.ref-donut-list{flex:1;display:grid;gap:12px}.ref-donut-list b:first-of-type{margin-left:auto}.ref-donut-list b:last-child{min-width:35px;text-align:right}.ref-quick{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}.ref-quick button{align-items:center;min-height:84px;cursor:pointer}.ref-quick h3{font-size:17px}.ref-quick button>svg{margin-left:auto;color:var(--accent);flex:none}.ref-quick button:hover{transform:translateY(-3px);box-shadow:0 0 0 1px #8abfff,0 12px 24px #729bd54a}.wg-reference button:focus-visible{outline:2px solid #006bff;outline-offset:3px}@keyframes ref-glow{to{opacity:.65}}@media(max-width:1250px){.ref-percent{display:none}.ref-donut-card{gap:10px;padding:12px}.ref-donut{width:95px;height:95px;padding:12px}.ref-search{min-width:0}.wg-reference-dashboard .wg-page-heading{background-size:auto 80%}}@media(max-width:1000px){.ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ref-people{grid-template-columns:1fr}.ref-search{display:none}.wg-reference-dashboard .wg-page-heading{background-image:none}}@media(max-width:760px){.wg-reference .wg-sidebar{width:66px!important;flex-basis:66px!important}.ref-quick{grid-template-columns:1fr}.ref-hero{padding:18px}.ref-orbit{width:76px;height:76px}.ref-orbit strong{font-size:28px}.ref-crumb span,.ref-crumb>svg{display:none}.ref-tile{padding:10px;gap:8px}.ref-icon{flex-basis:36px;height:36px}.ref-icon svg{width:22px}.ref-legend{gap:8px;flex-wrap:wrap}}.wg-reference.wg-sidebar-collapsed .wg-sidebar{width:68px!important;flex-basis:68px!important}@media(prefers-reduced-motion:reduce){.ref-wave{animation:none}.ref-tile{transition:none}}
+
+/* Notification-only top bar */
+.wg-reference .wg-topbar.wg-topbar-crystal { justify-content: flex-start !important; }
+/* =========================================
+   COMPACT SIDEBAR BRAND & SEARCH
+   ========================================= */
+
+/* Brand container */
+.wg-reference:not(.wg-sidebar-collapsed)
+.wg-sidebar .wg-brand {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 48px !important;
+  height: auto !important;
+  padding: 7px 8px !important;
+  margin: 0 !important;
+  gap: 8px !important;
+}
+
+/* Compact brand logo */
+.wg-reference:not(.wg-sidebar-collapsed)
+.wg-sidebar .wg-brand-mark {
+  width: 32px !important;
+  height: 32px !important;
+  flex: 0 0 32px !important;
+  border-radius: 9px !important;
+  box-shadow: 0 3px 8px #0064ff35 !important;
+}
+
+.wg-reference .wg-brand-mark svg {
+  width: 18px !important;
+  height: 18px !important;
+}
+
+/* Brand text */
+.wg-reference .wg-brand-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px !important;
+}
+
+.wg-reference .wg-brand-copy strong {
+  font-size: 16px !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+  margin: 0 !important;
+}
+
+.wg-reference .wg-brand-copy small {
+  font-size: 6.8px !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0 !important;
+  margin: 0 !important;
+  white-space: nowrap;
+}
+
+/* Collapse button */
+.wg-reference:not(.wg-sidebar-collapsed)
+.wg-sidebar .wg-collapse-button {
+  width: 25px !important;
+  height: 28px !important;
+  min-width: 25px !important;
+  flex: 0 0 25px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: #64748b !important;
+  box-shadow: none !important;
+  transition: background 150ms ease;
+}
+
+.wg-reference .wg-collapse-button:hover {
+  background: #e7efff !important;
+  color: #1764ef !important;
+}
+
+/* Slim search bar */
+.wg-reference:not(.wg-sidebar-collapsed)
+.wg-sidebar .wg-command-search {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 8px !important;
+  margin: 3px 8px 7px !important;
+  gap: 6px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.wg-reference .wg-command-search input {
+  height: 100% !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  font-size: 11px !important;
+  background: transparent !important;
+  color: #172b4d !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.wg-reference .wg-command-search > svg {
+  width: 13px !important;
+  height: 13px !important;
+  flex-shrink: 0;
+}
+
+.wg-reference .wg-command-search kbd {
+  font-size: 8px !important;
+  padding: 2px 4px !important;
+  border-radius: 4px !important;
+  white-space: nowrap;
+}
+
+.wg-reference .wg-command-search:focus-within {
+  border-color: #1764ef !important;
+  box-shadow: 0 0 0 2px #1764ef15 !important;
+}
+/* =========================================
+   QUICK ACCESS — PREMIUM HOVER FIX
+   ========================================= */
+
+.wg-reference .ref-quick button.ref-tile {
+  background: linear-gradient(
+    145deg, #ffffff, #f2f6ff
+  ) !important;
+
+  color: #101d49 !important;
+
+  transition:
+    background 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+/* Light and readable hover effect */
+.wg-reference .ref-quick button.ref-tile:hover {
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    color-mix(in srgb, var(--tint) 30%, white)
+  ) !important;
+
+  color: #101d49 !important;
+  border-color: var(--accent) !important;
+
+  transform: translateY(-3px);
+
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 8px 20px
+    color-mix(in srgb, var(--accent) 18%, transparent)
+    !important;
+}
+
+/* Maintain readable heading */
+.wg-reference .ref-quick button.ref-tile h3 {
+  color: #101d49 !important;
+  -webkit-text-fill-color: #101d49 !important;
+}
+
+/* Maintain readable description */
+.wg-reference .ref-quick button.ref-tile p {
+  color: #304b7e !important;
+  -webkit-text-fill-color: #304b7e !important;
+}
+
+/* Preserve original wave */
+.wg-reference .ref-quick button.ref-tile::after {
+  background: linear-gradient(
+    120deg, transparent, var(--tint)
+  ) !important;
+
+  opacity: 1 !important;
+}
+
+/* Interactive arrow */
+.wg-reference .ref-quick button.ref-tile > svg {
+  color: var(--accent) !important;
+  transition: transform 180ms ease;
+}
+
+.wg-reference .ref-quick button.ref-tile:hover > svg {
+  transform: translateX(4px);
+}
+
+/* Click feedback */
+.wg-reference .ref-quick button.ref-tile:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-reference .ref-quick button.ref-tile,
+  .wg-reference .ref-quick button.ref-tile > svg {
+    transition: none !important;
+    transform: none !important;
+  }
+}

@@ -59,6 +59,7 @@ interface HolidayResponse {
 interface LeaveManagementProps {
   employees: Employee[];
   user: LoggedInUser;
+  onClose?: () => void;
 }
 
 const initialForm = {
@@ -76,8 +77,9 @@ const leaveLabels: Record<LeaveType, string> = {
   other: "Other Leave",
 };
 
-function LeaveManagement({ employees, user }: LeaveManagementProps) {
+function LeaveManagement({ employees, user, onClose }: LeaveManagementProps) {
   const isAdmin = user.role === "admin";
+  const [applyOpen, setApplyOpen] = useState(false);
   const [leaves, setLeaves] = useState<LeaveRecord[]>([]);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [balanceError, setBalanceError] = useState("");
@@ -337,6 +339,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
         employee_id: isAdmin ? "" : (user.employeeId ?? ""),
       });
       setDates([]);
+      setApplyOpen(false);
       setSuccess(data.message || "Leave request submitted successfully.");
       await fetchLeaves();
     } catch (err) {
@@ -409,7 +412,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
   }
 
   return (
-    <section className="leave-management-section wg-pto">
+    <section className="leave-management-section wg-pto wg-pto-premium">
       <div className="leave-heading wg-pto-flat-header">
         <div className="wg-pto-flat-identity">
           <div className="wg-pto-flat-icon">
@@ -431,7 +434,7 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
           </div>
       
           <div className="wg-pto-flat-copy">
-            <h2>Paid Time Off</h2>
+            <h2>PTO / Leave</h2>
       
             <p>
               {isAdmin
@@ -441,6 +444,8 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
           </div>
         </div>
       
+        <div className="pto-header-actions">
+        {!isAdmin && <button type="button" className="pto-apply-top" aria-expanded={applyOpen} onClick={()=>{setActiveLeaveTab("requests");setApplyOpen(v=>!v);}}>{applyOpen ? "Cancel application" : "+ Apply for Leave"}</button>}
         <button
           type="button"
           className={`wg-pto-flat-refresh ${
@@ -472,6 +477,8 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
             {loading ? "Refreshing..." : "Refresh"}
           </span>
         </button>
+        {onClose && <button type="button" className="pto-close" aria-label="Close PTO" onClick={onClose}>×</button>}
+        </div>
       </div>
       <div className="leave-section-tabs" role="tablist" aria-label="Leave management sections">
         <button type="button" role="tab" aria-selected={activeLeaveTab === "requests"} className={activeLeaveTab === "requests" ? "active" : ""} onClick={() => setActiveLeaveTab("requests")}>Leave Requests</button>
@@ -481,8 +488,8 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
       {activeLeaveTab === "requests" && <>
       <div className="leave-stat-grid">
         <div className="leave-stat-card">
-          <span>Total Requests</span>
-          <strong>{stats.total}</strong>
+          <span>{isAdmin ? "Total Requests" : "My Leave Balance"}</span>
+          <strong>{isAdmin ? stats.total : balanceLoading || balanceError || !dashboardBalances.length ? "—" : `${dashboardBalances.reduce((n,b)=>n+Number(b.remaining_days),0)} days`}</strong>
         </div>
         <div className="leave-stat-card pending">
           <span>Pending</span>
@@ -503,9 +510,9 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
 
       <div
         className={`leave-content-grid ${isAdmin ? "admin-leave-layout" : ""}`}
-        style={isAdmin ? { gridTemplateColumns: "minmax(0, 1fr)" } : undefined}
+        style={{ gridTemplateColumns: "minmax(0, 1fr)" }}
       >
-        {!isAdmin && (
+        {!isAdmin && applyOpen && (
         <form className="leave-form-card" onSubmit={submitLeave}>
           <h3>Apply for Leave</h3>
 
@@ -671,37 +678,15 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
               </p>
             </div>
           ) : (
-            <div className="leave-request-list">
+            <div className="leave-request-list"><div className="pto-request-row pto-table-head"><span>Leave type{isAdmin ? " / Employee" : ""}</span><span>Dates</span><span>Duration</span><span>Status</span></div>
               {filteredLeaves.map((leave) => (
                 <article className={`leave-request-item wg-pto-${leave.status}`} key={leave.id}>
-                  <div className="leave-request-topline">
-                    <div>
-                      <strong>
-                        {leave.first_name} {leave.last_name ?? ""}
-                      </strong>
-                      <small>
-                        {leave.employee_code}
-                        {leave.department ? ` · ${leave.department}` : ""}
-                      </small>
-                    </div>
-
-                    <span className={`leave-status-badge ${leave.status}`}>
-                      {leave.status}
-                    </span>
+                  <div className="pto-request-row">
+                    <div><strong>{leaveLabels[leave.leave_type]}</strong>{isAdmin && <small>{leave.first_name} {leave.last_name ?? ""} · {leave.employee_code}</small>}</div>
+                    <span>{displayDate(leave.start_date)}{leave.start_date !== leave.end_date ? ` – ${displayDate(leave.end_date)}` : ""}</span>
+                    <span>{holidayReady ? `${countLeaveDays(leave.start_date,leave.end_date)} day(s)` : "—"}</span>
+                    <span className={`leave-status-badge ${leave.status}`}>{leave.status}</span>
                   </div>
-
-                  <div className="leave-request-details">
-                    <span>
-                      <b>Type:</b> {leaveLabels[leave.leave_type]}
-                    </span>
-                    <span>
-                      <b>From:</b> {displayDate(leave.start_date)}
-                    </span>
-                    <span>
-                      <b>To:</b> {displayDate(leave.end_date)}
-                    </span>
-                  </div>
-
                   <p className="leave-reason-text">
                     <b>Reason:</b> {leave.reason}
                   </p>
@@ -763,15 +748,14 @@ function LeaveManagement({ employees, user }: LeaveManagementProps) {
         const ready = !!balanceEmployeeId && !balanceLoading && !balanceError && dashboardBalances.length > 0;
         const totals = dashboardBalances.reduce((a, r) => ({ allocated: a.allocated + Number(r.total_days), used: a.used + Number(r.used_days), remaining: a.remaining + Number(r.remaining_days) }), { allocated: 0, used: 0, remaining: 0 });
         const history = leaves.filter(r => r.employee_id === balanceEmployeeId && r.start_date.slice(0, 4) <= String(balanceDashboardYear) && r.end_date.slice(0, 4) >= String(balanceDashboardYear));
-        return <section className="li-dashboard">
-          <header className="li-head"><div><small>TIME OFF / ANNUAL OVERVIEW</small><h3>Leave Intelligence</h3><p>Track your allowance, utilization and request activity.</p></div><div className="li-controls">
+        return <section className="lh-simple">
+          <header className="lh-head"><div><h3>Leave History</h3><p>Annual leave balance and requests</p></div><div className="lh-controls">
             {isAdmin && <select aria-label="Employee" value={balanceEmployeeId} onChange={e => setBalanceEmployeeId(e.target.value)}><option value="">Select employee</option>{employees.map(e => <option key={e.id} value={e.id}>{e.employee_code} · {e.first_name}</option>)}</select>}
-            <button type="button" aria-label="Previous year" disabled={balanceDashboardYear <= 2000} onClick={() => setBalanceDashboardYear(y => y-1)}>‹</button><strong>{balanceDashboardYear}</strong><button type="button" aria-label="Next year" disabled={balanceDashboardYear >= 2100} onClick={() => setBalanceDashboardYear(y => y+1)}>›</button>
+            <select aria-label="Leave year" value={balanceDashboardYear} onChange={e => setBalanceDashboardYear(Number(e.target.value))}>{Array.from({length:101},(_,i)=>2000+i).reverse().map(y=><option key={y} value={y}>{y}</option>)}</select>
           </div></header>
-          <div className="li-metrics">{([['Allocated', totals.allocated], ['Used', totals.used], ['Remaining', totals.remaining]] as const).map(([label,value],i) => <div className={'li-metric li-tone-'+i} key={label}><span>{label}</span><strong>{ready ? value : '—'} <small>days</small></strong><small>{['Annual allowance','Approved leave','Available allowance'][i]}</small></div>)}</div>
-          <div className="li-columns"><section className="li-panel"><h4>Leave allowance by type</h4><p>Approved usage against annual allocation</p>
-          {!balanceEmployeeId ? <div className="li-empty">Select an employee to view allowances.</div> : balanceLoading ? <div className="li-empty" role="status">Loading allowances…</div> : balanceError ? <div className="li-empty" role="alert">{balanceError}<button type="button" onClick={() => void fetchDashboardBalances()}>Retry</button></div> : !ready ? <div className="li-empty"><span className="li-empty-icon" aria-hidden="true">▤</span><strong>Allowance not configured</strong><p>{isAdmin ? 'Configure leave balances for this employee and year.' : 'Contact your administrator to configure your annual leave allowance.'}</p></div> : dashboardBalances.map(r => <div className="li-allowance" key={r.id}><div><strong>{leaveLabels[r.leave_type]}</strong><span>{Number(r.remaining_days)} days remaining</span></div><progress aria-label={leaveLabels[r.leave_type]+' used'} max={Math.max(1,Number(r.total_days))} value={Math.min(Number(r.used_days),Math.max(1,Number(r.total_days)))}/><small>{Number(r.used_days)} used / {Number(r.total_days)} allocated</small></div>)}
-          </section><section className="li-panel"><h4>Request activity</h4><p>Requests overlapping {balanceDashboardYear}</p><div className="li-statuses">{(['pending','approved','rejected'] as const).map(status => <div key={status}><span className={'leave-status-badge '+status}>{status}</span><strong>{balanceEmployeeId && !loading && !error ? history.filter(r=>r.status===status).length : '—'}</strong></div>)}</div><div className="li-timeline">{!balanceEmployeeId ? <div className="li-empty">Select an employee.</div> : loading ? <div className="li-empty">Loading requests…</div> : error ? <div className="li-empty">{error}</div> : history.length === 0 ? <div className="li-empty">No requests for this year.</div> : history.map(r => <article key={r.id}><div><strong>{leaveLabels[r.leave_type]}</strong><small>{displayDate(r.start_date)}{r.start_date!==r.end_date ? ' – '+displayDate(r.end_date) : ''}</small></div><span className={'leave-status-badge '+r.status}>{r.status}</span></article>)}</div><button className="li-link" type="button" onClick={() => setActiveLeaveTab('requests')}>View leave requests →</button></section></div>
+          <div className="lh-totals">{([['Allocated',totals.allocated],['Used',totals.used],['Remaining',totals.remaining]] as const).map(([label,value])=><div key={label}><span>{label}</span><strong>{ready?value:'—'} <small>days</small></strong></div>)}</div>
+          {!balanceEmployeeId ? <p className="lh-note">Select an employee.</p> : balanceLoading ? <p className="lh-note" role="status">Loading leave balance…</p> : balanceError ? <p className="lh-note" role="alert">{balanceError} <button type="button" onClick={()=>void fetchDashboardBalances()}>Retry</button></p> : !ready ? <p className="lh-note">Leave allowance not configured for {balanceDashboardYear}.</p> : <div className="leave-balance-table-wrap"><table className="leave-balance-table"><thead><tr><th>Leave type</th><th>Allocated</th><th>Used</th><th>Remaining</th></tr></thead><tbody>{dashboardBalances.map(r=><tr key={r.id}><td>{leaveLabels[r.leave_type]}</td><td>{Number(r.total_days)}</td><td>{Number(r.used_days)}</td><td><strong>{Number(r.remaining_days)}</strong></td></tr>)}</tbody></table></div>}
+          <div className="lh-history"><h4>Requests</h4>{!balanceEmployeeId ? <p>Select an employee.</p> : loading ? <p>Loading requests…</p> : error ? <p role="alert">{error}</p> : !history.length ? <p>No requests for this year.</p> : <div className="leave-balance-table-wrap"><table className="leave-balance-table"><thead><tr><th>Leave type</th><th>Date</th><th>Status</th></tr></thead><tbody>{history.map(r=><tr key={r.id}><td>{leaveLabels[r.leave_type]}</td><td>{displayDate(r.start_date)}{r.start_date!==r.end_date?' – '+displayDate(r.end_date):''}</td><td><span className={'leave-status-badge '+r.status}>{r.status}</span></td></tr>)}</tbody></table></div>}</div>
         </section>;
       })()}
     </section>

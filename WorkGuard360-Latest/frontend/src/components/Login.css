@@ -1,0 +1,2089 @@
+
+/* ==========================================
+   WORKGUARD 360
+   CRYSTAL NEXUS LOGIN EXPERIENCE
+   ========================================== */
+
+.wgn-page {
+  --accent: #245cff;
+  --accent-dark: #163ed4;
+  --ink: #14294d;
+  --muted: #60799e;
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 32px clamp(24px, 5vw, 85px);
+  background:
+    radial-gradient(
+      circle at var(--pointer-x, 20%) var(--pointer-y, 15%),
+      #ffffff 0%,
+      transparent 42%
+    ),
+    linear-gradient(135deg, #f7faff, #e7effd 55%, #d5e4fc);
+  color: var(--ink);
+  color-scheme: light;
+  font-family: inherit;
+}
+
+.wgn-page *,
+.wgn-page *::before,
+.wgn-page *::after {
+  box-sizing: border-box;
+}
+
+.wgn-page h1,
+.wgn-page h2,
+.wgn-page h3 {
+  color: #14294d !important;
+  -webkit-text-fill-color: currentColor !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+.wgn-page button,
+.wgn-page input {
+  font-family: inherit;
+}
+
+.wgn-page button {
+  cursor: pointer;
+}
+
+.wgn-page button:disabled {
+  cursor: wait;
+}
+
+.wgn-page button:focus-visible {
+  outline: 3px solid #4585ff;
+  outline-offset: 4px;
+}
+
+.wgn-page svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* BACKGROUND */
+
+.wgn-background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.wgn-grid-pattern {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(#7299d510 1px, transparent 1px),
+    linear-gradient(90deg, #7299d510 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(transparent, #000);
+}
+
+.wgn-aura {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  animation: wgn-aura-drift 14s ease-in-out infinite alternate;
+}
+
+.wgn-aura-one {
+  width: 480px;
+  height: 480px;
+  top: -180px;
+  right: -100px;
+  background: #82adff40;
+}
+
+.wgn-aura-two {
+  width: 450px;
+  height: 450px;
+  bottom: -180px;
+  left: -120px;
+  background: #65c5ff30;
+  animation-delay: -6s;
+}
+
+/* HEADER */
+
+.wgn-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 1450px;
+  margin: 0 auto;
+}
+
+.wgn-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.wgn-brand-logo {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  border: 2px solid #ffffffb0;
+  background: linear-gradient(145deg, #75c1ff, #245cff 55%, #163ed4);
+  color: white;
+  box-shadow:
+    inset 0 0 0 1px #ffffff55,
+    inset 0 -4px 8px #143cb955,
+    0 4px 0 #1845c8,
+    0 9px 22px #245cff30;
+}
+
+.wgn-brand-logo svg {
+  width: 31px;
+  height: 31px;
+}
+
+.wgn-brand-name {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: #14294d;
+}
+
+.wgn-brand-name span {
+  color: #245cff;
+}
+
+.wgn-brand small {
+  display: block;
+  margin-top: 4px;
+  color: #60799e;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
+
+.wgn-portal-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #48658d;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+}
+
+.wgn-portal-status > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #12b981;
+  box-shadow: 0 0 0 5px #12b98118;
+  animation: wgn-pulse 2.5s infinite;
+}
+
+/* MAIN LAYOUT */
+
+.wgn-layout {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(35px, 7vw, 110px);
+  padding: 48px 0;
+  perspective: 1500px;
+}
+
+/* EXPERIENCE PANEL */
+
+.wgn-experience {
+  min-width: 0;
+  animation: wgn-enter 0.7s ease both;
+}
+
+.wgn-eyebrow {
+  color: #245cff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.5px;
+}
+
+.wgn-experience h1 {
+  font-size: clamp(38px, 4.4vw, 68px);
+  line-height: 1.05;
+  letter-spacing: -2.8px;
+  font-weight: 800;
+  margin: 19px 0 15px;
+}
+
+.wgn-experience h1 span {
+  display: block;
+  color: #245cff;
+  background: linear-gradient(110deg, #1645e8, #399dff);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.wgn-intro {
+  color: #60799e;
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 400px;
+  margin: 0;
+}
+
+/* INTERACTIVE ORBITAL SHIELD */
+
+.wgn-scene {
+  --orbit-size: clamp(250px, 29vw, 360px);
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: calc(var(--orbit-size) + 35px);
+  margin: 12px auto;
+  transform-style: preserve-3d;
+  transform:
+    rotateX(var(--rotate-x, 0deg))
+    rotateY(var(--rotate-y, 0deg));
+  transition: transform 0.22s ease-out;
+}
+
+.wgn-orbit {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.wgn-orbit-outer {
+  width: var(--orbit-size);
+  height: var(--orbit-size);
+  border: 1px dashed #85a9e9;
+  animation: wgn-spin 55s linear infinite;
+}
+
+.wgn-orbit-middle {
+  width: calc(var(--orbit-size) * 0.83);
+  height: calc(var(--orbit-size) * 0.83);
+  border: 2px solid #c1d6f8;
+  border-top-color: #245cff;
+  border-bottom-color: #58aaff;
+  animation: wgn-spin 14s linear infinite;
+}
+
+.wgn-orbit-inner {
+  width: calc(var(--orbit-size) * 0.66);
+  height: calc(var(--orbit-size) * 0.66);
+  border: 1px solid #8bb5ff;
+  box-shadow:
+    inset 0 0 28px #245cff12,
+    0 0 28px #245cff16;
+}
+
+.wgn-orbit-core {
+  width: calc(var(--orbit-size) * 0.48);
+  height: calc(var(--orbit-size) * 0.48);
+  background: radial-gradient(circle, #c4ddff80, transparent 75%);
+  border: 1px solid #ffffff90;
+}
+
+.wgn-platform {
+  position: absolute;
+  bottom: 20%;
+  width: 190px;
+  height: 55px;
+  background: radial-gradient(ellipse, #5c96ff60, transparent 70%);
+  filter: blur(12px);
+}
+
+.wgn-shield {
+  position: relative;
+  z-index: 2;
+  width: calc(var(--orbit-size) * 0.43);
+  filter: drop-shadow(0 20px 20px #245cff40);
+  animation: wgn-float 4.5s ease-in-out infinite;
+}
+
+.wgn-shield svg {
+  width: 100%;
+  height: auto;
+}
+
+/* ORBITAL BUTTONS */
+
+.wgn-page .wgn-satellite {
+  position: absolute;
+  z-index: 4;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #ffffff, #d9e8ff);
+  color: #245cff;
+  box-shadow:
+    inset 0 0 0 1px #b5cef5,
+    0 5px 0 #adc5ec,
+    0 10px 24px #245cff25;
+  transition:
+    background 0.25s,
+    color 0.25s,
+    scale 0.25s,
+    box-shadow 0.25s;
+}
+
+.wgn-satellite svg {
+  width: 27px;
+  height: 27px;
+}
+
+.wgn-page .wgn-satellite:hover,
+.wgn-page .wgn-satellite.selected {
+  background: linear-gradient(145deg, #70baff, #245cff);
+  color: white;
+  scale: 1.12;
+  box-shadow:
+    0 5px 0 #1644c8,
+    0 0 30px #245cff55;
+}
+
+.wgn-page .wgn-satellite:active {
+  scale: 0.96;
+}
+
+.wgn-top {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%)
+    translateY(calc(var(--orbit-size) * -0.42));
+}
+
+.wgn-bottom {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%)
+    translateY(calc(var(--orbit-size) * 0.42));
+}
+
+.wgn-left {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%)
+    translateX(calc(var(--orbit-size) * -0.42));
+}
+
+.wgn-right {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%)
+    translateX(calc(var(--orbit-size) * 0.42));
+}
+
+/* MODULE INFORMATION */
+
+.wgn-module-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 84px;
+  padding: 16px;
+  border: 1px solid #c1d5f7;
+  border-radius: 16px;
+  background: #ffffff85;
+  box-shadow: 0 6px 20px #245cff08;
+  backdrop-filter: blur(15px);
+}
+
+.wgn-module-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 13px;
+  background: #e4eeff;
+  color: #245cff;
+}
+
+.wgn-module-info strong {
+  color: #17345f;
+  font-size: 14px;
+}
+
+.wgn-module-info p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #60799e;
+  line-height: 1.5;
+}
+
+/* CRYSTAL LOGIN CARD */
+
+.wgn-card {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  max-width: 490px;
+  justify-self: center;
+  padding: clamp(24px, 3vw, 38px);
+  border: 2px solid white;
+  border-radius: 29px;
+  background:
+    radial-gradient(
+      circle at var(--pointer-x, 10%) var(--pointer-y, 0%),
+      #ffffff,
+      transparent 65%
+    ),
+    linear-gradient(145deg, #ffffff, #edf4ff 70%, #dce8ff);
+  box-shadow:
+    inset 0 0 0 1px #b9cef5,
+    inset 0 -7px 14px #c1d6ff55,
+    0 7px 0 #b2c8ed,
+    0 24px 55px #2454a525;
+  transform: none;
+  transition: box-shadow 0.22s ease-out;
+}
+
+/* ANIMATED ROLE SWITCH */
+
+.wgn-role-switch {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 5px;
+  border: 1px solid #c0d3f4;
+  border-radius: 14px;
+  background: #dfe9fa;
+}
+
+.wgn-role-indicator {
+  position: absolute;
+  z-index: -1;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc(50% - 5px);
+  border: 1px solid white;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #ffffff, #f0f5ff);
+  box-shadow: 0 3px 10px #245cff25;
+  transition: transform 0.4s cubic-bezier(.2, .8, .2, 1);
+}
+
+.wgn-role-switch.admin .wgn-role-indicator {
+  transform: translateX(100%);
+}
+
+.wgn-page .wgn-role-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 13px 5px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #60799e;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: none;
+  transition: color 0.2s;
+}
+
+.wgn-role-switch button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.wgn-page .wgn-role-switch button.active,
+.wgn-page .wgn-role-switch button:hover {
+  color: #245cff;
+  background: transparent;
+}
+
+/* IDENTITY */
+
+.wgn-identity {
+  width: 76px;
+  height: 76px;
+  margin: 31px auto 23px;
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 23px;
+  background: linear-gradient(145deg, #ffffff, #d4e4ff);
+  color: #245cff;
+  box-shadow:
+    inset 0 0 0 1px #b4cdf8,
+    0 5px 0 #aec6ee,
+    0 9px 24px #245cff20;
+  transition: background 0.3s, color 0.3s;
+}
+
+.wgn-identity svg {
+  width: 36px;
+  height: 36px;
+}
+
+.wgn-admin .wgn-identity {
+  background: linear-gradient(145deg, #71b9ff, #245cff);
+  color: white;
+}
+
+.wgn-heading {
+  text-align: center;
+  margin-bottom: 31px;
+  animation: wgn-enter 0.35s ease both;
+}
+
+.wgn-access-label {
+  color: #245cff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  margin-bottom: 10px;
+}
+
+.wgn-heading h2 {
+  font-size: clamp(26px, 2.6vw, 35px);
+  font-weight: 800;
+  letter-spacing: -1.3px;
+  margin: 0 0 9px;
+}
+
+.wgn-heading p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #60799e;
+}
+
+/* FLOATING LABEL INPUTS */
+
+.wgn-form {
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+}
+
+.wgn-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 59px;
+  border: 1px solid #b9cdef;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 3px 8px #245cff08;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.wgn-field:focus-within {
+  border-color: #397dff;
+  box-shadow:
+    0 0 0 4px #245cff12,
+    0 5px 18px #245cff14;
+}
+
+.wgn-field-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 45px;
+  color: #7395cb;
+  transition: color 0.2s;
+}
+
+.wgn-field:focus-within .wgn-field-icon {
+  color: #245cff;
+}
+
+.wgn-field-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.wgn-page .wgn-field input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 19px 12px 19px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #14294d;
+  -webkit-text-fill-color: #14294d;
+  outline: none;
+  box-shadow: none;
+  font-size: 14px;
+  caret-color: #245cff;
+}
+
+.wgn-page .wgn-field input:focus {
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.wgn-field input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px #ffffff inset;
+  -webkit-text-fill-color: #14294d;
+}
+
+.wgn-field label {
+  position: absolute;
+  left: 45px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  color: #6c82a4;
+  font-size: 13px;
+  pointer-events: none;
+  transition:
+    top 0.2s,
+    left 0.2s,
+    font-size 0.2s,
+    color 0.2s;
+}
+
+.wgn-field input:focus + label,
+.wgn-field input:not(:placeholder-shown) + label,
+.wgn-field input:-webkit-autofill + label {
+  top: 0;
+  left: 14px;
+  padding: 0 7px;
+  background: white;
+  border-radius: 4px;
+  color: #245cff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wgn-page .wgn-password-toggle {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  margin-right: 5px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #7894bf;
+  box-shadow: none;
+}
+
+.wgn-password-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.wgn-page .wgn-password-toggle:hover {
+  color: #245cff;
+  background: #edf3ff;
+}
+
+/* LOGIN LINKS */
+
+.wgn-links {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: -4px;
+}
+
+.wgn-page .wgn-links button {
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: #245cff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wgn-page .wgn-links button:hover {
+  background: transparent;
+  color: #1239bd;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* PREMIUM SIGN-IN BUTTON */
+
+.wgn-page .wgn-submit {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 57px;
+  margin-top: 4px;
+  padding: 15px 20px;
+  border: 1px solid #1b49de;
+  border-radius: 13px;
+  background:
+    linear-gradient(110deg, #1746e8, #438fff, #1746e8);
+  background-size: 200% 100%;
+  color: white;
+  font-size: 14px;
+  font-weight: 750;
+  box-shadow:
+    inset 0 1px 0 #ffffff60,
+    0 5px 0 #153bbd,
+    0 10px 23px #245cff30;
+  transition:
+    background-position 0.35s,
+    transform 0.2s,
+    box-shadow 0.25s;
+}
+
+.wgn-submit::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: -80%;
+  width: 50%;
+  transform: skewX(-25deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #ffffff40,
+    transparent
+  );
+  transition: left 0.65s ease;
+}
+
+.wgn-page .wgn-submit:hover:not(:disabled) {
+  background-position: 100% 0;
+  transform: translateY(-2px);
+  box-shadow:
+    0 7px 0 #153bbd,
+    0 12px 32px #245cff45;
+}
+
+.wgn-submit:hover::before {
+  left: 130%;
+}
+
+.wgn-page .wgn-submit:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 #153bbd,
+    0 3px 10px #245cff25;
+}
+
+.wgn-arrow {
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+  transition: transform 0.2s;
+}
+
+.wgn-submit:hover .wgn-arrow {
+  transform: translateX(4px);
+}
+
+.wgn-page .wgn-submit.loading {
+  background: linear-gradient(110deg, #1746e8, #438fff, #1746e8);
+  background-size: 200% 100%;
+  animation: wgn-loading 1.5s linear infinite;
+  opacity: 0.9;
+}
+
+.wgn-spinner {
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+  border: 2px solid #ffffff50;
+  border-top-color: white;
+  border-radius: 50%;
+  animation: wgn-spin 0.7s linear infinite;
+}
+
+/* STATUS MESSAGES */
+
+.wgn-caps {
+  margin-top: -12px;
+  color: #946200;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.wgn-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #f4b9c0;
+  border-radius: 10px;
+  background: #fff0f2;
+  color: #b91c35;
+  font-size: 12px;
+  line-height: 1.5;
+  animation: wgn-error-shake 0.35s ease;
+}
+
+.wgn-error > span {
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f9d2d9;
+  font-weight: 800;
+}
+
+/* PASSWORD RECOVERY */
+
+.wgn-recovery-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 20px;
+  margin-bottom: 25px;
+  border: 1px solid #c4d6f6;
+  border-radius: 15px;
+  background: #eaf2ff;
+  color: #245cff;
+}
+
+.wgn-recovery-notice strong {
+  font-size: 14px;
+  color: #183b7a;
+}
+
+.wgn-recovery-notice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #526e98;
+}
+
+/* SECURITY AND FOOTER */
+
+.wgn-security {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 30px;
+  color: #60799e;
+  font-size: 11px;
+}
+
+.wgn-security svg {
+  width: 16px;
+  height: 16px;
+  color: #6e94d1;
+}
+
+.wgn-footer {
+  width: 100%;
+  max-width: 1450px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  color: #60799e;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+/* ANIMATIONS */
+
+@keyframes wgn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes wgn-float {
+  0%, 100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+
+  50% {
+    transform: translateY(-13px) rotate(2deg);
+  }
+}
+
+@keyframes wgn-pulse {
+  50% {
+    box-shadow: 0 0 0 9px #12b98105;
+  }
+}
+
+@keyframes wgn-aura-drift {
+  to {
+    transform: translate(60px, 45px) scale(1.15);
+  }
+}
+
+@keyframes wgn-enter {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes wgn-card-enter {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes wgn-loading {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes wgn-error-shake {
+  25%, 75% {
+    translate: -4px 0;
+  }
+
+  50% {
+    translate: 4px 0;
+  }
+}
+
+/* RESPONSIVE TABLET */
+
+@media (max-width: 1000px) {
+  .wgn-page {
+    padding: 25px;
+  }
+
+  .wgn-layout {
+    gap: 35px;
+  }
+
+  .wgn-card {
+    padding: 25px;
+  }
+
+  .wgn-experience h1 {
+    font-size: 44px;
+  }
+
+  .wgn-scene {
+    --orbit-size: 270px;
+  }
+
+  .wgn-page .wgn-satellite {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+}
+
+/* RESPONSIVE MOBILE */
+
+@media (max-width: 760px) {
+  .wgn-page {
+    padding: 22px 18px;
+  }
+
+  .wgn-layout {
+    grid-template-columns: 1fr;
+    gap: 35px;
+    padding: 35px 0;
+    max-width: 490px;
+  }
+
+  .wgn-experience {
+    text-align: center;
+  }
+
+  .wgn-experience h1 {
+    font-size: 40px;
+    letter-spacing: -1.8px;
+  }
+
+  .wgn-intro {
+    margin: 0 auto;
+  }
+
+  .wgn-scene {
+    --orbit-size: 250px;
+  }
+
+  .wgn-module-info {
+    text-align: left;
+  }
+
+  .wgn-card {
+    padding: 26px 22px;
+  }
+
+  .wgn-portal-status {
+    display: none;
+  }
+
+  .wgn-brand-name {
+    font-size: 22px;
+  }
+
+  .wgn-brand-logo {
+    width: 45px;
+    height: 45px;
+  }
+
+  .wgn-footer {
+    justify-content: center;
+    flex-wrap: wrap;
+    font-size: 9px;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .wgn-page *,
+  .wgn-page *::before,
+  .wgn-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .wgn-card,
+  .wgn-scene {
+    transform: none !important;
+  }
+}
+
+/* Company branding and stable text rendering */
+.wgn-company-brand { width: 100%; margin: 0 0 16px; }
+.wgn-company-logo { display: block; width: min(100%, 440px); height: auto; object-fit: contain; }
+.wgn-page .wgn-card, .wgn-page .wgn-experience, .wgn-page .wgn-heading { transform: none !important; translate: none !important; filter: none !important; animation: none !important; opacity: 1; }
+.wgn-page .wgn-card:hover { box-shadow: inset 0 0 0 1px #94b7f7, inset 0 -7px 14px #c1d6ff55, 0 7px 0 #b2c8ed, 0 24px 55px #2454a535; }
+.wgn-page .wgn-module-info { backdrop-filter: none; background: #f7faff; }
+.wgn-page .wgn-submit:hover:not(:disabled), .wgn-page .wgn-submit:active:not(:disabled) { transform: none; }
+.wgn-page .wgn-error { animation: none; }
+.wgn-page .wgn-field label { transform: none; top: 20px; }
+.wgn-page .wgn-field input:focus + label, .wgn-page .wgn-field input:not(:placeholder-shown) + label, .wgn-page .wgn-field input:-webkit-autofill + label { top: -8px; }
+@media (max-width: 760px) { .wgn-company-logo { margin: 0 auto; } }
+.wgn-page .wgn-heading {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 8px;
+  background: transparent !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+.wgn-page .wgn-heading h2 {
+  width: 100%;
+  margin: 8px 0 !important;
+  color: #14284b !important;
+  white-space: normal;
+}
+
+.wgn-page .wgn-heading p {
+  width: 100%;
+  margin: 0 !important;
+  color: #617a9e !important;
+}
+
+.wgn-page .wgn-access-label {
+  width: 100%;
+  text-align: center;
+}
+
+.wgn-page .wgn-card,
+.wgn-page .wgn-card:hover {
+  transform: none !important;
+  filter: none !important;
+}
+/* =========================================
+   NEW LINE PRINTERS — RUBY CRYSTAL THEME
+   ========================================= */
+
+.wgn-page {
+  --ruby: #ed1725;
+  --ruby-dark: #b90818;
+  --ruby-light: #ff6570;
+  --ruby-border: #f4b8be;
+  --ruby-soft: #fff0f1;
+
+  color: #291b20;
+  background:
+    radial-gradient(
+      ellipse at 90% 5%,
+      #ffd5da 0%,
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 0% 100%,
+      #ffe1e4 0%,
+      transparent 45%
+    ),
+    linear-gradient(135deg, #ffffff, #fff5f5, #f8e2e5)
+    !important;
+}
+
+/* Remove identity portal */
+
+.wgn-page .wgn-portal-status {
+  display: none !important;
+}
+
+/* Remove information below orbital shield */
+
+.wgn-page .wgn-experience > :last-child:not(.wgn-scene):not(.wgn-company-brand) {
+  display: none !important;
+}
+
+/* Company branding */
+
+.wgn-page .wgn-company-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin: 0 auto 32px;
+  background: transparent !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+.wgn-page .wgn-company-logo {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  object-fit: contain;
+  background: transparent !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+/* WorkGuard branding */
+
+.wgn-page .wgn-brand-logo {
+  color: #ffffff !important;
+  background: linear-gradient(
+    145deg,
+    #ff8088,
+    #ed1725,
+    #b90818
+  ) !important;
+
+  border: 1px solid #ffffff !important;
+
+  box-shadow:
+    0 4px 0 #b90818,
+    0 8px 20px #ed172530 !important;
+}
+
+.wgn-page .wgn-brand-name {
+  color: #291b20 !important;
+}
+
+.wgn-page .wgn-brand-name span {
+  color: #ed1725 !important;
+}
+
+/* Crystal login card */
+
+.wgn-page .wgn-card {
+  background: linear-gradient(
+    150deg,
+    #ffffff 0%,
+    #fffafa 45%,
+    #fce4e7 100%
+  ) !important;
+
+  border: 2px solid #ffffff !important;
+  border-radius: 28px !important;
+
+  box-shadow:
+    inset 0 0 0 1px #efb5bc,
+    inset 0 -5px 15px #f5c5cb66,
+    0 6px 0 #e3aab2,
+    0 24px 65px #b908181a !important;
+
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Crystal card hover */
+
+.wgn-page .wgn-card:hover {
+  transform: none !important;
+  filter: none !important;
+
+  box-shadow:
+    inset 0 0 0 1px #ed8791,
+    0 6px 0 #e3aab2,
+    0 24px 65px #ed172526 !important;
+}
+
+/* Permanent text clarity */
+
+.wgn-page h1,
+.wgn-page h2,
+.wgn-page h3,
+.wgn-page p,
+.wgn-page label,
+.wgn-page small,
+.wgn-page input {
+  filter: none !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wgn-page h1,
+.wgn-page h2,
+.wgn-page h3 {
+  color: #291b20 !important;
+  -webkit-text-fill-color: #291b20 !important;
+}
+
+.wgn-page p,
+.wgn-page small {
+  color: #80666d !important;
+}
+
+.wgn-page .wgn-heading {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  background: transparent !important;
+  transform: none !important;
+}
+
+.wgn-page .wgn-access-label {
+  color: #ed1725 !important;
+  text-align: center !important;
+}
+
+/* Ruby orbital shield */
+
+.wgn-page .wgn-scene {
+  filter: hue-rotate(135deg) saturate(1.3);
+}
+
+.wgn-page .wgn-orbit-outer {
+  border-color: #8eb5ff !important;
+}
+
+/* Red role selection */
+
+.wgn-page button[aria-pressed="true"],
+.wgn-page button[aria-selected="true"],
+.wgn-page button.active {
+  color: #ed1725 !important;
+
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    #ffe5e8
+  ) !important;
+
+  border-color: #f4b8be !important;
+
+  box-shadow:
+    0 3px 10px #ed172520 !important;
+}
+
+/* Login input fields */
+
+.wgn-page input {
+  color: #291b20 !important;
+  background: #ffffff !important;
+  caret-color: #ed1725;
+  text-shadow: none !important;
+}
+
+.wgn-page input::placeholder {
+  color: #a28a90 !important;
+}
+
+.wgn-page input:focus {
+  outline: none !important;
+  border-color: #ed1725 !important;
+}
+
+.wgn-page fieldset {
+  border-color: #f4b8be !important;
+}
+
+.wgn-page label,
+.wgn-page legend {
+  color: #c81020 !important;
+}
+
+/* Red login links */
+
+.wgn-page button {
+  color: #d41122;
+}
+
+.wgn-page button:focus-visible {
+  outline: 2px solid #ed1725 !important;
+  outline-offset: 4px;
+}
+
+/* Ruby crystal sign-in button */
+
+.wgn-page button[type="submit"] {
+  color: #ffffff !important;
+
+  background: linear-gradient(
+    110deg,
+    #b90818,
+    #ed1725,
+    #ff5361
+  ) !important;
+
+  border: 1px solid #ff8790 !important;
+
+  border-radius: 13px !important;
+
+  box-shadow:
+    inset 0 1px 2px #ffffff66,
+    0 5px 0 #a70817,
+    0 10px 24px #ed172533 !important;
+
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease !important;
+}
+
+.wgn-page button[type="submit"]:hover {
+  color: #ffffff !important;
+
+  background: linear-gradient(
+    110deg,
+    #d00819,
+    #ff293b,
+    #ff6975
+  ) !important;
+
+  box-shadow:
+    0 5px 0 #a70817,
+    0 10px 32px #ed172550 !important;
+
+  transform: none !important;
+}
+
+.wgn-page button[type="submit"]:active {
+  box-shadow:
+    0 2px 0 #a70817,
+    0 5px 12px #ed172533 !important;
+}
+
+.wgn-page button[type="submit"]:disabled {
+  opacity: 0.65 !important;
+  cursor: not-allowed;
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .wgn-page *,
+  .wgn-page *::before,
+  .wgn-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* New Line Printers — Login Symbol */
+
+.wgn-page .wgn-nlp-symbol {
+  width: 88px;
+  height: 88px;
+  margin: 24px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 50%;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+.wgn-page .wgn-nlp-symbol img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  background: transparent;
+  filter: none !important;
+  transform: none !important;
+  transition: box-shadow 0.25s ease;
+}
+
+.wgn-page .wgn-nlp-symbol:hover img {
+  box-shadow:
+    0 0 0 6px rgba(237, 23, 37, 0.06),
+    0 0 25px rgba(237, 23, 37, 0.25);
+}
+/* ==========================================
+   NEW LINE PRINTERS
+   PURE RED & WHITE CRYSTAL LOGIN
+   ========================================== */
+
+.wgn-page {
+  --accent: #ed101b;
+  --accent-dark: #b90818;
+  --ruby: #ed101b;
+  --ruby-light: #ff6973;
+  --ruby-dark: #b90818;
+  --ruby-border: #f3b5bb;
+  --ruby-soft: #fff0f1;
+  --ink: #321619;
+  --muted: #956369;
+
+  background:
+    radial-gradient(
+      circle at 90% 5%,
+      #ffd9dd,
+      transparent 45%
+    ),
+    radial-gradient(
+      circle at 0% 100%,
+      #ffe5e7,
+      transparent 45%
+    ),
+    linear-gradient(
+      135deg,
+      #ffffff,
+      #fff8f8,
+      #fce6e8
+    ) !important;
+
+  color: #321619;
+}
+
+/* BACKGROUND LIGHTING */
+
+.wgn-page .wgn-aura-one {
+  background: #ff9ca540 !important;
+}
+
+.wgn-page .wgn-aura-two {
+  background: #ffb9bf40 !important;
+}
+
+.wgn-page .wgn-grid-pattern {
+  background-image:
+    linear-gradient(
+      #ed101b08 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      #ed101b08 1px,
+      transparent 1px
+    ) !important;
+}
+
+/* NEW LINE PRINTERS IDENTITY LOGO */
+
+.wgn-page .wgn-nlp-symbol {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+
+  width: 88px;
+  height: 88px;
+
+  margin: 28px auto 24px;
+
+  border: none !important;
+  border-radius: 50%;
+
+  background: transparent !important;
+  box-shadow: none !important;
+
+  filter: none !important;
+  transform: none !important;
+}
+
+.wgn-page .wgn-nlp-symbol svg {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  border-radius: 50%;
+
+  filter: none !important;
+  transform: none !important;
+
+  transition: box-shadow 0.25s ease;
+}
+
+.wgn-page .wgn-nlp-symbol:hover svg {
+  box-shadow:
+    0 0 0 6px #ed101b09,
+    0 0 28px #ed101b30;
+}
+
+/* WORKGUARD BRAND */
+
+.wgn-page .wgn-brand-logo {
+  background: linear-gradient(
+    145deg,
+    #ff8991,
+    #ed101b,
+    #b90818
+  ) !important;
+
+  color: #ffffff !important;
+
+  border: 2px solid #ffffff !important;
+
+  box-shadow:
+    inset 0 1px 2px #ffffff80,
+    0 4px 0 #b90818,
+    0 9px 24px #ed101b30 !important;
+}
+
+.wgn-page .wgn-brand-name {
+  color: #321619 !important;
+}
+
+.wgn-page .wgn-brand-name span {
+  color: #ed101b !important;
+}
+
+/* RED ORBITAL SYSTEM */
+
+.wgn-page .wgn-scene {
+  filter: none !important;
+}
+
+.wgn-page .wgn-orbit-outer {
+  border-color: #ed101b55 !important;
+}
+
+.wgn-page .wgn-orbit-middle {
+  border-color: #f4c1c5 !important;
+  border-top-color: #ed101b !important;
+  border-bottom-color: #ff6973 !important;
+}
+
+.wgn-page .wgn-orbit-inner {
+  border-color: #ed101b65 !important;
+
+  box-shadow:
+    inset 0 0 28px #ed101b12,
+    0 0 28px #ed101b16 !important;
+}
+
+.wgn-page .wgn-orbit-core {
+  background: radial-gradient(
+    circle,
+    #ffd5d980,
+    transparent 75%
+  ) !important;
+}
+
+.wgn-page .wgn-platform {
+  background: radial-gradient(
+    ellipse,
+    #ed101b45,
+    transparent 70%
+  ) !important;
+}
+
+.wgn-page .wgn-shield {
+  filter: drop-shadow(
+    0 20px 20px #ed101b30
+  ) !important;
+}
+
+/* RECOLOR ORIGINAL SVG SHIELD */
+
+.wgn-page #wgShieldBlue stop:nth-child(1) {
+  stop-color: #ffc5ca;
+}
+
+.wgn-page #wgShieldBlue stop:nth-child(2) {
+  stop-color: #ff4553;
+}
+
+.wgn-page #wgShieldBlue stop:nth-child(3) {
+  stop-color: #b90818;
+}
+
+.wgn-page .wgn-shield path[fill="#8aacee"] {
+  fill: #df7882;
+}
+
+.wgn-page .wgn-shield path[stroke="#c9e8ff"] {
+  stroke: #ffe3e5;
+}
+
+/* RED CRYSTAL ORBITAL BUTTONS */
+
+.wgn-page .wgn-satellite {
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    #ffe2e5
+  ) !important;
+
+  color: #ed101b !important;
+
+  border: 2px solid #ffffff !important;
+
+  box-shadow:
+    inset 0 0 0 1px #efb5bb,
+    0 5px 0 #e7a6ae,
+    0 10px 24px #ed101b20 !important;
+}
+
+.wgn-page .wgn-satellite:hover,
+.wgn-page .wgn-satellite.selected,
+.wgn-page .wgn-satellite[aria-pressed="true"] {
+  background: linear-gradient(
+    145deg,
+    #ff6973,
+    #ed101b,
+    #c50918
+  ) !important;
+
+  color: #ffffff !important;
+
+  box-shadow:
+    0 5px 0 #b90818,
+    0 0 25px #ed101b40 !important;
+}
+
+/* LOGIN CARD */
+
+.wgn-page .wgn-card,
+.wgn-page .wgn-card:hover {
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    #fffafa 50%,
+    #fce3e6
+  ) !important;
+
+  border: 2px solid #ffffff !important;
+
+  box-shadow:
+    inset 0 0 0 1px #efb5bc,
+    inset 0 -5px 15px #f5c5cb66,
+    0 6px 0 #e3aab2,
+    0 24px 65px #b908181a !important;
+
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* EMPLOYEE / ADMINISTRATOR SWITCH */
+
+.wgn-page .wgn-role-switch {
+  background: #f9dfe2 !important;
+  border-color: #efb5bb !important;
+}
+
+.wgn-page .wgn-role-indicator {
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    #fff3f4
+  ) !important;
+
+  box-shadow:
+    0 3px 10px #ed101b20 !important;
+}
+
+.wgn-page .wgn-role-switch button {
+  color: #956369 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.wgn-page .wgn-role-switch button.active,
+.wgn-page .wgn-role-switch button:hover {
+  color: #ed101b !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* CLEAR TEXT AT ALL TIMES */
+
+.wgn-page .wgn-heading {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+
+  background: transparent !important;
+
+  animation: none !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+.wgn-page h1,
+.wgn-page h2,
+.wgn-page h3 {
+  color: #321619 !important;
+  -webkit-text-fill-color: #321619 !important;
+}
+
+.wgn-page p,
+.wgn-page small {
+  color: #956369 !important;
+}
+
+.wgn-page .wgn-access-label {
+  color: #ed101b !important;
+}
+
+.wgn-page h1,
+.wgn-page h2,
+.wgn-page h3,
+.wgn-page p,
+.wgn-page small,
+.wgn-page strong,
+.wgn-page label,
+.wgn-page input,
+.wgn-page button {
+  filter: none !important;
+  text-shadow: none !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* LOGIN INPUT FIELDS */
+
+.wgn-page .wgn-field {
+  border-color: #efb5bb !important;
+  background: #ffffff !important;
+
+  box-shadow:
+    0 3px 8px #ed101b08 !important;
+}
+
+.wgn-page .wgn-field:focus-within {
+  border-color: #ed101b !important;
+
+  box-shadow:
+    0 0 0 4px #ed101b12,
+    0 5px 18px #ed101b14 !important;
+}
+
+.wgn-page .wgn-field-icon {
+  color: #ce8189 !important;
+}
+
+.wgn-page .wgn-field:focus-within
+.wgn-field-icon {
+  color: #ed101b !important;
+}
+
+.wgn-page .wgn-field input {
+  color: #321619 !important;
+  -webkit-text-fill-color: #321619 !important;
+  caret-color: #ed101b !important;
+
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.wgn-page .wgn-field input:-webkit-autofill {
+  -webkit-box-shadow:
+    0 0 0 100px #ffffff inset !important;
+}
+
+.wgn-page .wgn-field label {
+  color: #b90818 !important;
+}
+
+.wgn-page .wgn-password-toggle {
+  color: #c66e78 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.wgn-page .wgn-password-toggle:hover {
+  color: #ed101b !important;
+  background: #fff0f1 !important;
+}
+
+/* LOGIN LINKS */
+
+.wgn-page .wgn-links button {
+  color: #d41122 !important;
+  background: transparent !important;
+}
+
+.wgn-page .wgn-links button:hover {
+  color: #a70817 !important;
+}
+
+/* RED CRYSTAL LOGIN BUTTON */
+
+.wgn-page .wgn-submit {
+  color: #ffffff !important;
+
+  background: linear-gradient(
+    110deg,
+    #b90818,
+    #ed101b,
+    #ff5361
+  ) !important;
+
+  border: 1px solid #ff8790 !important;
+
+  box-shadow:
+    inset 0 1px 2px #ffffff66,
+    0 5px 0 #a70817,
+    0 10px 24px #ed101b33 !important;
+
+  transform: none !important;
+}
+
+.wgn-page .wgn-submit:hover:not(:disabled) {
+  background: linear-gradient(
+    110deg,
+    #d00819,
+    #ff293b,
+    #ff6975
+  ) !important;
+
+  box-shadow:
+    0 5px 0 #a70817,
+    0 10px 32px #ed101b50 !important;
+
+  transform: none !important;
+}
+
+.wgn-page .wgn-submit:active:not(:disabled) {
+  box-shadow:
+    0 2px 0 #a70817,
+    0 5px 12px #ed101b33 !important;
+}
+
+.wgn-page .wgn-submit:disabled {
+  opacity: 0.65 !important;
+  cursor: not-allowed;
+}
+
+/* PASSWORD RECOVERY */
+
+.wgn-page .wgn-recovery-notice {
+  background: #fff0f1 !important;
+  border-color: #efb5bb !important;
+  color: #ed101b !important;
+}
+
+.wgn-page .wgn-recovery-notice strong {
+  color: #b90818 !important;
+}
+
+.wgn-page .wgn-recovery-notice p {
+  color: #956369 !important;
+}
+
+/* SECURITY TEXT */
+
+.wgn-page .wgn-security {
+  color: #956369 !important;
+}
+
+.wgn-page .wgn-security svg {
+  color: #d65b66 !important;
+}
+
+/* REMOVE UNWANTED CONTENT */
+
+.wgn-page .wgn-portal-status,
+.wgn-page .wgn-module-info,
+.wgn-page .wgn-footer {
+  display: none !important;
+}
+
+/* KEYBOARD ACCESSIBILITY */
+
+.wgn-page button:focus-visible {
+  outline: 2px solid #ed101b !important;
+  outline-offset: 4px;
+}
+
+.wgn-page ::selection {
+  background: #ffd5d9;
+  color: #b90818;
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  .wgn-page *,
+  .wgn-page *::before,
+  .wgn-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .wgn-page .wgn-scene {
+    transform: none !important;
+  }
+}
+/* NEW LINE PRINTERS — ORIGINAL BRAND LOGO */
+
+.wgn-company-brand {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 10px 0;
+  margin: 0 auto 25px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.wgn-company-logo {
+  display: block !important;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  object-fit: contain;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
+  opacity: 1 !important;
+  user-select: none;
+}
+
+.wgn-company-logo:hover {
+  filter: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+@media (max-width: 768px) {
+  .wgn-company-logo {
+    max-width: 340px;
+  }
+}
+/* ==========================================
+   ORIGINAL NEW LINE PRINTERS BRANDING
+   ========================================== */
+
+.wgn-page .wgn-experience {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.wgn-page .wgn-company-brand {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  margin: 0 auto 20px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.wgn-page .wgn-company-logo {
+  display: block !important;
+  width: 100% !important;
+  max-width: 580px !important;
+  height: auto !important;
+  object-fit: contain;
+  margin: 0 auto;
+  padding: 0;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  user-select: none;
+}
+
+.wgn-page .wgn-company-logo:hover {
+  transform: none !important;
+  filter: none !important;
+}
+
+/* Remove remaining blue subtitle color */
+
+.wgn-page .wgn-heading p {
+  color: #956369 !important;
+}
+
+/* Mobile responsive logo */
+
+@media (max-width: 760px) {
+  .wgn-page .wgn-company-logo {
+    max-width: 360px !important;
+  }
+
+  .wgn-page .wgn-company-brand {
+    margin-bottom: 15px !important;
+  }
+}

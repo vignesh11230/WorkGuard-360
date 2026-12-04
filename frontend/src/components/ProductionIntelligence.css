@@ -983,3 +983,210 @@
 .pi-root .wg-premium-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}.pi-root .wg-premium-copy{position:relative;z-index:1;min-width:0}.pi-root .wg-premium-kicker{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.13em;font-weight:800;color:#9ecaff}.pi-root .wg-premium-kicker i{width:7px;height:7px;border-radius:50%;background:#65e8c0;box-shadow:0 0 10px #65e8c0}.pi-root .wg-premium-copy h2{font-size:clamp(22px,2.2vw,30px);letter-spacing:-.035em;line-height:1.15;margin:8px 0;color:#fff!important;-webkit-text-fill-color:#fff!important}.pi-root .wg-premium-copy p{font-size:12px;color:#c2d5ee!important;margin:0;line-height:1.5}.pi-root .wg-factory{position:absolute;right:190px;top:0;width: min(32%,320px);height:100%;opacity:.65;pointer-events:none}.pi-root .wg-premium-actions{position:relative;z-index:1;flex:none}.pi-root .wg-premium-actions .pi-primary{background:linear-gradient(120deg,#2879f4,#5358e9);color:white!important;border:1px solid #83a7ff66;box-shadow:0 5px 16px #07152b55;padding:12px 16px;white-space:nowrap;transition:transform .2s,filter .2s}.pi-root .wg-premium-actions .pi-primary:hover{transform:translateY(-2px);filter:brightness(1.15)}
 .pi-root .wg-premium-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.pi-root button.wg-kpi{--accent:#70b8ff;position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;text-align:left;padding:12px 14px;background:linear-gradient(135deg,#ffffff12,#ffffff06);border:1px solid #ffffff24;border-radius:12px;color:var(--accent);box-shadow:none;transition:transform .2s,border-color .2s,background .2s;white-space:normal}.pi-root button.wg-kpi-ready{--accent:#6ee7b7}.pi-root button.wg-kpi-active{--accent:#c4b5fd}.pi-root button.wg-kpi-approval{--accent:#fcd38a}.pi-root button.wg-kpi:hover:not(:disabled){transform:translateY(-3px);border-color:var(--accent);background:#ffffff19}.pi-root .wg-kpi-copy{display:grid;gap:5px;min-width:0}.pi-root .wg-kpi-copy>span{font-size:11px;font-weight:700;color:#e2edfc!important}.pi-root .wg-kpi-copy strong{font-size:29px;line-height:1.1;font-weight:800;color:var(--accent)!important;-webkit-text-fill-color:var(--accent);font-variant-numeric:tabular-nums}.pi-root .wg-kpi-copy small{font-size:10px;color:#b8cbe5!important;line-height:1.3}.pi-root .wg-kpi-ring{width:52px;height:52px;flex:none;color:var(--accent)}.pi-root .wg-ring-value{transition:stroke-dasharray .6s ease;animation:wg-ring-in .7s ease-out}.pi-root .wg-kpi-symbol{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#ffffff12;color:var(--accent);font-size:23px}.pi-root .wg-kpi-arrow{position:absolute;right:8px;top:5px;font-size:11px;color:#b8cbe5}.pi-root .wg-kpi:focus-visible,.pi-root .wg-premium-actions button:focus-visible{outline:2px solid #a5d8ff;outline-offset:3px}@keyframes wg-ring-in{from{stroke-dasharray:0 100}}
 @media(max-width:1100px){.pi-root .wg-factory{opacity:.2}.pi-root .wg-kpi-symbol{display:none}.pi-root .wg-kpi-ring{width:42px;height:42px}}@media(max-width:760px){.pi-root .pi-overview-summary{grid-template-rows:auto auto;padding:14px;min-height:0}.pi-root .wg-premium-hero{align-items:flex-start;flex-direction:column}.pi-root .wg-premium-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.pi-root button.wg-kpi{min-height:100px}.pi-root .wg-factory{right:0;width:45%}}@media(prefers-reduced-motion:reduce){.pi-root .wg-ring-value,.pi-root button.wg-kpi,.pi-root .wg-premium-actions .pi-primary{animation:none;transition:none}}
+
+/* Compact product and task workspace */
+.pi-root .wg-product-selector{padding:10px 0;margin:0 0 8px;min-width:0;border-bottom:1px solid #e5e7eb}.pi-root .wg-product-heading{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}.pi-root .wg-product-heading small,.pi-root .wg-product-delivery{color:#64748b;font-size:11px}.pi-root .wg-product-strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px}.pi-root .wg-product-strip button{flex:0 0 auto;max-width:250px;min-width:140px;display:grid;gap:4px;text-align:left;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;background:white;color:#334155;white-space:normal;box-shadow:none}.pi-root .wg-product-strip button strong{font-size:12px;overflow-wrap:anywhere}.pi-root .wg-product-strip button small{font-size:11px;color:#64748b}.pi-root .wg-product-strip button:hover,.pi-root .wg-product-strip button[aria-pressed=true]{background:#fff1f2;border-color:#fda4af;box-shadow:inset 3px 0 #e11d48}.pi-root .wg-product-progress{height:3px;background:#e2e8f0;border-radius:4px;overflow:hidden}.pi-root .wg-product-progress i{display:block;height:100%;background:#e11d48}.pi-root .wg-task-view-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pi-root .wg-task-view-tools button.active{color:#be123c!important;background:#fff1f2}.pi-root .wg-task-item{min-width:0;display:flex;flex-direction:column;gap:5px}.pi-root .wg-task-product{font-size:11px;font-weight:700;color:#64748b;padding:4px 8px;overflow-wrap:anywhere}.pi-root .wg-task-item>*:not(.wg-task-product){min-width:0;width:100%;box-sizing:border-box}.pi-root .wg-task-highlight{outline:2px solid #e11d48;outline-offset:3px;border-radius:12px}.pi-root .wg-task-layout-card{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;gap:12px}.pi-root .wg-task-layout-list{grid-template-columns:minmax(0,1fr);gap:8px}.pi-root .pi-task-workspace .pi-stage-actions{flex-wrap:wrap;align-items:flex-start}.pi-root .pi-task-workspace .pi-task-tools{padding:10px;gap:8px;background:#fff}.pi-root .pi-task-workspace .pi-panel-head{margin-bottom:10px}.pi-root .wg-task-item:hover .wg-task-product{color:#be123c}.pi-root .wg-product-strip button:focus-visible,.pi-root .wg-task-view-tools button:focus-visible{outline:2px solid #e11d48;outline-offset:2px}
+
+.wg-op-overlay{position:fixed;inset:0;z-index:2147483000;background:#0f172a88;display:grid;place-items:center;padding:20px}.wg-op-dialog{box-sizing:border-box;width:min(680px,100%);max-height:90vh;overflow:auto;background:white;color:#172b4d;border-radius:16px;padding:24px;box-shadow:0 24px 80px #0f172a55;font:14px system-ui;display:grid;gap:18px;color-scheme:light}.wg-op-dialog header,.wg-op-dialog footer,.wg-op-approval{display:flex;align-items:center;justify-content:space-between;gap:12px}.wg-op-dialog h3{margin:0;color:#172b4d}.wg-op-dialog label{display:grid;gap:7px;color:#475569}.wg-op-dialog input,.wg-op-dialog select{box-sizing:border-box;width:100%;min-width:0;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:white;color:#172b4d;font:inherit}.wg-op-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wg-op-approval{border-top:1px solid #e2e8f0;padding-top:18px}.wg-op-dialog small{display:block;color:#64748b;margin-top:5px}.wg-op-dialog button{padding:9px 15px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#172b4d;cursor:pointer;font:inherit}.wg-op-dialog button[aria-pressed=true],.wg-op-dialog footer button:last-child{background:#2563eb;color:white;border-color:#2563eb}.wg-op-dialog footer{justify-content:flex-end;border-top:1px solid #e2e8f0;padding-top:16px}.wg-op-dialog button:disabled{opacity:.5;cursor:not-allowed}.wg-op-dialog [role=alert]{color:#b91c1c}@media(max-width:600px){.wg-op-grid{grid-template-columns:1fr}}
+
+/* Operation popup: visual polish only, existing form and handlers unchanged. */
+.wg-op-overlay{box-sizing:border-box;background:rgba(15,23,42,.48);backdrop-filter:blur(3px);animation:wg-op-fade .18s ease-out}
+.wg-op-dialog{width:min(680px,100%);max-height:calc(100dvh - 40px);padding:24px 28px;gap:20px;border:1px solid #e2e8f0;border-radius:20px;box-shadow:0 30px 90px #0f172a55,0 4px 16px #0f172a18;animation:wg-op-enter .22s cubic-bezier(.2,.8,.2,1);font:14px/1.45 system-ui,sans-serif}
+.wg-op-dialog>header{margin:-24px -28px 0;padding:18px 28px;background:linear-gradient(115deg,#12243e,#25456c);color:white;border-radius:19px 19px 0 0}
+.wg-op-dialog>header h3{font-size:18px;font-weight:700;letter-spacing:-.025em;color:#fff!important;-webkit-text-fill-color:#fff}
+.wg-op-dialog>header button{width:34px;height:34px;padding:0;display:grid;place-items:center;font-size:23px;line-height:1;background:#ffffff12;border-color:#ffffff30;color:white!important;box-shadow:none}
+.wg-op-dialog>header button:hover:not(:disabled){background:#ffffff30;border-color:#ffffff70}
+.wg-op-dialog label{font-size:12px;font-weight:650;color:#334155;gap:8px;min-width:0}
+.wg-op-dialog input,.wg-op-dialog select{height:44px;padding:0 12px;background:#f8fafc;border:1px solid #d8e1ec;border-radius:10px;font-size:13px;font-weight:500;outline:none;transition:background .16s,border-color .16s,box-shadow .16s}
+.wg-op-dialog select{padding-right:24px;text-overflow:ellipsis;cursor:pointer}
+.wg-op-dialog input:hover,.wg-op-dialog select:hover{border-color:#94a3b8;background:white}
+.wg-op-dialog input:focus,.wg-op-dialog select:focus{border-color:#e11d48;background:white;box-shadow:0 0 0 3px #e11d4817}
+.wg-op-grid{gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.wg-op-approval{border:1px solid #e2e8f0;background:#f8fafc;border-radius:12px;padding:15px;gap:16px}
+.wg-op-approval strong{font-size:14px;color:#172b4d}
+.wg-op-dialog small{font-size:11px;font-weight:400;color:#64748b;line-height:1.5}
+.wg-op-approval>div:last-child{display:flex;flex:none;gap:4px;background:#e9eef5;padding:4px;border-radius:10px}
+.wg-op-approval button{min-width:58px;padding:8px 14px;border:1px solid transparent;background:transparent;color:#64748b;font-weight:650;box-shadow:none}
+.wg-op-approval button:hover:not(:disabled),.wg-op-approval button[aria-pressed=true]{background:#fff1f2;border-color:#fda4af;color:#be123c!important;box-shadow:0 2px 5px #be123c12}
+.wg-op-dialog>footer{margin:0 -28px -24px;padding:16px 28px;background:#f8fafc;border-radius:0 0 19px 19px;gap:10px}
+.wg-op-dialog>footer button{min-height:42px;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:650;transition:background .16s,box-shadow .16s,transform .16s}
+.wg-op-dialog>footer button:first-child:hover:not(:disabled){background:#e9eef5;border-color:#94a3b8}
+.wg-op-dialog>footer button:last-child{background:linear-gradient(120deg,#2563eb,#1d4ed8);border-color:#1d4ed8;color:white!important;box-shadow:0 4px 12px #2563eb30}
+.wg-op-dialog>footer button:last-child:hover:not(:disabled){background:#1d4ed8;box-shadow:0 6px 16px #2563eb40;transform:translateY(-1px)}
+.wg-op-dialog>footer button:last-child:disabled{opacity:.48;box-shadow:none;transform:none}
+.wg-op-dialog button:focus-visible{outline:2px solid #e11d48;outline-offset:3px}
+.wg-op-dialog [role=alert]{margin:0;padding:10px 12px;background:#fff1f2;border:1px solid #fecdd3;border-radius:8px;font-size:12px}
+@keyframes wg-op-enter{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes wg-op-fade{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){.wg-op-dialog{padding:18px;gap:16px}.wg-op-dialog>header{margin:-18px -18px 0;padding:16px 18px}.wg-op-dialog>footer{margin:0 -18px -18px;padding:14px 18px}.wg-op-grid{grid-template-columns:1fr}.wg-op-approval{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.wg-op-overlay,.wg-op-dialog{animation:none}.wg-op-dialog *{transition:none!important}}
+
+/* Workspace navigation — scoped to the three primary tabs */
+.pi-root .pi-toolbar > .pi-tabs:has(.wg-workspace-tab){display:inline-flex;align-items:center;gap:5px;padding:5px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:12px;max-width:100%;}
+.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 18px;border:1px solid transparent!important;border-radius:8px!important;background:transparent!important;color:#475569!important;box-shadow:none!important;font-size:13px;font-weight:650;line-height:1.2;white-space:nowrap;transition:background .18s,color .18s,border-color .18s,transform .18s;}
+.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab:hover,.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab.active{background:#fff1f2!important;color:#be123c!important;border-color:#fda4af!important;}
+.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab.active{box-shadow:inset 0 -3px #e11d48!important;}
+.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab svg{flex:none;color:inherit;stroke:currentColor;}
+.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab:focus-visible{outline:2px solid #e11d48;outline-offset:2px;}
+.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab:active{transform:scale(.97);}
+@media(max-width:600px){.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab{padding:9px 10px;flex:1 1 auto;}}
+@media(prefers-reduced-motion:reduce){.pi-root .pi-toolbar .pi-tabs button.wg-workspace-tab{transition:none;transform:none;}}
+
+/* Production command center — overview only, preserve all other workspaces. */
+.pi-root.wg-command-center{display:flex;flex-direction:column;gap:10px;height:var(--pi-workspace-height,76vh);min-height:0;min-width:0;}
+.pi-root.wg-command-center>.pi-toolbar{flex:none;margin:0;}
+.pi-root.wg-command-center>.pi-alert{flex:none;margin:0;max-height:70px;overflow:auto;}
+.pi-root.wg-command-center .pi-overview-summary{flex:none;min-height:0;grid-template-rows:auto auto;gap:10px;padding:12px 16px;margin:0;border-radius:14px;}
+.pi-root.wg-command-center .wg-premium-copy h2{font-size:23px;margin:4px 0;}
+.pi-root.wg-command-center .wg-premium-copy p{font-size:11px;}
+.pi-root.wg-command-center .wg-factory{display:none;}
+.pi-root.wg-command-center .wg-premium-kpis{gap:8px;}
+.pi-root.wg-command-center button.wg-kpi{padding:8px 12px;min-height:64px;}
+.pi-root.wg-command-center .wg-kpi-copy{gap:3px;}
+.pi-root.wg-command-center .wg-kpi-copy strong{font-size:24px;}
+.pi-root.wg-command-center .wg-kpi-ring{width:40px;height:40px;}
+.pi-root.wg-command-center .pi-order-register{display:flex;flex-direction:column;flex:1 1 0;min-height:0;padding:12px 16px;margin:0;overflow:hidden;border-radius:14px;}
+.pi-root.wg-command-center .pi-order-register>.pi-panel-head{flex:none;margin:0 0 8px;}
+.pi-root.wg-command-center .pi-order-register h3{font-size:17px;margin:3px 0;}
+.pi-root.wg-command-center .pi-register-tools{flex:none;margin:0 0 8px;gap:8px;}
+.pi-root.wg-command-center .pi-register-search input{padding:8px 0;}
+.pi-root.wg-command-center .pi-register-scroll{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent;}
+.pi-root.wg-command-center .pi-register-columns{z-index:3;background:#eef3fa;padding:8px 12px;}
+.pi-root.wg-command-center .wg-register-main>button.pi-register-row{padding:7px 12px;gap:10px;}
+.pi-root.wg-command-center .pi-register-identity{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;}
+.pi-root.wg-command-center .pi-register-identity>small:first-of-type{grid-column:1/-1;}
+.pi-root.wg-command-center .pi-register-identity>strong{font-size:13px;}
+.pi-root.wg-command-center .pi-register-identity>span:not(.wg-selection-mark){font-size:11px;}
+.pi-root.wg-command-center .pi-register-identity>small{font-size:10px;overflow-wrap:anywhere;}
+.pi-root.wg-command-center .pi-register-identity>small:empty{display:none;}
+.pi-root.wg-command-center .wg-register-main{transition:background .18s,box-shadow .18s;}
+.pi-root.wg-command-center .wg-register-main:hover,.pi-root.wg-command-center .wg-register-item.is-selected .wg-register-main{background:#fff1f2;box-shadow:inset 3px 0 #e11d48;}
+.pi-root.wg-command-center .wg-register-main>button.pi-register-row:hover,.pi-root.wg-command-center .wg-register-main>button.pi-register-row.selected{background:transparent;border-left-color:transparent;}
+.pi-root.wg-command-center .is-selected .pi-register-identity strong,.pi-root.wg-command-center .wg-selection-mark svg{color:#be123c!important;}
+.pi-root.wg-command-center .pi-progress span{transition:width .45s ease;}
+.pi-root.wg-command-center .wg-command-tools{display:flex;align-items:center;gap:10px;}
+.pi-root.wg-command-center .wg-command-tools button{padding:7px 10px;white-space:nowrap;}
+.pi-root.wg-command-center.wg-command-expanded{position:fixed;inset:12px;height:auto;z-index:9000;background:#f1f5f9;padding:14px;border:1px solid #dbe4ef;border-radius:16px;box-shadow:0 0 0 20px #0f172a99,0 20px 60px #0f172a44;}
+@media(max-width:900px),(max-height:650px){.pi-root.wg-command-center:not(.wg-command-expanded){height:auto;}.pi-root.wg-command-center:not(.wg-command-expanded) .pi-register-scroll{max-height:65vh;}.pi-root.wg-command-center .pi-register-identity{grid-template-columns:1fr;}.pi-root.wg-command-center .wg-premium-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.pi-root.wg-command-center.wg-command-expanded{overflow:auto;}.pi-root.wg-command-center.wg-command-expanded .pi-order-register{min-height:240px;}}
+@media(prefers-reduced-motion:reduce){.pi-root.wg-command-center *{animation:none!important;transition:none!important;}}
+
+/* Dedicated order workspace and successful mutation animations */
+.wg-controller-picker{padding:12px;background:white;border:1px solid #e2e8f0;border-radius:10px}.wg-controller-picker select,.pi-register-tools select{padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#172033}.wg-orders-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.wg-orders-grid .wg-register-main{display:flex;flex-direction:column}.wg-orders-grid .pi-register-row{display:flex!important;flex-direction:column;align-items:stretch!important;text-align:left}.wg-orders-grid .wg-register-actions{justify-content:flex-end}.pi-register-scroll:has(.wg-orders-grid) .pi-register-columns{display:none}.wg-order-notice-overlay{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:#0f172a66;backdrop-filter:blur(5px);padding:20px}.wg-order-notice{background:white;color:#172033;border-radius:24px;padding:28px;width:min(340px,100%);text-align:center;box-shadow:0 24px 80px #0f172a44}.wg-order-notice h2{font-size:24px;margin:12px 0}.wg-order-notice p{color:#64748b;margin:8px 0 18px}.wg-notice-symbol{position:relative;width:100px;margin:auto}.wg-notice-symbol i{position:absolute;top:50%;left:50%;width:6px;height:6px;border-radius:2px;animation:wg-spark .9s ease-out forwards}.wg-notice-tick{stroke-dasharray:60;stroke-dashoffset:60;animation:wg-tick .6s .2s forwards}.wg-notice-lid{transform-origin:55px 99px;animation:wg-lid 2.2s ease-in-out both}.wg-notice-paper{transform-origin:100px 60px;animation:wg-paper 2.2s ease-in-out both}.wg-notice-bin{transform-origin:100px 155px;animation:wg-shake 2.2s ease-in-out}.wg-notice-reveal{animation:wg-reveal .4s 2.2s both}@keyframes wg-lid{0%,10%,85%,100%{transform:rotate(0)}25%,65%{transform:rotate(-55deg)}}@keyframes wg-paper{0%,15%{transform:translateY(-18px) rotate(-12deg);opacity:1}35%{transform:translateY(-30px) rotate(8deg)}65%{transform:translateY(62px) scale(.65);opacity:1}75%,100%{transform:translateY(85px) scale(.3);opacity:0}}@keyframes wg-shake{0%,72%,100%{transform:none}78%{transform:rotate(-5deg)}85%{transform:rotate(5deg)}92%{transform:rotate(-2deg)}}@keyframes wg-reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes wg-tick{to{stroke-dashoffset:0}}@keyframes wg-spark{to{translate:0 -75px;opacity:0}}@media(prefers-reduced-motion:reduce){.wg-order-notice *{animation-duration:.01ms!important;animation-delay:0s!important}}
+
+/* Individual order navigation, scoped to My Orders */
+.wg-individual-orders .wg-order-workspace-header{background:linear-gradient(115deg,#10213a,#203b60);color:#fff;border-radius:14px;padding:12px 18px;display:grid;gap:8px;box-shadow:0 8px 22px #10213a18}
+.wg-order-workspace-nav{display:flex;align-items:center;gap:9px;color:#b7c9e2}.wg-order-workspace-nav button{background:#ffffff14;border:1px solid #ffffff35;color:white;border-radius:7px;padding:6px 12px;cursor:pointer}.wg-order-workspace-nav button:hover{background:#ffffff30}.wg-order-workspace-info{display:flex;align-items:center;justify-content:space-between;gap:12px}.wg-order-workspace-info h2{margin:0;font-size:21px;color:white}.wg-order-workspace-info p{margin:4px 0;color:#c4d5eb;font-size:12px}.wg-order-workspace-progress{display:grid;text-align:right;gap:3px}.wg-order-workspace-progress strong{font-size:25px;color:#93c5fd}.wg-order-workspace-progress small{color:#c4d5eb}
+.pi-root.wg-individual-orders .wg-register-actions{flex-wrap:wrap;gap:5px;align-content:center}.wg-individual-orders .wg-direct-workflow,.wg-individual-orders .wg-direct-tasks{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #cbdcf8;background:#eff6ff;color:#1d4ed8;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:650;cursor:pointer;transition:background .18s,transform .18s,box-shadow .18s;white-space:nowrap}.wg-individual-orders .wg-direct-tasks{background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe}.wg-individual-orders .wg-direct-workflow:hover,.wg-individual-orders .wg-direct-tasks:hover{transform:translateY(-1px);box-shadow:0 3px 9px #1e293b20;background:#fff}.wg-individual-orders .wg-direct-workflow:focus-visible,.wg-individual-orders .wg-direct-tasks:focus-visible{outline:2px solid #e11d48;outline-offset:2px}.wg-variant-workspace-row{display:flex;align-items:center;gap:8px}.wg-variant-workspace-row>button.pi-register-row{flex:1;min-width:0}.wg-variant-workspace-actions{display:flex;gap:5px;flex-wrap:wrap;padding:6px}.wg-individual-orders .wg-orders-grid .wg-variant-workspace-row{flex-direction:column;align-items:stretch}.wg-individual-orders .wg-orders-grid .wg-variant-workspace-actions{justify-content:flex-end}
+@media(min-width:1101px){.pi-root.wg-individual-orders .wg-orders-list .wg-register-main{grid-template-columns:minmax(0,1fr) 285px}.pi-root.wg-individual-orders .pi-register-columns{grid-template-columns:minmax(0,2.4fr) minmax(100px,1fr) minmax(100px,1fr) 90px 285px}}
+@media(max-width:1100px){.wg-variant-workspace-row{flex-direction:column;align-items:stretch}.wg-variant-workspace-actions{justify-content:flex-end}}
+@media(prefers-reduced-motion:reduce){.wg-individual-orders .wg-direct-workflow,.wg-individual-orders .wg-direct-tasks{transition:none}}
+
+/* Dedicated order workflow: readable network, compact chrome, no overlay. */
+.pi-root.wg-individual-orders.pi-full-workflow{height:auto;min-height:var(--pi-workspace-height,75vh);overflow:visible;gap:8px}
+.pi-root.wg-individual-orders.pi-full-workflow .wg-order-workspace-header{display:flex;align-items:center;gap:18px;padding:9px 14px;flex-wrap:wrap}
+.pi-root.wg-individual-orders.pi-full-workflow .wg-order-workspace-info{flex:1;min-width:200px}
+.pi-root.wg-individual-orders .wg-order-workspace-info h2{color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:18px;line-height:1.25}
+.pi-root.wg-individual-orders.pi-full-workflow .wg-order-workspace-info p{margin:2px 0}
+.pi-root.wg-individual-orders.pi-full-workflow .wg-product-selector{padding:3px 0;margin:0;border:0}
+.pi-root.wg-individual-orders.pi-full-workflow .wg-product-heading{margin-bottom:3px}
+.pi-root.wg-individual-orders.pi-full-workflow .wg-product-strip button{padding:6px 10px;gap:3px;min-width:120px}
+.pi-root.wg-individual-orders.pi-full-workflow .pi-tower{flex:1 0 auto;overflow:visible;padding:12px}
+.pi-root.wg-individual-orders.pi-full-workflow .pi-tower>.pi-panel-head{margin-bottom:8px}
+.pi-root .wg-network-workspace{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;gap:8px}
+.pi-root .wg-network-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pi-root .wg-network-toolbar small{font-size:11px;color:#64748b}
+.pi-root .wg-network-toolbar .pi-button{padding:6px 10px;font-size:12px}
+.pi-root .wg-network-progress{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#475569;background:#eff6ff;padding:6px 10px;border-radius:8px;margin-right:auto}
+.pi-root .wg-network-body{display:flex;flex:1;min-height:0;gap:10px}
+.pi-root .wg-network-body .pi-radar-shell{min-height:480px;height:clamp(480px,58vh,760px);background:#f8fafc}
+.pi-root .wg-network-body .pi-radar-canvas{background:radial-gradient(ellipse at center,#e8f1ff,transparent 70%)}
+.pi-root .wg-network-inspector{width:320px;max-width:40%;min-width:0;overflow:auto;padding:12px;border:1px solid #dbe7f5;border-radius:12px;background:white;max-height:clamp(480px,58vh,760px)}
+.pi-root .wg-network-inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pi-root .wg-network-inspector-head h3{margin:0}
+.pi-root .wg-network-departments{display:flex;gap:5px;flex-wrap:wrap}
+.pi-root .wg-network-departments button[aria-pressed=true]{background:#fff1f2!important;color:#be123c!important;border-color:#fda4af!important}
+.pi-root .wg-network-workspace.wg-network-expanded{position:fixed;inset:12px;z-index:9000;background:white;padding:16px;border:1px solid #dbe7f5;border-radius:16px;box-shadow:0 0 0 20px #0f172a66,0 18px 60px #0f172a33;overflow:auto}
+.pi-root .wg-network-expanded .wg-network-body .pi-radar-shell{height:auto;min-height:360px;flex:1}
+.pi-root .wg-network-expanded .wg-network-inspector{max-height:none}
+@media(max-width:850px){.pi-root .wg-network-body{flex-direction:column}.pi-root .wg-network-inspector{width:auto;max-width:none;max-height:320px}.pi-root .wg-network-body .pi-radar-shell{min-height:420px}.pi-root .wg-network-workspace.wg-network-expanded{inset:4px;padding:8px}}
+
+/* My Orders: one-line responsive action toolbar */
+.pi-root.wg-individual-orders .wg-register-actions,
+.pi-root.wg-individual-orders .wg-variant-workspace-actions {
+  display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-end;
+  gap:4px; padding:6px; min-width:0; container-type:inline-size;
+}
+.pi-root.wg-individual-orders .wg-register-actions button,
+.pi-root.wg-individual-orders .wg-variant-workspace-actions button {
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  gap:5px; height:34px; min-height:34px; min-width:32px; padding:0 7px; white-space:nowrap;
+}
+.pi-root.wg-individual-orders .wg-register-actions button svg,
+.pi-root.wg-individual-orders .wg-variant-workspace-actions button svg {flex-shrink:0;}
+.pi-root.wg-individual-orders .wg-register-actions .wg-row-details,
+.pi-root.wg-individual-orders .wg-register-actions .wg-row-delete {width:32px;padding:0;}
+.pi-root.wg-individual-orders .wg-variant-workspace-actions {flex:0 0 174px;}
+@container (max-width: 310px) {
+  .pi-root.wg-individual-orders .wg-register-actions button span {display:none;}
+  .pi-root.wg-individual-orders .wg-register-actions button {width:32px;padding:0;}
+}
+@container (max-width: 160px) {
+  .pi-root.wg-individual-orders .wg-variant-workspace-actions button span {display:none;}
+  .pi-root.wg-individual-orders .wg-variant-workspace-actions button {width:32px;padding:0;}
+}
+@media(min-width:1500px){
+ .pi-root.wg-individual-orders .wg-orders-list .wg-register-main{grid-template-columns:minmax(0,1fr) 340px;}
+ .pi-root.wg-individual-orders .pi-register-columns{grid-template-columns:minmax(0,2.4fr) minmax(100px,1fr) minmax(100px,1fr) 90px 340px;}
+}
+.pi-root.wg-individual-orders .wg-orders-grid .wg-register-actions {container-type:inline-size;}
+
+/* My Orders: keep the register visible on short desktop viewports. */
+.pi-root.wg-individual-orders.wg-command-center:not(.wg-command-expanded) {
+  height: auto;
+  min-height: 0;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.pi-root.wg-individual-orders.wg-command-center:not(.wg-command-expanded) .pi-order-register {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 300px;
+  overflow: visible;
+}
+.pi-root.wg-individual-orders.wg-command-center:not(.wg-command-expanded) .pi-register-scroll {
+  flex: 0 1 auto;
+  min-height: 180px;
+  max-height: max(180px, calc(var(--pi-workspace-height, 70vh) - 120px));
+  overflow: auto;
+}
+.pi-root.wg-individual-orders.wg-command-center.wg-command-expanded .pi-order-register {
+  min-height: 240px;
+}
+
+/* Compact order navigation */
+@media(min-width:1101px){.pi-root.wg-clean-order-navigation .wg-orders-list .wg-register-main{grid-template-columns:minmax(0,1fr) 112px}.pi-root.wg-clean-order-navigation .pi-register-columns{grid-template-columns:minmax(0,2.4fr) minmax(100px,1fr) minmax(100px,1fr) 90px 112px}}
+.pi-root.wg-clean-order-navigation .wg-register-actions{flex-wrap:nowrap;justify-content:flex-end}.wg-nlp-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;padding:12px 0}.wg-nlp-fields>div{display:flex;flex-direction:column;gap:7px;padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#172033;overflow-wrap:anywhere}.wg-nlp-fields small{color:#64748b}.wg-nlp-fields strong{font-size:14px}.wg-nlp-register-page{animation:wg-register-enter .2s ease-out}@keyframes wg-register-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.wg-nlp-register-page{animation:none}}
+
+/* Enterprise NLP register — scoped to register tab only */
+.pi-root .pi-panel.wg-enterprise-register{padding:0;background:#fff;border:1px solid #dce4ee;border-radius:14px;overflow:hidden;box-shadow:0 5px 20px #142c4610;color:#172b43;container-type:inline-size}
+.wg-enterprise-register .wg-er-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid #e4eaf1}
+.wg-enterprise-register .wg-er-kicker{font-size:10px;letter-spacing:1px;color:#64748b;font-weight:700}
+.wg-enterprise-register .wg-er-header h3{margin:5px 0 0;font-size:21px;color:#172b43}
+.wg-enterprise-register .wg-er-body{display:grid;grid-template-columns:1fr 1.35fr 1.15fr}
+.wg-enterprise-register .wg-er-section{min-width:0;padding:20px 22px;border-right:1px solid #e4eaf1;animation:wg-er-reveal .36s ease-out both}
+.wg-enterprise-register .wg-er-section:nth-child(2){animation-delay:.06s}.wg-enterprise-register .wg-er-section:last-child{animation-delay:.12s;border-right:0}
+.wg-enterprise-register .wg-er-section h4{display:flex;align-items:center;gap:7px;margin:0 0 16px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:#64748b}
+.wg-enterprise-register .wg-er-id{display:flex;align-items:center;gap:8px;font-size:30px;font-weight:750;letter-spacing:-1px;overflow-wrap:anywhere;color:#172b43}
+.wg-enterprise-register button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border:1px solid #dce4ed;border-radius:7px;background:#fff;color:#233c58;padding:8px 12px;font-size:12px;transition:background .18s,border-color .18s,color .18s,box-shadow .18s}
+.wg-enterprise-register button:hover{background:#fff1f2;color:#be123c;border-color:#fda4af}.wg-enterprise-register button:focus-visible{outline:2px solid #e11d48;outline-offset:3px}
+.wg-enterprise-register button.wg-er-primary{background:#183653;color:white;border-color:#183653}.wg-enterprise-register button.wg-er-primary:hover{background:#294c70;color:white;box-shadow:0 3px 10px #18365330}
+.wg-enterprise-register button.wg-er-copy{padding:5px;flex-shrink:0}
+.wg-enterprise-register .wg-er-method{display:inline-block;margin:10px 0 14px;padding:6px 9px;border-radius:5px;background:#eaf1fb;color:#245aa0;font-weight:650;font-size:12px}
+.wg-enterprise-register .wg-er-created{display:grid;gap:5px}.wg-enterprise-register small{color:#64748b;font-size:11px}.wg-enterprise-register strong{color:#172b43;font-size:13px;overflow-wrap:anywhere}
+.wg-enterprise-register .wg-er-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #edf1f5;font-size:13px;color:#64748b}.wg-enterprise-register .wg-er-line:last-child{border:0}.wg-enterprise-register .wg-er-line strong{text-align:right}
+.wg-enterprise-register .wg-er-stage{display:grid;gap:7px;padding:12px;margin-bottom:9px;background:#f4f7fb;border-left:3px solid #a3b2c5;border-radius:7px;transition:background .18s}.wg-enterprise-register .wg-er-stage:hover{background:#eaf1fb}.wg-enterprise-register .wg-er-stage small{text-transform:uppercase;letter-spacing:.5px}
+.wg-enterprise-register strong.wg-er-missing{color:#64748b;font-weight:400}.wg-enterprise-register .wg-er-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 22px;background:#f8fafc;border-top:1px solid #e4eaf1;font-size:12px}.wg-enterprise-register .wg-er-footer span{display:inline-flex;align-items:center;gap:7px}.wg-enterprise-register .wg-er-attention{color:#926015}.wg-enterprise-register .wg-er-complete{color:#16805e}
+@keyframes wg-er-reveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@container(max-width:760px){.wg-enterprise-register .wg-er-body{grid-template-columns:1fr 1fr}.wg-enterprise-register .wg-er-section:last-child{grid-column:1/-1;border-top:1px solid #e4eaf1}.wg-enterprise-register .wg-er-section:nth-child(2){border-right:0}}
+@container(max-width:480px){.wg-enterprise-register .wg-er-body{grid-template-columns:1fr}.wg-enterprise-register .wg-er-section{border-right:0;border-bottom:1px solid #e4eaf1;padding:15px}.wg-enterprise-register .wg-er-header,.wg-enterprise-register .wg-er-footer{padding:12px 15px}}
+@media(prefers-reduced-motion:reduce){.wg-enterprise-register,.wg-enterprise-register *{animation:none!important;transition:none!important}}

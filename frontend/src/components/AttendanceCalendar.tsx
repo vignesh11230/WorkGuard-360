@@ -1,4 +1,7 @@
+import type { LoggedInUser } from "./Login";
+import LeaveManagement from "./LeaveManagement";
 import "./AttendanceCommand.css";
+import "./AttendanceHeaderFinal.css";
 import AttendanceTimePicker from "./AttendanceTimePicker";
 
 import "./AttendanceCalendarUpgrade.css";
@@ -13,7 +16,7 @@ import * as XLSX from "xlsx";
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-const API_URL = "/api/attendance";
+const API_URL = "http://localhost:4000/api/attendance";
 
 type AttendanceStatus = "present" | "absent" | "leave" | "half_day";
 
@@ -122,10 +125,7 @@ function formatWorkedDuration(
 
 interface AttendanceCalendarProps {
   employees: Employee[];
-  user: {
-    role: "admin" | "employee";
-    employeeId: string | null;
-  };
+  user: LoggedInUser;
 }
 
 const STATUS_LABELS: Record<AttendanceStatus, string> = {
@@ -157,6 +157,8 @@ function getTime(value: string | null): string {
 
 function AttendanceCalendar({ employees, user }: AttendanceCalendarProps) {
   const isAdmin = user.role === "admin";
+  const [ptoOpen, setPtoOpen] = useState(false);
+  useEffect(() => { if (!ptoOpen) return; const close = (e: KeyboardEvent) => { if (e.key === "Escape") setPtoOpen(false); }; window.addEventListener("keydown", close); return () => window.removeEventListener("keydown", close); }, [ptoOpen]);
   const [view, setView] = useState<"all" | "individual">("all");
   const [selectedEmployee, setSelectedEmployee] = useState("");
   const [holidays, setHolidays] = useState<CompanyHoliday[]>([]);
@@ -324,7 +326,7 @@ useEffect(() => {
 
   async function loadHolidays() {
     try {
-      const response = await fetch("/api/holidays", {
+      const response = await fetch("http://localhost:4000/api/holidays", {
         headers: authHeaders(),
       });
       const data: {
@@ -1246,66 +1248,32 @@ useEffect(() => {
   ])
 );
 
+  const calendarIcon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18M8 14h2m4 0h2m-8 4h2m4 0h2"/></svg>;
+  const reviewIcon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="white"/><path d="m9 14 2 2 4-5"/></svg>;
+
   return (
     <section className="attendance-calendar-section">
-      {/* Heading and view selection */}
-      <div className="attendance-calendar-heading">
-        <div>
-          <h2>Attendance Calendar</h2>
-          <p>{isAdmin ? "View and manage employee attendance by date." : "View your attendance by date."}</p>
-        </div>
-
-        {isAdmin && <div className="attendance-view-switch">
-          <button
-            type="button"
-            className={effectiveView === "all" ? "active" : ""}
-            onClick={() => {
-              setView("all");
-              setError("");
-              setSuccess("");
-            }}
-          >
-            All Employees
+      <div className="wg-att-header">
+        <div className="wg-att-header-top">
+          <div className="wg-att-heading">
+            <span className="wg-att-calendar-icon" aria-hidden="true">{calendarIcon}</span>
+            <div><h2>Attendance Calendar</h2><p>{isAdmin ? "View and manage employee attendance by date." : "View your attendance by date."}</p></div>
+          </div>
+          <div className="regularization-toolbar" >
+        <button type="button" className="regularization-apply-button" onClick={() => setPtoOpen(true)}><span aria-hidden="true" className="wg-att-action-icon">{calendarIcon}</span>PTO</button>
+        {isAdmin && (
+          <button type="button" className="regularization-apply-button" onClick={() => {
+            setRegularizationError('');
+            setRegularizationModal('admin');
+          }}>
+            <span aria-hidden="true" className="wg-att-action-icon">{reviewIcon}</span>Regularizations{regularizations.filter(item => item.status === 'pending').length > 0
+              ? ` (${regularizations.filter(item => item.status === 'pending').length})` : ''}
           </button>
-
-          <button
-            type="button"
-            className={effectiveView === "individual" ? "active" : ""}
-            onClick={() => {
-              setView("individual");
-              setError("");
-              setSuccess("");
-            }}
-          >
-            Individual
-          </button>
-        </div>}
+        )}
       </div>
-
-      {/* Individual employee selection */}
-      {isAdmin && effectiveView === "individual" && (
-        <div className="calendar-employee-filter">
-          <label htmlFor="calendar-employee">Select Employee</label>
-
-          <select
-            id="calendar-employee"
-            value={selectedEmployee}
-            onChange={(event) => setSelectedEmployee(event.target.value)}
-          >
-            <option value="">Choose an employee</option>
-
-            {employees.map((employee) => (
-              <option key={employee.id} value={employee.id}>
-                {employee.employee_code} - {employee.first_name}{" "}
-                {employee.last_name ?? ""}
-              </option>
-            ))}
-          </select>
         </div>
-      )}
-
-      {/* Month navigation */}
-      <div className="calendar-month-navigation">
+        <div className="wg-att-header-bottom">
+          <div className="calendar-month-navigation">
         <button type="button" onClick={() => changeMonth(-1)}>
           ‹
         </button>
@@ -1331,18 +1299,61 @@ useEffect(() => {
           Today
         </button>
       </div>
-
-      {isAdmin && (
-        <div className="regularization-toolbar">
-          <button type="button" className="regularization-apply-button" onClick={() => {
-            setRegularizationError('');
-            setRegularizationModal('admin');
-          }}>
-            Review Regularizations{regularizations.filter(item => item.status === 'pending').length > 0
-              ? ` (${regularizations.filter(item => item.status === 'pending').length})` : ''}
+          {isAdmin && <div className="attendance-view-switch">
+          <button
+            type="button"
+            className={effectiveView === "all" ? "active" : ""}
+            onClick={() => {
+              setView("all");
+              setError("");
+              setSuccess("");
+            }}
+          >
+            All Employees
           </button>
+
+          <button
+            type="button"
+            className={effectiveView === "individual" ? "active" : ""}
+            onClick={() => {
+              setView("individual");
+              setError("");
+              setSuccess("");
+            }}
+          >
+            Individual
+          </button>
+        </div>}
+        </div>
+      </div>
+      {/* Individual employee selection */}
+      {isAdmin && effectiveView === "individual" && (
+        <div className="calendar-employee-filter">
+          <label htmlFor="calendar-employee">Select Employee</label>
+
+          <select
+            id="calendar-employee"
+            value={selectedEmployee}
+            onChange={(event) => setSelectedEmployee(event.target.value)}
+          >
+            <option value="">Choose an employee</option>
+
+            {employees.map((employee) => (
+              <option key={employee.id} value={employee.id}>
+                {employee.employee_code} - {employee.first_name}{" "}
+                {employee.last_name ?? ""}
+              </option>
+            ))}
+          </select>
         </div>
       )}
+
+      {ptoOpen && createPortal(
+        <div className="regularization-modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) setPtoOpen(false); }} style={{display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+          <section role="dialog" aria-modal="true" aria-label="PTO" className="wg-pto-modal">
+            <LeaveManagement employees={employees} user={user} onClose={()=>setPtoOpen(false)} />
+          </section>
+        </div>, document.body)}
       {regularizationSuccess && <p role="status" className="regularization-success">{regularizationSuccess}</p>}
       {regularizationError && !regularizationModal && <p role="alert" className="regularization-error">{regularizationError}</p>}
 

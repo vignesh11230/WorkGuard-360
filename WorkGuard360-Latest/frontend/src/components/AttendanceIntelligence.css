@@ -1,0 +1,750 @@
+
+/* ==========================================
+   WORKGUARD 360
+   ATTENDANCE INTELLIGENCE STUDIO
+   ========================================== */
+
+.wg-ai {
+  --ai-blue: #245cff;
+  --ai-text: #14284b;
+  --ai-muted: #71839f;
+  --ai-border: #d9e4f5;
+
+  margin: 22px 0;
+  padding: 24px;
+  background: linear-gradient(145deg, #fff, #f7faff);
+  border: 1px solid var(--ai-border);
+  border-radius: 20px;
+  box-shadow: 0 12px 35px #244d9010;
+  color: var(--ai-text);
+  color-scheme: light;
+  min-width: 0;
+}
+
+.wg-ai * {
+  box-sizing: border-box;
+}
+
+.wg-ai h3,
+.wg-ai h4,
+.wg-ai strong {
+  color: #14284b !important;
+  -webkit-text-fill-color: currentColor !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+.wg-ai h3 {
+  margin: 8px 0;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+
+.wg-ai h4 {
+  margin: 0 0 5px;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.wg-ai p {
+  margin: 5px 0;
+  color: var(--ai-muted);
+  font-size: 12px;
+}
+
+.wg-ai small {
+  color: var(--ai-muted);
+  font-size: 11px;
+}
+
+.wg-ai-eyebrow {
+  color: #245cff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.wg-ai-header,
+.wg-ai-header-actions,
+.wg-ai-toolbar,
+.wg-ai-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wg-ai-header,
+.wg-ai-toolbar {
+  justify-content: space-between;
+}
+
+.wg-ai-header {
+  margin-bottom: 25px;
+}
+
+.wg-ai-month {
+  padding: 11px 15px;
+  background: #eef4ff;
+  border: 1px solid #d6e3fa;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #365c9a;
+}
+
+/* EXPORT BUTTONS */
+
+.wg-ai .wg-ai-excel,
+.wg-ai .wg-ai-pdf {
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid #ffffff55 !important;
+  border-radius: 9px;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: transform 180ms, box-shadow 180ms;
+}
+
+.wg-ai .wg-ai-excel {
+  background: linear-gradient(145deg, #20b86b, #087c40) !important;
+  box-shadow: 0 3px 0 #075b31, 0 7px 15px #15965325;
+}
+
+.wg-ai .wg-ai-pdf {
+  background: linear-gradient(145deg, #ff626b, #c51e32) !important;
+  box-shadow: 0 3px 0 #95172a, 0 7px 15px #dc262625;
+}
+
+.wg-ai .wg-ai-excel:not(:disabled):hover,
+.wg-ai .wg-ai-pdf:not(:disabled):hover {
+  transform: translateY(-3px);
+  filter: brightness(1.08);
+}
+
+.wg-ai button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wg-ai button:not(:disabled):active {
+  transform: translateY(2px);
+}
+
+/* PERFORMANCE OVERVIEW */
+
+.wg-ai-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 15px;
+}
+
+.wg-ai-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wg-ai .present {
+  --tone: #07865d;
+  --soft: #e6f8ef;
+  --edge: #a9dfc6;
+}
+
+.wg-ai .absent {
+  --tone: #dc334a;
+  --soft: #ffedf0;
+  --edge: #f3b8c2;
+}
+
+.wg-ai .leave {
+  --tone: #ac7507;
+  --soft: #fff5dd;
+  --edge: #ecd49b;
+}
+
+.wg-ai .halfDay {
+  --tone: #245cff;
+  --soft: #eaf1ff;
+  --edge: #b9ceff;
+}
+
+.wg-ai .wg-ai-metric {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 13px;
+  min-width: 0;
+  min-height: 148px;
+  padding: 15px;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--edge) !important;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #fff, var(--soft)) !important;
+  color: var(--tone) !important;
+  box-shadow:
+    inset 0 1px 2px #fff,
+    0 4px 0 var(--edge),
+    0 9px 18px #233e7410;
+  cursor: pointer;
+  transition: transform 200ms, box-shadow 200ms;
+}
+
+.wg-ai .wg-ai-metric::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    130px circle at var(--mx, 50%) var(--my, 50%),
+    #ffffff,
+    transparent 80%
+  );
+  opacity: 0;
+  transition: opacity 200ms;
+  pointer-events: none;
+}
+
+.wg-ai .wg-ai-metric:hover {
+  transform: translateY(-4px);
+  background: linear-gradient(145deg, #fff, var(--soft)) !important;
+  color: var(--tone) !important;
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    0 5px 0 var(--edge),
+    0 15px 24px #233e7418;
+}
+
+.wg-ai .wg-ai-metric:hover::before {
+  opacity: 1;
+}
+
+.wg-ai .wg-ai-metric.selected {
+  outline: 2px solid var(--tone);
+  outline-offset: -2px;
+}
+
+.wg-ai-metric-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.wg-ai-metric-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: #ffffffb8;
+  font-size: 20px;
+  box-shadow: 0 3px 6px #233e740a;
+}
+
+.wg-ai .wg-ai-metric strong {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--tone) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.wg-ai-metric small {
+  color: var(--tone);
+  font-weight: 600;
+}
+
+/* CIRCULAR ATTENDANCE SCORE */
+
+.wg-ai-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px;
+  min-width: 0;
+  border: 1px solid #cbdcff;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff, #edf3ff);
+  box-shadow: inset 0 1px 2px #fff, 0 4px 0 #d5e2fa;
+}
+
+.wg-ai-ring {
+  position: relative;
+  width: 125px;
+  height: 125px;
+  flex: 0 0 125px;
+}
+
+.wg-ai-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wg-ai-ring-track {
+  fill: none;
+  stroke: #dce6f6;
+  stroke-width: 10;
+}
+
+.wg-ai-ring-fill {
+  fill: none;
+  stroke: #245cff;
+  stroke-width: 10;
+  stroke-linecap: round;
+  filter: drop-shadow(0 2px 4px #245cff40);
+  transition: stroke-dasharray 700ms ease;
+  animation: wg-ai-ring-enter 900ms ease-out;
+}
+
+@keyframes wg-ai-ring-enter {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+.wg-ai-ring-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.wg-ai .wg-ai-ring-value strong {
+  font-size: 25px;
+  color: #245cff !important;
+  font-weight: 850;
+}
+
+.wg-ai-score-info {
+  min-width: 0;
+}
+
+.wg-ai-score-info h4 {
+  margin-top: 8px;
+}
+
+.wg-ai-score-info small {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+/* ATTENDANCE DISTRIBUTION */
+
+.wg-ai-distribution {
+  margin-top: 20px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--ai-border);
+  border-radius: 13px;
+}
+
+.wg-ai-distribution-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.wg-ai-distribution-heading > span {
+  color: var(--ai-muted);
+}
+
+.wg-ai-distribution-track {
+  display: flex;
+  height: 12px;
+  margin: 15px 0;
+  background: #e8edf5;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.wg-ai-distribution-track > div {
+  transition: width 650ms ease;
+}
+
+.wg-ai-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.wg-ai-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #617796;
+}
+
+.wg-ai-legend i,
+.wg-ai-footer i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* SEARCH AND SORT */
+
+.wg-ai-toolbar {
+  margin: 25px 0 15px;
+}
+
+.wg-ai-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  min-height: 40px;
+  background: #fff;
+  border: 1px solid #cfddf4;
+  border-radius: 9px;
+}
+
+.wg-ai-search > span {
+  color: #245cff;
+  font-size: 23px;
+}
+
+.wg-ai .wg-ai-search input {
+  width: 180px;
+  min-width: 0;
+  padding: 9px 0;
+  border: none !important;
+  outline: none;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #14284b !important;
+  font-size: 12px;
+}
+
+.wg-ai-search:focus-within {
+  border-color: #245cff;
+  box-shadow: 0 0 0 3px #245cff15;
+}
+
+.wg-ai .wg-ai-controls select {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #cfddf4;
+  border-radius: 9px;
+  background: #fff !important;
+  color: #14284b !important;
+  font-size: 12px;
+}
+
+.wg-ai .wg-ai-reset {
+  background: #edf3ff !important;
+  color: #245cff !important;
+  border: 1px solid #d2dfff !important;
+  border-radius: 8px;
+  padding: 10px 13px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* EMPLOYEE PERFORMANCE TABLE */
+
+.wg-ai-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ai-border);
+  border-radius: 13px;
+  background: #fff;
+}
+
+.wg-ai-table {
+  width: 100%;
+  min-width: 730px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.wg-ai-table th {
+  padding: 15px;
+  background: #edf3fc;
+  color: #52709b;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.wg-ai-table td {
+  padding: 16px 15px;
+  border-bottom: 1px solid #e6edf7;
+  color: #14284b;
+  vertical-align: middle;
+}
+
+.wg-ai-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.wg-ai-table tbody tr {
+  transition: background 180ms;
+}
+
+.wg-ai-table tbody tr:hover {
+  background: #f3f7ff;
+}
+
+.wg-ai-table .wg-ai-row-open {
+  background: #edf4ff;
+}
+
+.wg-ai-person {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.wg-ai-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid #b7ceff;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #fff, #dce8ff);
+  box-shadow: 0 3px 0 #c2d5f7;
+  color: #245cff;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.wg-ai-person strong {
+  display: block;
+  font-size: 12px;
+}
+
+.wg-ai-person small {
+  display: block;
+  margin-top: 5px;
+}
+
+.wg-ai-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 7px 10px;
+  background: var(--soft);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  color: var(--tone);
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.wg-ai-progress {
+  min-width: 110px;
+}
+
+.wg-ai .wg-ai-progress strong {
+  display: block;
+  color: #245cff !important;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.wg-ai-progress-track {
+  height: 7px;
+  background: #e2e9f5;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.wg-ai-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #61a7ff, #245cff);
+  transition: width 650ms ease;
+}
+
+.wg-ai .wg-ai-expand {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: #edf3ff !important;
+  border: 1px solid #c8d9fc !important;
+  border-radius: 9px;
+  color: #245cff !important;
+  font-size: 21px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 180ms, transform 180ms;
+}
+
+.wg-ai .wg-ai-expand:hover,
+.wg-ai .wg-ai-expand.open {
+  background: #245cff !important;
+  color: #fff !important;
+}
+
+/* EXPANDABLE DAILY DETAILS */
+
+.wg-ai-detail-row > td {
+  padding: 12px !important;
+  background: #f4f7fd;
+}
+
+.wg-ai-details {
+  padding: 16px;
+  border: 1px solid #cfddf6;
+  border-radius: 12px;
+  background: #fff;
+  animation: wg-ai-reveal 220ms ease-out;
+}
+
+@keyframes wg-ai-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wg-ai-detail-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+  max-height: 330px;
+  overflow-y: auto;
+}
+
+.wg-ai-day-record {
+  display: grid;
+  grid-template-columns: 80px 100px 100px 100px minmax(120px, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: #f7f9fd;
+  border: 1px solid #e5ecf8;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.wg-ai-day-record small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+}
+
+.wg-ai-note {
+  color: #617796;
+  overflow-wrap: anywhere;
+}
+
+.wg-ai-empty {
+  padding: 30px 15px;
+  text-align: center;
+  color: #71839f;
+  font-size: 13px;
+}
+
+/* FOOTER */
+
+.wg-ai-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 10px;
+  color: #71839f;
+}
+
+.wg-ai-footer > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.wg-ai-footer i {
+  background: #10b981;
+  box-shadow: 0 0 0 3px #10b98115;
+}
+
+.wg-ai button:focus-visible,
+.wg-ai select:focus-visible {
+  outline: 2px solid #245cff !important;
+  outline-offset: 3px;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 1350px) {
+  .wg-ai-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .wg-ai-score {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 750px) {
+  .wg-ai {
+    padding: 15px;
+    border-radius: 14px;
+  }
+
+  .wg-ai-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wg-ai-metric {
+    min-height: 125px !important;
+  }
+
+  .wg-ai-header-actions,
+  .wg-ai-controls {
+    width: 100%;
+  }
+
+  .wg-ai-search {
+    flex: 1;
+  }
+
+  .wg-ai .wg-ai-search input {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-ai *,
+  .wg-ai *::before,
+  .wg-ai *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

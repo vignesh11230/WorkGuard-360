@@ -79,6 +79,7 @@ type Step = {
   is_required: boolean;
   is_archived: boolean;
   requires_approval: boolean;
+  approver_user_id: string | null;
   planned_minutes: number | null;
   display_order: number;
 };
@@ -153,7 +154,7 @@ async function lockedTask(client: PoolClient, taskId: string) {
 }
 
 // Production notifications are written in the same transaction as the job.
-async function notifyJob(client: PoolClient, taskId: string, audience: "queue" | "others" | "assigned" | "admins" | "employee", type: string, title: string, message: string, key: string, employeeId: string | null = null) {
+async function notifyJob(client: PoolClient, taskId: string, audience: "queue" | "others" | "assigned" | "admins" | "employee" | "approver", type: string, title: string, message: string, key: string, employeeId: string | null = null) {
   const result = await client.query(`INSERT INTO public.production_notifications
     (recipient_user_id, task_id, order_id, notification_type, title, message, deduplication_key, priority)
     SELECT u.id, t.id, t.order_id, $3::text,
@@ -169,6 +170,7 @@ async function notifyJob(client: PoolClient, taskId: string, audience: "queue" |
     LEFT JOIN public.employees e ON e.id = u.employee_id
     WHERE t.id = $1 AND u.is_active = true AND (
       ($2 = 'admins' AND u.role = 'admin') OR
+      ($2 = 'approver' AND u.id=t.approver_user_id AND (u.role='admin' OR e.employment_status='active')) OR
       (u.role = 'employee' AND e.employment_status = 'active' AND (
         ($2 = 'employee' AND e.id = $7::uuid) OR
         ($2 = 'assigned' AND e.id = t.assigned_employee_id
@@ -257,6 +259,7 @@ async function logEvent(
     if (task.assigned_employee_id || task.status === 'ready') await notifyJob(client, taskId, task.assigned_employee_id ? 'assigned' : 'queue', 'instructions_updated', 'Job instructions changed', 'Open My Production to view current instructions.', key);
   } else if (action === 'task_submitted') {
     await notifyJob(client, taskId, 'admins', 'job_submitted', 'Job submitted', 'An operation was submitted for completion.', key);
+    if(task.status==='awaiting_approval'&&task.approver_user_id) await notifyJob(client,taskId,'approver','job_submitted','Approval required','Review this operation.',key);
   } else if (action === 'task_approved' || action === 'task_rejected') {
     await notifyJob(client, taskId, 'assigned', action, 'Job review updated', action === 'task_approved' ? 'Your job was approved.' : 'Corrections are required.', key);
   }
@@ -309,7 +312,7 @@ async function canActOnTask(
     );
   }
 
-  if (!task.department_id || task.assignment_mode !== "department") return false;
+  if (!task.department_id || task.assignment_mode !== "department" || task.status !== "ready") return false;
 
   return employeeEligible(
     client,
@@ -460,6 +463,7 @@ router.get("/template", requireRole("admin"), async (_req, res) => {
 
 // Template edits are serialized with order creation. Archived steps remain
 // in the dependency graph so omitted steps can still be traversed.
+router.get("/approvers", requireRole("admin"), async (_req,res)=>{try{const r=await pool.query(`SELECT u.id,u.role,CASE WHEN u.role='admin' THEN u.username ELSE concat_ws(' ',e.first_name,e.last_name) END AS name FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active')) ORDER BY name`);return res.json({approvers:r.rows});}catch(e){return errorResponse(res,e);}});
 router.post("/template/steps", requireRole("admin"), async (req, res) => {
   const name = asText(req.body?.name, 200);
   const department = req.body?.department_id;
@@ -475,7 +479,9 @@ router.post("/template/steps", requireRole("admin"), async (req, res) => {
     const unique = [...new Set<string>(parents)];
     const valid = await client.query(`SELECT id FROM public.workflow_template_steps WHERE template_id=$1 AND NOT is_archived AND id=ANY($2::uuid[])`, [id,unique]);
     if (!d.rowCount || valid.rowCount !== unique.length) { await client.query("ROLLBACK"); return fail(res,400,"Invalid department or prerequisite."); }
-    const step = await client.query(`INSERT INTO public.workflow_template_steps (template_id,step_code,name,department_id,is_required,requires_approval,display_order) VALUES ($1,$2,$3,$4,false,$5,(SELECT COALESCE(MAX(display_order),0)+1 FROM public.workflow_template_steps WHERE template_id=$1)) RETURNING *`, [id,`CUSTOM_${randomUUID()}`,name,department,req.body?.requires_approval===true]);
+    const approver = req.body?.requires_approval===true ? req.body?.approver_user_id : null;
+    if(req.body?.requires_approval===true){if(typeof approver!=="string"||!uuid.test(approver)){await client.query("ROLLBACK");return fail(res,400,"Select an approver.");}const u=await client.query(`SELECT u.id FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.id=$1 AND u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active'))`,[approver]);if(!u.rowCount){await client.query("ROLLBACK");return fail(res,400,"Approver is inactive.");}}
+    const step = await client.query(`INSERT INTO public.workflow_template_steps (template_id,step_code,name,department_id,is_required,requires_approval,approver_user_id,display_order) VALUES ($1,$2,$3,$4,false,$5,$6,(SELECT COALESCE(MAX(display_order),0)+1 FROM public.workflow_template_steps WHERE template_id=$1)) RETURNING *`, [id,`CUSTOM_${randomUUID()}`,name,department,req.body?.requires_approval===true,approver]);
     for (const parent of unique) await client.query(`INSERT INTO public.workflow_step_dependencies (template_id,step_id,prerequisite_step_id) VALUES ($1,$2,$3)`,[id,step.rows[0].id,parent]);
     await client.query("COMMIT"); return res.status(201).json({success:true,step:step.rows[0]});
   } catch(error) { await client.query("ROLLBACK"); return errorResponse(res,error); } finally { client.release(); }
@@ -509,6 +515,13 @@ router.get("/orders", requireRole("admin"), async (req, res) => {
          TO_CHAR(o.delivery_date, 'YYYY-MM-DD') AS delivery_date,
          (SELECT concat_ws(' ', e.first_name, e.last_name) FROM public.employees e WHERE e.id=o.owner_employee_id) AS owner_name,
          (SELECT COUNT(*)::int FROM public.production_designs pd WHERE pd.order_id = o.id) AS design_count,
+         (SELECT COALESCE(jsonb_agg(to_jsonb(d) ORDER BY d.design_number), '[]'::jsonb) FROM (
+           SELECT pd.id, pd.design_number, pd.design_name, pd.quantity, pd.print_method,
+             TO_CHAR(pd.delivery_date, 'YYYY-MM-DD') AS delivery_date,
+             (SELECT COUNT(*)::int FROM public.production_order_tasks pt WHERE pt.design_id=pd.id) AS total_tasks,
+             (SELECT COUNT(*)::int FROM public.production_order_tasks pt WHERE pt.design_id=pd.id AND pt.status IN ('completed','skipped')) AS completed_tasks
+           FROM public.production_designs pd WHERE pd.order_id=o.id
+         ) d) AS designs,
          COUNT(t.id)::int AS total_tasks,
          COUNT(t.id) FILTER (
            WHERE t.status IN ('completed', 'skipped')
@@ -582,6 +595,7 @@ router.get(
            TO_CHAR(COALESCE(pd.delivery_date,o.delivery_date), 'YYYY-MM-DD') AS delivery_date,
            d.name AS department_name,
            CASE
+             WHEN t.approver_user_id = $2::uuid AND t.status = 'awaiting_approval' AND o.status='active' THEN 'approval'
              WHEN t.assigned_employee_id = $1::uuid
                THEN 'assigned'
              ELSE 'department_queue'
@@ -596,11 +610,12 @@ router.get(
            ON e.id = $1::uuid
           AND e.employment_status = 'active'
          WHERE (
+             (t.approver_user_id=$2::uuid AND t.status='awaiting_approval' AND o.status='active') OR
              (t.assigned_employee_id = e.id
                AND (t.department_id IS NULL OR ${departmentMatchSql("e", "t.department_id")}))
              OR (
                 o.status = 'active'
-                AND (t.status = 'ready' OR (t.assignment_mode = 'department' AND t.status IN ('in_progress','needs_correction','awaiting_approval')))
+                AND t.status = 'ready' AND t.assignment_mode = 'department'
                 AND
                t.assigned_employee_id IS NULL
                AND t.department_id IS NOT NULL
@@ -618,7 +633,7 @@ router.get(
              ELSE 3
            END,
            o.created_at DESC`,
-        [employeeId]
+        [employeeId, req.user!.userId]
       );
 
       return res.json({
@@ -1018,10 +1033,10 @@ router.post(
              assigned_employee_id,
              status,
              requires_approval,
-             planned_minutes, design_id
+             planned_minutes, design_id, approver_user_id
            )
            VALUES
-           ($1,$2,$3,$4,$5,$6,NULL,'blocked',$7,$8,$9)
+           ($1,$2,$3,$4,$5,$6,NULL,'blocked',$7,$8,$9,$10)
            RETURNING id`,
           [
             order.id,
@@ -1031,7 +1046,7 @@ router.post(
             step.description,
             step.department_id,
             step.requires_approval,
-            step.planned_minutes, designId,
+            step.planned_minutes, designId, step.approver_user_id,
           ]
         );
 
@@ -1277,6 +1292,20 @@ router.get(
   }
 );
 
+// Individual task audit, independent of the order history limit.
+router.get("/tasks/:id/history", async (req,res) => {
+  const id=String(req.params.id);
+  if(!uuid.test(id)) return fail(res,400,"Invalid task ID.");
+  const client=await pool.connect();
+  try {
+    const r=await client.query("SELECT * FROM public.production_order_tasks WHERE id=$1",[id]);
+    const task=r.rows[0];
+    if(!task || !(await canActOnTask(client,req,task))) return fail(res,403,"Task access denied.");
+    const events=await client.query(`SELECT ev.*,u.username AS actor_name FROM public.workflow_task_events ev LEFT JOIN public.app_users u ON u.id=ev.actor_user_id WHERE ev.task_id=$1 ORDER BY ev.created_at DESC,ev.id DESC`,[id]);
+    return res.json({success:true,events:events.rows});
+  } catch(error) {return errorResponse(res,error);} finally {client.release();}
+});
+
 // =====================================================
 // START OR CLAIM TASK
 // PATCH /api/production/tasks/:id/start
@@ -1352,8 +1381,8 @@ router.patch(
       }
 
       const employeeId =
-        task.assignment_mode === "department" && !task.assigned_employee_id
-          ? null
+        task.assignment_mode === "department" && !task.assigned_employee_id && req.user!.role === "employee"
+          ? req.user!.employeeId
           : task.assigned_employee_id;
 
       const result = await client.query(
@@ -1398,6 +1427,40 @@ router.patch(
 // COMPLETE OR SUBMIT TASK
 // PATCH /api/production/tasks/:id/complete
 // =====================================================
+
+router.patch("/orders/:id/tasks/batch", async (req, res) => {
+  const orderId = String(req.params.id);
+  const ids: string[] = Array.isArray(req.body?.task_ids) ? req.body.task_ids.map(String) : [];
+  const action = req.body?.action;
+  if (!uuid.test(orderId) || ids.length < 2 || ids.length > 100 || new Set(ids).size !== ids.length || ids.some(id => !uuid.test(id)) || !["start", "complete"].includes(action)) return fail(res,400,"Invalid batch selection.");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const reject = async (status:number,message:string) => { await client.query("ROLLBACK"); return fail(res,status,message); };
+    const order = await client.query("SELECT * FROM public.production_orders WHERE id=$1 FOR UPDATE",[orderId]);
+    if (!order.rowCount || order.rows[0].status !== "active") return await reject(409,"Order is not active.");
+    const found = await client.query("SELECT * FROM public.production_order_tasks WHERE order_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE",[orderId,ids]);
+    const tasks = found.rows;
+    if (tasks.length !== ids.length || tasks.some(t=>!t.design_id || t.step_code!==tasks[0].step_code || t.department_id!==tasks[0].department_id) || new Set(tasks.map(t=>t.design_id)).size!==ids.length) return await reject(400,"Select the same operation on distinct products of this order.");
+    for (const task of tasks) {
+      if (!(await canActOnTask(client,req,task)) || (action === "complete" && req.user!.role !== "admin" && task.assignment_mode !== "department" && task.assigned_employee_id !== req.user!.employeeId)) return await reject(403,"A selected task is not authorized.");
+      if (action === "start" ? task.status !== "ready" : !["in_progress","needs_correction"].includes(task.status)) return await reject(409,"A selected task is no longer eligible.");
+      const blocked = await client.query(`SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id=d.prerequisite_task_id WHERE d.task_id=$1 AND p.status NOT IN ('completed','skipped') LIMIT 1`,[task.id]);
+      if (blocked.rowCount) return await reject(409,"A selected task has unfinished prerequisites.");
+    }
+    const note = asText(req.body?.note,2000)||null;
+    for (const task of tasks) {
+      const next = action === "start" ? "in_progress" : task.requires_approval ? "awaiting_approval" : "completed";
+      const employeeId = action === "start" && task.assignment_mode === "department" && !task.assigned_employee_id && req.user!.role === "employee" ? req.user!.employeeId : task.assigned_employee_id;
+      if (action === "start") await client.query("UPDATE public.production_order_tasks SET status='in_progress',assigned_employee_id=$2,assignment_mode=CASE WHEN $2::uuid IS NOT NULL AND assignment_mode <> 'team' THEN 'individual' ELSE assignment_mode END,started_at=COALESCE(started_at,NOW()),updated_at=NOW() WHERE id=$1",[task.id,employeeId]);
+      else await client.query("UPDATE public.production_order_tasks SET status=$2::varchar,completion_note=$3,completed_at=CASE WHEN $2::varchar='completed' THEN NOW() ELSE NULL END,updated_at=NOW() WHERE id=$1",[task.id,next,note]);
+      await logEvent(client,req,orderId,task.id,action === "start" ? "task_started" : "task_submitted",task.status,next,{note,employee_id:employeeId,batch_task_ids:ids});
+    }
+    if (action === "complete") for (const task of tasks) if (!task.requires_approval) await unlockAndFinish(client,orderId,task.design_id);
+    await client.query("COMMIT");
+    return res.json({success:true,count:tasks.length});
+  } catch(error) { await client.query("ROLLBACK"); return errorResponse(res,error); } finally {client.release();}
+});
 
 router.patch(
   "/tasks/:id/complete",
@@ -1450,44 +1513,16 @@ router.patch(
         );
       }
 
-      const nextStatus = task.requires_approval
-        ? "awaiting_approval"
-        : "completed";
-
-  
-const result = await client.query(
-  `UPDATE public.production_order_tasks
-   SET
-     status = $2::varchar,
-     completion_note = $3::text,
-     completed_at = CASE
-       WHEN $2::varchar = 'completed' THEN NOW()
-       ELSE NULL
-     END,
-     updated_at = NOW()
-   WHERE id = $1
-   RETURNING *`,
-  [
-    task.id,
-    nextStatus,
-    asText(req.body?.note, 2000) || null,
-  ]
-);
-
-
-      await logEvent(
-        client,
-        req,
-        order.id,
-        task.id,
-        "task_submitted",
-        task.status,
-        nextStatus
+      const nextStatus = task.requires_approval ? "awaiting_approval" : "completed";
+      const result = await client.query(
+        `UPDATE public.production_order_tasks SET status=$2, completion_note=$3,
+          completed_at=CASE WHEN $2='completed' THEN NOW() ELSE NULL END, updated_at=NOW()
+          WHERE id=$1 RETURNING *`,
+        [task.id,nextStatus,asText(req.body?.note,2000)||null]
       );
-
-      if (nextStatus === "completed") {
-        await unlockAndFinish(client, order.id, task.design_id);
-      }
+      await logEvent(client,req,order.id,task.id,"task_submitted",task.status,nextStatus,
+        {note:asText(req.body?.note,2000)||null, employee_id:task.assigned_employee_id, started_at:task.started_at});
+      if(nextStatus === "completed") await unlockAndFinish(client,order.id,task.design_id);
 
       await client.query("COMMIT");
 
@@ -1511,7 +1546,7 @@ const result = await client.query(
 
 router.patch(
   "/tasks/:id/review",
-  requireRole("admin"),
+  requireRole("admin", "employee"),
   async (req, res) => {
     const taskId = String(req.params.id);
 
@@ -1552,6 +1587,8 @@ router.patch(
       }
 
       const { order, task } = found;
+      if(req.user!.role!=="admin"){const eligible=await client.query("SELECT id FROM public.employees WHERE id=$1 AND employment_status='active'",[req.user!.employeeId]);if(task.approver_user_id!==req.user!.userId||!eligible.rowCount){await client.query("ROLLBACK");return fail(res,403,"You are not the designated approver.");}}
+
 
       if (
         order.status !== "active" ||
@@ -1998,6 +2035,45 @@ async function recoverReadyNotifications() {
     console.error("[Production notifications] Recovery failed:", error);
   }
 }
+
+// Repair legacy self-claims without changing their original start time.
+async function recoverLegacyOwnership() {
+  const candidates = await pool.query(`SELECT t.id FROM public.production_order_tasks t
+    JOIN public.production_orders o ON o.id=t.order_id
+    WHERE o.status='active' AND t.assigned_employee_id IS NULL
+      AND t.assignment_mode='department' AND t.status IN ('in_progress','needs_correction','awaiting_approval')`);
+  for (const candidate of candidates.rows) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await lockedTask(client,candidate.id);
+      if (found && found.order.status==='active' && !found.task.assigned_employee_id &&
+          found.task.assignment_mode==='department' && ['in_progress','needs_correction','awaiting_approval'].includes(found.task.status)) {
+        const task = found.task;
+        const history = await client.query(`SELECT ev.id,ev.action,ev.actor_user_id,ev.details,u.employee_id,u.role,u.is_active
+          FROM public.workflow_task_events ev LEFT JOIN public.app_users u ON u.id=ev.actor_user_id
+          WHERE ev.task_id=$1 AND ev.action IN ('task_started','task_reassigned','task_ownership_recovered')
+          ORDER BY ev.created_at DESC,ev.id DESC LIMIT 1`,[task.id]);
+        const event = history.rows[0];
+        if (event?.action==='task_started' && event.role==='employee' && event.is_active && event.employee_id &&
+            (!event.details?.employee_id || event.details.employee_id===event.employee_id) &&
+            await employeeEligible(client,event.employee_id,task.department_id)) {
+          const conflicting = await client.query(`SELECT 1 FROM public.production_task_assignments WHERE task_id=$1 AND employee_id<>$2 AND assignment_status<>'removed' LIMIT 1`,[task.id,event.employee_id]);
+          if (!conflicting.rowCount) {
+            await client.query(`UPDATE public.production_order_tasks SET assigned_employee_id=$2,assignment_mode='individual',updated_at=NOW() WHERE id=$1`,[task.id,event.employee_id]);
+            await client.query(`INSERT INTO public.production_task_assignments (task_id,employee_id,assignment_role,assignment_source,assignment_status) VALUES ($1,$2,'lead','self_claim','in_progress') ON CONFLICT(task_id,employee_id) DO UPDATE SET assignment_role='lead',assignment_status='in_progress',removed_at=NULL,updated_at=NOW()`,[task.id,event.employee_id]);
+            await client.query(`INSERT INTO public.workflow_task_events (order_id,task_id,actor_user_id,action,previous_status,new_status,details) VALUES ($1,$2,NULL,'task_ownership_recovered',$3,$3,$4::jsonb)`,[task.order_id,task.id,task.status,JSON.stringify({employee_id:event.employee_id,source_event_id:event.id,source_actor_user_id:event.actor_user_id})]);
+          }
+        }
+      }
+      await client.query("COMMIT");
+    } catch(error) {
+      await client.query("ROLLBACK");
+      console.error("[Production ownership] Recovery failed for task",candidate.id,error);
+    } finally { client.release(); }
+  }
+}
+void recoverLegacyOwnership().catch(error=>console.error("[Production ownership] Recovery failed",error));
 
 console.info("[Production notifications] Starting ready-job recovery...");
 void recoverReadyNotifications();

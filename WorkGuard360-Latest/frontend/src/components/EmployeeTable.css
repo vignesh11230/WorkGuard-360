@@ -1,0 +1,167 @@
+.wg-directory{background:#fff;border:1px solid #e5eaf1;border-radius:14px;box-shadow:0 4px 20px rgba(20,40,80,.035);overflow:hidden;color:#253248}
+.wg-directory-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 24px;border-bottom:1px solid #edf0f5}
+.wg-directory-heading h2{margin:0;font-size:17px;font-weight:750;color:#17253b}
+.wg-directory-heading p{margin:5px 0 0;color:#8190a5;font-size:13px}
+.wg-directory-sort{display:flex;align-items:center;gap:9px;color:#7b889c;font-size:12px;white-space:nowrap}
+.wg-directory-sort select,.wg-directory-status-select{background:#fff;border:1px solid #e1e7ef;border-radius:8px;padding:9px 11px;color:#35445a;font:inherit;font-size:12px;cursor:pointer}
+.wg-directory-scroll{overflow-x:auto}
+.wg-directory-table{width:100%;border-collapse:collapse;text-align:left;min-width:900px}
+.wg-directory-table th{background:#f8fafc;color:#8794a8;font-size:11px;letter-spacing:.055em;text-transform:uppercase;font-weight:750;padding:15px 19px;white-space:nowrap}
+.wg-directory-table td{padding:17px 19px;border-top:1px solid #edf1f6;font-size:13px;color:#526176;vertical-align:middle}
+.wg-directory-table tbody tr:hover{background:#fafcff}
+.wg-directory-person{display:flex;align-items:center;gap:12px;min-width:195px}
+.wg-directory-avatar{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#e9edff;color:#5164c9;font-size:13px;font-weight:800}
+.wg-directory-table tr:nth-child(4n + 2) .wg-directory-avatar{background:#e5f5ee;color:#2e916a}
+.wg-directory-table tr:nth-child(4n + 3) .wg-directory-avatar{background:#fff0e6;color:#c27a41}
+.wg-directory-table tr:nth-child(4n + 4) .wg-directory-avatar{background:#f1eaff;color:#8961c6}
+.wg-directory-identity{display:flex;flex-direction:column;gap:4px;min-width:0}
+.wg-directory-identity strong{color:#22324a;font-size:13px;font-weight:700;white-space:nowrap}
+.wg-directory-identity span{font-size:11px;color:#91a0b1;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wg-directory-code{font-weight:650;color:#65748a;font-size:12px}
+.wg-directory-status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:30px;font-size:11px;font-weight:700;white-space:nowrap}
+.wg-directory-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.wg-directory-status--active{color:#218c62;background:#e9f8f0}
+.wg-directory-status--on_leave{color:#ad7b20;background:#fff6df}
+.wg-directory-status--inactive{color:#c25b5b;background:#fff0f0}
+.wg-directory-status-select{min-width:108px;padding:8px 9px}
+.wg-directory-actions-col{text-align:right}
+.wg-directory-actions{display:flex;justify-content:flex-end;gap:8px}
+.wg-directory-actions button{border:1px solid #e2e8f0;border-radius:7px;background:#fff;padding:8px 12px;font-size:12px;font-weight:650;cursor:pointer}
+.wg-directory-actions .wg-directory-edit{color:#5368ca}
+.wg-directory-actions .wg-directory-delete{color:#cf5961}
+.wg-directory-actions button:hover{background:#f6f8fc}
+.wg-directory-footer{padding:15px 24px;border-top:1px solid #edf1f6;color:#8b98aa;font-size:12px}
+.wg-directory-footer strong{color:#40516a}
+.wg-directory-empty{padding:35px;text-align:center;color:#8391a5}
+.wg-directory-modal-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.58);display:grid;place-items:center;padding:20px}
+.wg-directory-modal{width:min(100%,450px);padding:28px;background:#fff;border-radius:16px;box-shadow:0 20px 70px rgba(0,0,0,.22);color:#29384c}
+.wg-directory-warning-icon{width:42px;height:42px;border-radius:12px;background:#fff0f0;color:#d34d54;display:grid;place-items:center;font-size:25px;font-weight:800;margin-bottom:15px}
+.wg-directory-modal h2{margin:0 0 10px;font-size:20px;color:#1b2b40}
+.wg-directory-modal p{font-size:13px;line-height:1.65;color:#65748a;margin:0 0 20px}
+.wg-directory-modal label{display:block;margin-bottom:9px;font-size:13px;color:#35445b}
+.wg-directory-modal input{width:100%;box-sizing:border-box;border:1px solid #d9e1eb;border-radius:9px;padding:12px 13px;color:#233247;background:#fff;font-size:14px}
+.wg-directory-modal input:focus{outline:2px solid #bdc9ff;outline-offset:1px}
+.wg-directory-modal .wg-directory-delete-error{color:#b73542;margin:10px 0 0}
+.wg-directory-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.wg-directory-modal-actions button{border:1px solid #e0e6ed;background:#fff;color:#42536b;border-radius:9px;padding:11px 15px;font-size:13px;font-weight:700;cursor:pointer}
+.wg-directory-modal-actions .wg-directory-confirm-delete{background:#d94c55;border-color:#d94c55;color:#fff}
+.wg-directory-modal-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:640px){.wg-directory-heading{padding:17px;align-items:flex-start;flex-direction:column}.wg-directory-footer{padding:14px 17px}.wg-directory-modal{padding:22px}}
+/* =========================================
+   WORKGUARD 360 — EMPLOYEE ACTION BUTTONS
+   ========================================= */
+
+.wg-directory .wg-directory-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Common button styling */
+
+.wg-directory .wg-directory-actions button {
+  min-height: 36px;
+  padding: 8px 15px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  opacity: 1 !important;
+  filter: none !important;
+  text-shadow: none !important;
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+/* BLUE EDIT BUTTON */
+
+.wg-directory .wg-directory-actions .wg-directory-edit {
+  background: linear-gradient(
+    145deg,
+    #f0f6ff,
+    #dce9ff
+  ) !important;
+
+  color: #1454dc !important;
+  -webkit-text-fill-color: #1454dc !important;
+  border: 1px solid #a9c7ff !important;
+  box-shadow: 0 2px 0 #b5cef5 !important;
+}
+
+.wg-directory .wg-directory-actions .wg-directory-edit:hover {
+  background: linear-gradient(
+    145deg,
+    #3989ff,
+    #1454dc
+  ) !important;
+
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #1454dc !important;
+  box-shadow:
+    0 3px 0 #1042b4,
+    0 5px 12px #2563eb30 !important;
+}
+
+/* RED DELETE BUTTON */
+
+.wg-directory .wg-directory-actions .wg-directory-delete {
+  background: linear-gradient(
+    145deg,
+    #fff5f5,
+    #ffe2e6
+  ) !important;
+
+  color: #dc1830 !important;
+  -webkit-text-fill-color: #dc1830 !important;
+  border: 1px solid #ffb1bc !important;
+  box-shadow: 0 2px 0 #f4b8c1 !important;
+}
+
+.wg-directory .wg-directory-actions .wg-directory-delete:hover {
+  background: linear-gradient(
+    145deg,
+    #ff465a,
+    #dc1029
+  ) !important;
+
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #dc1029 !important;
+  box-shadow:
+    0 3px 0 #ad0c20,
+    0 5px 12px #dc183030 !important;
+}
+
+/* Interactive press effect */
+
+.wg-directory .wg-directory-actions button:active {
+  transform: translateY(2px);
+  box-shadow: none !important;
+}
+
+/* Keyboard accessibility */
+
+.wg-directory .wg-directory-edit:focus-visible {
+  outline: 2px solid #2563eb !important;
+  outline-offset: 3px;
+}
+
+.wg-directory .wg-directory-delete:focus-visible {
+  outline: 2px solid #dc1830 !important;
+  outline-offset: 3px;
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-directory .wg-directory-actions button {
+    transition: none !important;
+    transform: none !important;
+  }
+}

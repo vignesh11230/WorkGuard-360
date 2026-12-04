@@ -42,7 +42,8 @@ import "./ReferenceUI.css";
 const API_URL = "/api/employees";
 
 const productionDepartments = [
-  ["overview", "Production Overview", "◈"],
+  ["overview", "Production Controller", "◈"],
+  ["orders", "My Orders", "▤"],
   ["sales", "Sales", "↗"],
   ["design", "Artwork", "✎"],
   ["sampling", "Sample & Approval", "◇"],
@@ -105,7 +106,7 @@ function App() {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [activePage, setActivePage] = useState("dashboard");
+  const [activePage, setActivePage] = useState(() => window.location.pathname.startsWith("/production/orders") ? "production-orders" : "dashboard");
   const [jobTarget, setJobTarget] = useState<{orderId: string | null; taskId: string | null; taken: boolean; version: number} | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -159,12 +160,26 @@ useEffect(() => {
   const [pathname, setPathname] = useState(() => window.location.pathname);
 
   useEffect(() => {
-    const syncPath = () => setPathname(window.location.pathname);
+    const syncPath = () => {
+      const path = window.location.pathname;
+      setPathname(path);
+      if (path.startsWith("/production/orders")) setActivePage("production-orders");
+      else if (path === "/dashboard") setActivePage(previous => previous === "production-orders" ? "dashboard" : previous);
+    };
     window.addEventListener("popstate", syncPath);
     return () => window.removeEventListener("popstate", syncPath);
   }, []);
 
   const isAdmin = user?.role === "admin";
+  useEffect(() => {
+    if (!isAdmin || pathname === "/") return;
+    if (activePage === "production-orders" && !pathname.startsWith("/production/orders")) {
+      window.history.pushState({}, "", "/production/orders"); setPathname("/production/orders");
+    } else if (activePage !== "production-orders" && pathname.startsWith("/production/orders")) {
+      window.history.pushState({}, "", "/dashboard"); setPathname("/dashboard");
+    }
+  }, [activePage, pathname, isAdmin]);
+
 
   const handleLogin = (newToken: string, loggedInUser: LoggedInUser) => {
     saveAuth(newToken, loggedInUser);
@@ -504,9 +519,7 @@ async function handleDelete(id: string): Promise<void> {
   const navigation = [
     
     ...(!isAdmin ? [{id:"dashboard",label:"Dashboard",icon:"◈",group:"WORKSPACE"}] : []),
-    ...(isAdmin ? [{ id: "employees", label: "Employees", icon: "♙", group: "WORKSPACE" }] : []),
     { id: "attendance", label: "Attendance", icon: "◷", group: "WORKSPACE" },
-    { id: "leave", label: "PTO", icon: "▤", group: "WORKSPACE" },
     { id: "fiveS", label: isAdmin ? "Task Planner" : "My Jobs", icon: "✦", group: "WORKSPACE" },
     { id: "holidays", label: "Announcements", icon: "▣", group: "WORKSPACE" },
     ...(isAdmin ? [{ id: "daily-report", label: "WorkLog", icon: "▤", group: "WORKSPACE" }] : []),
@@ -514,6 +527,7 @@ async function handleDelete(id: string): Promise<void> {
       id: id === "overview" ? "production" : `production-${id}`,
       label, icon, group: "PRODUCTION MANAGEMENT",
     })) : [{id:"my-production",label:"My Production",icon:"◈",group:"PRODUCTION MANAGEMENT"}]),
+    ...(isAdmin ? [{ id: "employees", label: "Employees", icon: "♙", group: "ADMINISTRATION" }] : []),
     ...(isAdmin ? [{ id: "accounts", label: "User Accounts", icon: "♧", group: "ADMINISTRATION" }] : []),
    
   ];
@@ -593,13 +607,13 @@ fiveS: {
                 ) : <button type="button" className="wg-command-group" aria-expanded={!closedGroups.includes(item.group) || !!navQuery.trim()} onClick={() => setClosedGroups(groups => groups.includes(item.group) ? groups.filter(g => g !== item.group) : [...groups, item.group])}><span>{item.group}</span><span aria-hidden="true">{closedGroups.includes(item.group) ? "›" : "⌄"}</span></button>)}
                 {(navQuery.trim() || (isProduction ? productionExpanded : !closedGroups.includes(item.group))) && (
                   <button type="button"
-                    className={`wg-nav-item ${isProduction ? "wg-department-nav-item" : ""} ${activePage === item.id ? "active" : ""}`}
-                    aria-current={activePage === item.id ? "page" : undefined}
+                    className={`wg-nav-item ${isProduction ? "wg-department-nav-item" : ""} ${(activePage === item.id || (item.id === "attendance" && activePage === "leave")) ? "active" : ""}`}
+                    aria-current={(activePage === item.id || (item.id === "attendance" && activePage === "leave")) ? "page" : undefined}
                     aria-label={item.label} title={item.label}
-                    onClick={() => { setJobTarget(null); setActivePage(item.id); setNavQuery(""); if(isProduction) setProductionExpanded(true); else setClosedGroups(groups => groups.filter(g => g !== item.group)); setShowForm(false); setError(""); setSuccess(""); }}>
+                    onClick={() => { setJobTarget(null); if(item.id === "production-orders" && window.location.pathname !== "/production/orders") { window.history.pushState({}, "", "/production/orders"); window.dispatchEvent(new PopStateEvent("popstate")); } setActivePage(item.id); setNavQuery(""); if(isProduction) setProductionExpanded(true); else setClosedGroups(groups => groups.filter(g => g !== item.group)); setShowForm(false); setError(""); setSuccess(""); }}>
                     <span className="wg-nav-icon" aria-hidden="true"><SidebarIcon id={item.id} /></span>
                     <span className="wg-nav-label">{item.label}</span>
-                    {activePage === item.id && <span className="wg-nav-active-dot" />}
+                    {(activePage === item.id || (item.id === "attendance" && activePage === "leave")) && <span className="wg-nav-active-dot" />}
                   </button>
                 )}
               </div>
@@ -684,10 +698,10 @@ fiveS: {
             key={item.id}
             type="button"
             className={
-              activePage === item.id ? "selected" : ""
+              (activePage === item.id || (item.id === "attendance" && activePage === "leave")) ? "selected" : ""
             }
             aria-current={
-              activePage === item.id ? "page" : undefined
+              (activePage === item.id || (item.id === "attendance" && activePage === "leave")) ? "page" : undefined
             }
             onClick={() => {
               setAccountOpen(false);
@@ -753,7 +767,7 @@ fiveS: {
         </div>
 
         <div className="wg-page-content">
-          {activePage !== "attendance" && activePage !== "leave" && !selectedProduction && (
+          {!["attendance", "leave", "production", "fiveS", "holidays", "daily-report"].includes(activePage) && !selectedProduction && (isAdmin || activePage !== "dashboard") && (
   <div className="wg-page-heading">
             <div><div className="wg-eyebrow">{isAdmin ? "ADMIN CONSOLE" : "EMPLOYEE PORTAL"}</div><h1>{activeMeta.title}</h1><p>{activeMeta.description}</p></div>
             {activePage === "employees" && isAdmin && <button className="add-employee-button wg-primary-action" onClick={toggleForm} type="button">{showForm ? "Cancel" : "+ Add Employee"}</button>}
@@ -784,7 +798,9 @@ fiveS: {
           </section>}
 
           {activePage === "daily-report" && <section className="wg-module-page">{isAdmin ? <DailyReportWorkspace key={user.username} admin={isAdmin} /> : <button type="button" onClick={()=>setActivePage("fiveS")}>Open My Jobs</button>}</section>}
-          {activePage === "attendance" && <section className="wg-module-page"><AttendanceCalendar employees={employees} user={user} /></section>}
+          {["attendance", "leave"].includes(activePage) && <section className="wg-module-page">
+            {activePage === "attendance" ? <AttendanceCalendar employees={employees} user={user} /> : <LeaveManagement employees={employees} user={user} />}
+          </section>}
  {isAdmin && activePage === "production" && (
   <section className="wg-module-page">
     <ProductionIntelligence key={`production-overview-${jobTarget?.version ?? 0}`} user={user} navigationTarget={jobTarget} />
@@ -792,7 +808,7 @@ fiveS: {
 )}  
 {isAdmin && activePage.startsWith("production-") && selectedProduction && (
   <section className="wg-module-page">
-    <ProductionIntelligence key={selectedProduction[0]} user={user} department={selectedProduction[1]} />
+    <ProductionIntelligence key={selectedProduction[0]} user={user} department={selectedProduction[0]==="orders"?undefined:selectedProduction[1]} ordersOnly={selectedProduction[0]==="orders"} />
   </section>
 )}
 {!isAdmin && activePage === "my-production" && <section className="wg-module-page"><EmployeeProductionStudio key={`${user.username}-${jobTarget?.version ?? 0}`} navigationTarget={jobTarget} /></section>}
@@ -805,7 +821,6 @@ fiveS: {
   </section>
 )}
 
-          {activePage === "leave" && <section className="wg-module-page"><LeaveManagement employees={employees} user={user} /></section>}
                     {activePage === "holidays" && <section className="wg-module-page"><CompanyHolidayManager key="announcements" user={user} /></section>}
           {activePage === "accounts" && isAdmin && <section className="wg-module-page"><UserAccountManager employees={employees} /></section>}
           {activePage === "profile" && <section className="wg-module-page"><AccountProfile user={user} employees={employees} onLogout={handleLogout} /></section>}

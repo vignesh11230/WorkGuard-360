@@ -1,0 +1,26 @@
+.attendance-calendar-section button.wg-time-trigger {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:42px;padding:10px 13px;border:1px solid #c4d4ed!important;border-radius:9px!important;background:#fff!important;color:#17365d!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;font-size:13px;cursor:pointer;}
+.attendance-calendar-section button.wg-time-trigger:hover:not(:disabled){background:#edf4ff!important;border-color:#245cff!important;}
+.attendance-calendar-section button.wg-time-trigger:disabled{opacity:.5;cursor:not-allowed;}
+.wg-time-dialog {position:fixed!important;inset:0!important;margin:auto!important;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0!important;border:1px solid #c4d6f5!important;border-radius:20px!important;background:linear-gradient(145deg,#fff,#edf4ff)!important;color:#17365d!important;box-shadow:0 5px 0 #a4b9de,0 24px 70px #10274b55!important;overflow:auto;box-sizing:border-box;}
+.wg-time-dialog::backdrop{background:#142b5059;backdrop-filter:blur(4px);}
+.wg-time-inner{padding:20px;display:grid;gap:16px;}
+.wg-time-dialog button{font:inherit;cursor:pointer;color:#17365d!important;-webkit-text-fill-color:currentColor!important;background:#fff!important;border:1px solid #c5d5ee!important;border-radius:8px!important;box-shadow:none!important;transform:none!important;}
+.wg-time-dialog button:hover{background:#dceaff!important;}
+.wg-time-dialog button:focus-visible,.wg-time-trigger:focus-visible{outline:2px solid #245cff!important;outline-offset:2px;}
+.wg-time-inner header,.wg-time-inner footer,.wg-time-digits,.wg-time-fine{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.wg-time-inner header strong{color:#17365d!important;-webkit-text-fill-color:currentColor!important;font-size:16px;}
+.wg-time-inner header button{width:30px;height:30px;font-size:20px;}
+.wg-time-digits{justify-content:center;}
+.wg-time-digits>button{font-size:32px;font-weight:750;padding:8px 14px;}
+.wg-time-digits>b{font-size:26px;}
+.wg-time-period{display:grid;gap:4px;}
+.wg-time-period button{padding:5px 9px;font-size:12px;font-weight:700;}
+.wg-time-dialog button[aria-pressed="true"],.wg-time-dialog button.wg-time-set{background:#245cff!important;color:#fff!important;border-color:#245cff!important;}
+.wg-time-dial{width:min(230px,100%);aspect-ratio:1;position:relative;margin:auto;border-radius:50%;background:#e3edfc;box-shadow:inset 0 2px 8px #a3b9de55;}
+.wg-time-hand{position:absolute;bottom:50%;left:calc(50% - 1px);width:2px;height:39%;background:#245cff;transform-origin:bottom center;pointer-events:none;}
+.wg-time-dial::after{content:"";position:absolute;left:calc(50% - 4px);top:calc(50% - 4px);width:8px;height:8px;background:#245cff;border-radius:50%;pointer-events:none;}
+.wg-time-dialog button.wg-time-number{position:absolute;translate:-50% -50%;width:34px;height:34px;padding:0;border-radius:50%!important;background:transparent!important;border:0!important;font-weight:650;}
+.wg-time-dialog button.wg-time-number[aria-pressed="true"]{background:#245cff!important;}
+.wg-time-fine{justify-content:center;min-height:30px;font-size:12px;color:#526b8e;}
+.wg-time-fine button{width:32px;height:30px;}
+.wg-time-inner footer button{flex:1;padding:10px 5px;font-size:12px;font-weight:700;}

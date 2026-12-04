@@ -1,0 +1,387 @@
+
+.eps {
+  --ep-blue: #1764ed;
+  --ep-line: #dce7f6;
+  --ep-text: #173353;
+  --ep-muted: #657d9b;
+
+  color: var(--ep-text);
+  color-scheme: light;
+  display: grid;
+  gap: 16px;
+  font-size: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.eps * {
+  box-sizing: border-box;
+}
+
+.eps h1,
+.eps h2,
+.eps h3,
+.eps h4 {
+  color: var(--ep-text) !important;
+  font-weight: 650;
+  margin: 0 0 10px;
+}
+
+.eps p {
+  color: var(--ep-muted);
+  margin: 0 0 10px;
+  line-height: 1.6;
+}
+
+.eps small {
+  color: var(--ep-muted);
+}
+
+.eps .eps-hero,
+.eps .eps-panel {
+  background: #ffffff;
+  border: 1px solid var(--ep-line);
+  border-radius: 16px;
+  padding: 22px;
+  min-width: 0;
+  box-shadow: 0 4px 18px rgba(23, 51, 83, 0.025);
+}
+
+/* Workspace header */
+
+.eps .eps-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(115deg, #ffffff, #edf4ff);
+}
+
+.eps .eps-hero h2 {
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+
+.eps .eps-hero small,
+.eps .eps-kicker {
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--ep-blue) !important;
+}
+
+/* Isolated button styling */
+
+.eps button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--ep-text) !important;
+  background: #ffffff !important;
+  border: 1px solid var(--ep-line);
+  border-radius: 10px;
+  padding: 10px;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.eps button:not(:disabled):hover {
+  background: #f0f6ff !important;
+  border-color: #91b6ff;
+  color: var(--ep-blue) !important;
+}
+
+.eps button:focus-visible {
+  outline: 3px solid #b6d0ff;
+  outline-offset: 3px;
+}
+
+.eps button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.eps .eps-hero button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Interactive job metrics */
+
+.eps .eps-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.eps .eps-metrics button {
+  display: grid;
+  text-align: left;
+  align-content: start;
+  gap: 12px;
+  padding: 22px;
+  min-height: 140px;
+  border-radius: 16px;
+  background: #ffffff !important;
+  color: var(--ep-text) !important;
+}
+
+.eps .eps-metrics button:hover {
+  background: #f4f8ff !important;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(23, 100, 237, 0.08);
+}
+
+.eps .eps-metrics svg,
+.eps .eps-detail svg {
+  color: var(--ep-blue);
+  flex-shrink: 0;
+}
+
+.eps .eps-metrics strong {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--ep-text) !important;
+  line-height: 1.2;
+}
+
+.eps .eps-metrics span {
+  color: var(--ep-text) !important;
+}
+
+.eps button.chosen,
+.eps button.chosen:hover {
+  background: #eaf2ff !important;
+  border-color: #80aaff !important;
+  color: var(--ep-blue) !important;
+  box-shadow: inset 0 0 0 1px rgba(23, 100, 237, 0.06);
+}
+
+/* Job workspace */
+
+.eps .eps-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.eps .eps-panel h3 {
+  font-size: 17px;
+  color: var(--ep-text) !important;
+}
+
+.eps .eps-tools {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.eps .eps-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  color: var(--ep-blue);
+}
+
+.eps input,
+.eps select,
+.eps textarea {
+  font: inherit;
+  color: var(--ep-text) !important;
+  background: #f5f8fc !important;
+  border: 1px solid var(--ep-line);
+  border-radius: 9px;
+  padding: 11px;
+  min-width: 0;
+  outline: none;
+}
+
+.eps input:focus,
+.eps select:focus,
+.eps textarea:focus {
+  border-color: var(--ep-blue);
+  box-shadow: 0 0 0 3px rgba(23, 100, 237, 0.09);
+}
+
+.eps input::placeholder,
+.eps textarea::placeholder {
+  color: #8092aa;
+}
+
+.eps select option {
+  color: var(--ep-text);
+  background: #ffffff;
+}
+
+.eps input {
+  width: 100%;
+}
+
+/* Individual job cards */
+
+.eps .eps-job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  margin-bottom: 9px;
+  padding: 16px;
+  gap: 12px;
+}
+
+.eps .eps-job div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.eps .eps-job strong {
+  color: var(--ep-text) !important;
+}
+
+.eps .eps-job span {
+  font-size: 12px;
+  color: #627b99 !important;
+}
+
+.eps .eps-job em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ep-blue);
+}
+
+/* Operation inspector */
+
+.eps .eps-detail {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--ep-line);
+}
+
+.eps .eps-detail strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--ep-text) !important;
+}
+
+.eps .eps-info {
+  background: #f2f6fc;
+  padding: 14px;
+  border-radius: 10px;
+  margin: 12px 0;
+  border: 1px solid #eaf0f8;
+}
+
+.eps .eps-info p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.eps .eps-note {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.eps textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+/* Primary action buttons */
+
+.eps button.eps-primary {
+  background: var(--ep-blue) !important;
+  color: #ffffff !important;
+  border-color: var(--ep-blue);
+  width: 100%;
+  font-weight: 600;
+  padding: 13px;
+}
+
+.eps button.eps-primary:not(:disabled):hover {
+  background: #0952d4 !important;
+  color: #ffffff !important;
+  box-shadow: 0 5px 16px rgba(23, 100, 237, 0.2);
+}
+
+/* Empty states and notifications */
+
+.eps .eps-empty,
+.eps footer {
+  color: var(--ep-muted) !important;
+  line-height: 1.6;
+}
+
+.eps footer {
+  font-size: 12px;
+}
+
+.eps .eps-error,
+.eps .eps-message {
+  padding: 12px 16px;
+  border: 1px solid;
+  border-radius: 10px;
+}
+
+.eps .eps-error {
+  color: #b42318;
+  background: #fff1f1;
+  border-color: #fecaca;
+}
+
+.eps .eps-message {
+  color: #087b55;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+/* Responsive workspace */
+
+@media (max-width: 850px) {
+  .eps .eps-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .eps .eps-hero {
+    align-items: flex-start;
+  }
+
+  .eps .eps-tools {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .eps .eps-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .eps .eps-hero {
+    flex-direction: column;
+  }
+
+  .eps .eps-panel {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eps button {
+    transition: none;
+  }
+
+  .eps .eps-metrics button:hover {
+    transform: none;
+  }
+}
