@@ -1,0 +1,45 @@
+.wg-indian-date {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.wg-indian-date > input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding-right: 32px !important;
+}
+
+.wg-indian-date > input.wg-indian-date-native {
+  position: absolute !important;
+  right: 0;
+  top: 0;
+  width: 30px !important;
+  height: 100% !important;
+  opacity: 0;
+  pointer-events: none;
+  padding: 0 !important;
+}
+
+.wg-indian-date > button.wg-indian-date-button {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.wg-indian-date > button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}

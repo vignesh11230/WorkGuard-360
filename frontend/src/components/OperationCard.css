@@ -22,3 +22,19 @@
 .pi-root .oc-admin-editor p[role=alert],.pi-root .oc-admin-editor p[role=status]{margin:0;padding:8px;border-radius:7px;font-size:11px;overflow-wrap:anywhere}
 .pi-root .oc-admin-editor p[role=alert]{background:#fff1f2;color:#b42332!important;border:1px solid #fecdd3}
 .pi-root .oc-admin-editor p[role=status]{background:#ecfdf5;color:#047857!important;border:1px solid #a7f3d0}
+
+
+
+
+
+
+/* Individual operation deletion */
+.pi-root .oc-card .oc-delete{color:#be123c!important;border:0;padding:5px;background:transparent}
+.pi-root .oc-card .oc-delete:hover{background:#fff1f2;color:#9f1239!important}
+.oc-delete-overlay{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0f172a80;padding:20px}
+.oc-delete-dialog{box-sizing:border-box;width:min(420px,100%);background:white;color:#172b4d;border-radius:16px;padding:24px;box-shadow:0 20px 70px #0f172a40;font:14px/1.5 system-ui,sans-serif}
+.oc-delete-dialog>svg{color:#be123c}.oc-delete-dialog h3{margin:10px 0;color:#172b4d;font-size:20px}.oc-delete-dialog p{margin:10px 0;color:#475569}.oc-delete-dialog p[role=alert]{color:#be123c}.oc-delete-dialog>div{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.oc-delete-dialog button{padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#334155;cursor:pointer;font:inherit}.oc-delete-dialog button:last-child{background:#be123c;color:white;border-color:#be123c}.oc-delete-dialog button:disabled{opacity:.6;cursor:wait}
+
+
+
+

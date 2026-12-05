@@ -1,3 +1,9 @@
+
+
+
+
+
+
 .pi-root .pi-modal.wg-smart-order{width:min(1600px,98vw)!important;max-width:98vw!important;max-height:96dvh!important;padding:12px 16px!important;overflow:auto;background:linear-gradient(145deg,#fff,#f2f7ff)!important;color:#172b4d!important;border-radius:16px!important}
 .wg-smart-order form{display:grid;gap:8px}.wg-smart-order .pi-panel-head{margin:0 0 6px!important;padding:6px 10px!important;background:#eaf2ff;border-radius:10px}.wg-smart-order h4{margin:0 0 5px!important;font-size:13px!important;color:#174caa!important}.wg-order-top{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:8px}.wg-order-info,.wg-order-quantity,.wg-order-designs,.wg-order-workflow{border:1px solid #d5e3f6;background:#fff;border-radius:10px;padding:8px;min-width:0}.pi-root .wg-smart-order .pi-form-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 8px!important}.wg-smart-order fieldset.pi-form-grid{margin:5px 0 0!important}.wg-smart-order legend{font-size:11px;color:#526581}.pi-root .wg-smart-order label{font-size:11px!important;gap:3px!important;color:#334e73!important}.pi-root .wg-smart-order input:not([type=checkbox]),.pi-root .wg-smart-order select{height:29px!important;min-height:29px!important;padding:4px 7px!important;font-size:12px!important;box-sizing:border-box;width:100%;min-width:0}.wg-order-quantity{background:#eff6ff}.wg-order-quantity>label{display:grid}.wg-allocation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.wg-allocation label{display:grid}.wg-quantity-status{font-size:11px;margin-top:8px;color:#175b9e}.wg-design-list{display:grid;gap:5px}.wg-design-row{border:1px solid #d5e3f6;border-radius:8px;padding:5px 8px;min-width:0}.wg-smart-order .pi-catalog-head{margin:3px 0!important;gap:5px}.wg-smart-order .pi-catalog-head button,.wg-design-list>button{padding:4px 8px!important;min-height:25px!important;font-size:11px!important}.pi-root .wg-smart-order .pi-catalog-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px!important;max-height:none!important;overflow:visible!important}.pi-root .wg-smart-order .pi-catalog-item label{min-height:22px!important;padding:3px 5px!important;font-size:10px!important;line-height:1.2}.wg-smart-order .pi-catalog-item>button{padding:2px 5px!important}.wg-smart-order .pi-modal-actions{position:sticky;bottom:0;background:#edf4ff;border-radius:8px;padding:6px!important;margin:0!important;display:flex;align-items:center;gap:8px}.wg-order-summary{margin-right:auto;font-size:12px;color:#174caa}.wg-smart-order .pi-warning{margin:3px 0!important;font-size:11px}.wg-smart-order button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}@media(max-width:900px){.wg-order-top{grid-template-columns:1fr}.pi-root .wg-smart-order .pi-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pi-root .wg-smart-order .pi-catalog-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
@@ -185,3 +191,73 @@
   opacity: 0.4 !important;
   cursor: default !important;
 }
+/* Inline product name and icon-only duplication */
+.pi-root .wg-smart-order .wg-fixed-lines{height:auto;max-height:360px;min-height:174px;overflow-y:auto}
+.pi-root .wg-smart-order .wg-direct-line{flex:none;min-width:0;padding:3px 0;gap:4px}
+.pi-root .wg-smart-order .wg-direct-line + .wg-direct-line{border-top:1px solid #d5e3f6;padding-top:7px}
+.wg-smart-order .wg-inline-line-head{display:flex;align-items:center;gap:5px;color:#174caa;font-size:11px}
+.wg-smart-order .wg-inline-line-head strong{margin-right:auto}
+.pi-root .wg-smart-order .wg-inline-icon{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border:1px solid #cdddf2;border-radius:5px;background:white;color:#174caa}
+.pi-root .wg-smart-order .wg-inline-icon:not(:disabled):hover{background:#dbeafe;border-color:#2563eb}
+/* Compact OP / DP / WL product cards */
+
+.pi-root .wg-smart-order .wg-fixed-lines {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 360px;
+  margin-top: 3px !important;
+  gap: 4px !important;
+  overflow-y: auto;
+}
+
+.pi-root .wg-smart-order .wg-direct-line {
+  padding: 0 !important;
+  gap: 3px !important;
+}
+
+.pi-root .wg-smart-order .wg-direct-line + .wg-direct-line {
+  padding-top: 6px !important;
+}
+
+.pi-root .wg-smart-order .wg-variant-head {
+  gap: 4px !important;
+  margin-bottom: 2px !important;
+  align-items: center;
+}
+
+.pi-root .wg-smart-order .wg-variant-head .wg-inline-icon {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  flex-shrink: 0;
+}
+
+.pi-root .wg-smart-order .wg-method-heading {
+  padding: 5px 2px !important;
+  min-width: 0;
+}
+
+.pi-root .wg-smart-order .wg-inline-line-head {
+  gap: 4px;
+  margin: 0 !important;
+}
+
+.pi-root .wg-smart-order .wg-method-total {
+  margin-top: 3px !important;
+}
+/* Final compact card layout and Indian date control alignment. */
+.pi-root .wg-smart-order .wg-fixed-lines.wg-single-line{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+.pi-root .wg-smart-order .wg-fixed-lines.wg-multiple-lines{height:auto!important;min-height:0!important;max-height:360px!important;overflow-y:auto!important;overflow-x:hidden!important}
+.pi-root .wg-smart-order .wg-direct-line{display:grid!important;grid-template-columns:minmax(0,1fr);align-content:start;gap:4px!important}
+.pi-root .wg-smart-order .wg-direct-line label{display:grid!important;min-width:0;gap:3px!important}
+.pi-root .wg-smart-order .wg-indian-date{position:relative!important;display:block!important;width:100%;min-width:0;height:29px!important}
+.pi-root .wg-smart-order .wg-indian-date > input[type="text"]{padding-right:32px!important;width:100%!important;display:block!important}
+.pi-root .wg-smart-order .wg-indian-date > input.wg-indian-date-native{position:absolute!important;inset:0 0 auto auto!important;width:28px!important;height:29px!important;min-height:0!important;opacity:0!important;pointer-events:none!important;padding:0!important}
+.pi-root .wg-smart-order .wg-indian-date > button.wg-indian-date-button{position:absolute!important;top:50%!important;right:3px!important;bottom:auto!important;left:auto!important;transform:translateY(-50%)!important;display:grid!important;place-items:center!important;width:25px!important;height:25px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#526581!important}
+.pi-root .wg-smart-order .wg-indian-date-button svg{display:block;width:16px;height:16px;margin:0!important}
+
+
+
+

@@ -1,6 +1,6 @@
-
 import { useEffect, useState } from "react";
 import type { Employee } from "../types/employee";
+import IndianDateInput from "./IndianDateInput";
 
 const API_URL = "/api/attendance";
 
@@ -224,12 +224,12 @@ function Attendance({ employees }: AttendanceProps) {
 
       <div className="attendance-date-filter">
         <label htmlFor="attendance-date">Select Date</label>
-        <input
-          id="attendance-date"
-          type="date"
-          value={selectedDate}
-          onChange={(event) => setSelectedDate(event.target.value)}
-        />
+        <IndianDateInput
+  id="attendance-date"
+  type="date"
+  value={selectedDate}
+  onChange={(event) => setSelectedDate(event.target.value)}
+/>
       </div>
 
       <div className="attendance-summary">

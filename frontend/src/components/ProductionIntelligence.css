@@ -1,4 +1,3 @@
-
 /* ==========================================================
    WORKGUARD 360 — PRODUCTION INTELLIGENCE
    Complete replacement stylesheet
@@ -1200,3 +1199,110 @@
 .pi-root .wg-edit-register-form .pi-primary:hover:not(:disabled){background:#be123c;border-color:#be123c;}
 @media(max-width:760px){.pi-root .pi-modal .pi-edit-order-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:480px){.pi-root .pi-modal .pi-edit-order-grid{grid-template-columns:1fr;}.pi-root .pi-modal.wg-edit-register-modal{padding:18px;}}
+
+/* Balanced individual order header — scoped to this header only. */
+.pi-root.wg-individual-orders .wg-balanced-header.wg-order-workspace-header{display:flex;align-items:center;flex-wrap:wrap;gap:16px;padding:14px 18px;}
+.pi-root.wg-individual-orders .wg-balanced-header .wg-order-workspace-nav{flex:0 0 auto;}
+.pi-root.wg-individual-orders .wg-balanced-header .wg-order-workspace-info{flex:1 1 600px;min-width:0;gap:16px;}
+.pi-root .wg-balanced-header .wg-header-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1;min-width:0;gap:0;}
+.pi-root .wg-balanced-header .wg-header-fields>div{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;padding:3px 14px;border-left:1px solid #ffffff26;}
+.pi-root .wg-balanced-header .wg-header-fields small{font-size:11px;font-weight:600;color:#c4d5eb!important;overflow-wrap:anywhere;}
+.pi-root .wg-balanced-header .wg-header-fields strong{font-size:16px;font-weight:700;line-height:1.35;color:#fff!important;-webkit-text-fill-color:#fff;overflow-wrap:anywhere;}
+.pi-root .wg-balanced-header .wg-order-workspace-progress{flex:none;padding-left:14px;border-left:1px solid #ffffff26;}
+@media(max-width:900px){.pi-root .wg-balanced-header .wg-header-fields{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px;}}
+@media(max-width:480px){.pi-root.wg-individual-orders .wg-balanced-header .wg-order-workspace-info{flex-wrap:wrap;}.pi-root .wg-balanced-header .wg-header-fields{flex-basis:100%;}.pi-root .wg-balanced-header .wg-order-workspace-progress{text-align:left;}}
+/* Equal height and alignment for toolbar controls */
+.pi-root .pi-task-workspace .wg-operations-toolbar {
+  align-items: end;
+}
+
+.pi-root .wg-operations-toolbar select,
+.pi-root .wg-operations-toolbar .pi-task-search > div,
+.pi-root .wg-operations-toolbar button.wg-operations-reset {
+  box-sizing: border-box !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 38px !important;
+  margin: 0 !important;
+}
+
+.pi-root .wg-operations-toolbar button.wg-operations-reset {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: end !important;
+  gap: 7px !important;
+  padding: 0 16px !important;
+  line-height: 1 !important;
+  border-radius: 8px !important;
+}
+
+.pi-root .wg-operations-reset svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin: 0 !important;
+}
+/* Final reset alignment correction */
+
+.pi-root .wg-operations-toolbar > label {
+  margin: 0 !important;
+  padding: 0 !important;
+  align-self: end !important;
+}
+
+.pi-root .wg-operations-toolbar > label > select {
+  height: 38px !important;
+  min-height: 38px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.pi-root .wg-reset-container {
+  display: flex !important;
+  align-items: flex-end !important;
+  align-self: end !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.pi-root .wg-reset-container > button.wg-operations-reset {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 38px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 15px !important;
+  gap: 7px !important;
+  border: 1px solid #dbe2ea !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  color: #475569 !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  transform: none !important;
+}
+
+.pi-root .wg-reset-container > button:hover {
+  background: #fff1f2 !important;
+  border-color: #fda4af !important;
+  color: #be123c !important;
+}
+
+@media (max-width: 1100px) {
+  .pi-root .wg-operations-toolbar > .wg-reset-container {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .pi-root .wg-operations-toolbar > .wg-reset-container {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}

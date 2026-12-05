@@ -64,7 +64,7 @@ function fail(res, error) {
 // GET /api/5s/categories
 router.get("/categories", async (_req, res) => {
     try {
-        const result = await db_1.pool.query("SELECT DISTINCT category FROM public.five_s_jobs ORDER BY category");
+        const result = await db_1.pool.query("SELECT DISTINCT category FROM public.five_s_jobs WHERE deleted_at IS NULL ORDER BY category");
         return res.json({
             success: true,
             categories: result.rows.map((row) => row.category),
@@ -101,7 +101,7 @@ router.get("/jobs", async (req, res) => {
           LIMIT 1
         ) AS latest_evidence_id
       FROM public.five_s_jobs j
-      ${isAdmin ? "" : "WHERE j.assigned_employee_id = $1"}
+      WHERE j.deleted_at IS NULL ${isAdmin ? "" : "AND j.assigned_employee_id = $1"}
       ORDER BY j.created_at DESC
       `, isAdmin ? [] : [req.user.employeeId]);
         const jobs = await Promise.all(result.rows.map(async (job) => {
@@ -303,7 +303,7 @@ for (const daily of [false, true]) {
                     await client.query("ROLLBACK");
                     return res.status(409).json({ success: false, message });
                 };
-                const job = await client.query(`SELECT * FROM public.five_s_jobs WHERE id=$1 AND assigned_employee_id=$2 AND schedule_type=$3 FOR UPDATE`, [jobId, req.user.employeeId, daily ? "continuous" : "single"]);
+                const job = await client.query(`SELECT * FROM public.five_s_jobs WHERE id=$1 AND assigned_employee_id=$2 AND schedule_type=$3 AND deleted_at IS NULL FOR UPDATE`, [jobId, req.user.employeeId, daily ? "continuous" : "single"]);
                 if (!job.rowCount)
                     return await deny("Assignment unavailable.");
                 let record = job.rows[0];
@@ -360,7 +360,7 @@ router.get("/evidence/:id/photo", async (req, res) => {
         j.assigned_employee_id
       FROM public.five_s_evidence e
       JOIN public.five_s_jobs j ON j.id = e.job_id
-      WHERE e.id = $1
+      WHERE e.id = $1 AND j.deleted_at IS NULL
       `, [req.params.id]);
         if (!result.rowCount) {
             return res.status(404).json({
@@ -404,7 +404,7 @@ router.get("/jobs/:id/history", async (req, res) => {
         const access = await db_1.pool.query(`
       SELECT assigned_employee_id
       FROM public.five_s_jobs
-      WHERE id = $1
+      WHERE id = $1 AND deleted_at IS NULL
       `, [req.params.id]);
         if (!access.rowCount) {
             return res.status(404).json({
@@ -459,6 +459,19 @@ router.get("/jobs/:id/history", async (req, res) => {
             evidence: evidence.rows,
             audit: audit.rows,
         });
+    }
+    catch (error) {
+        return fail(res, error);
+    }
+});
+router.delete("/jobs/:id", (0, authMiddleware_1.requireRole)("admin"), async (req, res) => {
+    if (!uuid.test(String(req.params.id)))
+        return res.status(400).json({ success: false, message: "Invalid job ID." });
+    try {
+        const result = await db_1.pool.query(`UPDATE public.five_s_jobs SET deleted_at=NOW(), updated_at=NOW() WHERE id=$1 AND deleted_at IS NULL RETURNING id`, [req.params.id]);
+        if (!result.rowCount)
+            return res.status(404).json({ success: false, message: "Job not found or already deleted." });
+        return res.json({ success: true });
     }
     catch (error) {
         return fail(res, error);

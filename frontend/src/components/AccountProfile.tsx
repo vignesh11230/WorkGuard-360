@@ -5,6 +5,7 @@ import type { Employee } from "../types/employee";
 import type { LoggedInUser } from "./Login";
 import { authHeaders } from "../utils/auth";
 import "./AccountProfile.css";
+import IndianDateInput from "./IndianDateInput";
 
 interface Props {
   user: LoggedInUser;

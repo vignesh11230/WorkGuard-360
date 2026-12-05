@@ -1,3 +1,6 @@
+
+
+
 import { Router, type Request, type Response } from "express";
 import type { PoolClient } from "pg";
 import { randomUUID } from "crypto";
@@ -2124,3 +2127,7 @@ router.delete("/manual/:department/:id",requireRole("admin"),async(req,res)=>{
  if(!uuid.test(String(req.params.id)))return fail(res,400,"Invalid ID.");try{const r=await pool.query(`DELETE FROM public.department_manual_instructions i USING public.workflow_departments d WHERE i.department_id=d.id AND lower(d.name)=lower($1) AND i.id=$2`,[req.params.department,req.params.id]);if(!r.rowCount)return fail(res,404,"Instruction not found.");return res.json({success:true});}catch(error){return errorResponse(res,error);}
 });
 export default router;
+
+
+
+
