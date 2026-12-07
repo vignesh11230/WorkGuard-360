@@ -1,3 +1,19 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, CSSProperties } from "react";
 
@@ -17,6 +33,7 @@ import EmployeeDashboard from "./components/EmployeeDashboard";
 import EmployeeProductionStudio from "./components/EmployeeProductionStudio";
 import ProductionIntelligence from "./components/ProductionIntelligence";
 import DailyReportWorkspace from "./components/DailyReportWorkspace";
+import PreOrderManagement from "./components/PreOrderManagement";
 
 import FiveSManagement from "./components/FiveSManagement";
 
@@ -57,6 +74,7 @@ const productionDepartments = [
 ];
 
 const sidebarIcons: Record<string, string> = {
+  "pre-order": "M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h5",
   "employees": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-4 M16 3a4 4 0 0 1 0 8",
   "attendance": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 6v6l4 2",
   "leave": "M3 5h18v16H3z M3 10h18 M7 2v6 M17 2v6 M8 15h3 M14 15h3",
@@ -523,6 +541,7 @@ async function handleDelete(id: string): Promise<void> {
     { id: "fiveS", label: isAdmin ? "Task Planner" : "My Jobs", icon: "✦", group: "WORKSPACE" },
     { id: "holidays", label: "Announcements", icon: "▣", group: "WORKSPACE" },
     ...(isAdmin ? [{ id: "daily-report", label: "WorkLog", icon: "▤", group: "WORKSPACE" }] : []),
+    { id: "pre-order", label: isAdmin ? "Pre-Order Controller" : "My Pre-Orders", icon: "◇", group: "PRE-ORDER MANAGEMENT" },
     ...(isAdmin ? productionDepartments.map(([id, label, icon]) => ({
       id: id === "overview" ? "production" : `production-${id}`,
       label, icon, group: "PRODUCTION MANAGEMENT",
@@ -534,6 +553,7 @@ async function handleDelete(id: string): Promise<void> {
 
   const visibleNavigation = navigation.filter(item => `${item.label} ${item.group}`.toLowerCase().includes(navQuery.trim().toLowerCase()));
   const pageTitles: Record<string, { title: string; description: string }> = {
+    "pre-order": { title: "Pre-Order Management", description: "Customer requests, artwork revisions and approvals." },
     "daily-report": {title:"Daily Report",description:"Department activity and daily responsibilities."},
     "my-production": {title:"My Production Workspace",description:"Your authorized production jobs and department queue."},
     dashboard: { title: "Overview", description: "Your workforce, production and operations at a glance." },
@@ -767,7 +787,7 @@ fiveS: {
         </div>
 
         <div className="wg-page-content">
-          {!["attendance", "leave", "production", "fiveS", "holidays", "daily-report"].includes(activePage) && !selectedProduction && (isAdmin || activePage !== "dashboard") && (
+          {!["attendance", "leave", "production", "fiveS", "holidays", "daily-report", "pre-order"].includes(activePage) && !selectedProduction && (isAdmin || activePage !== "dashboard") && (
   <div className="wg-page-heading">
             <div><div className="wg-eyebrow">{isAdmin ? "ADMIN CONSOLE" : "EMPLOYEE PORTAL"}</div><h1>{activeMeta.title}</h1><p>{activeMeta.description}</p></div>
             {activePage === "employees" && isAdmin && <button className="add-employee-button wg-primary-action" onClick={toggleForm} type="button">{showForm ? "Cancel" : "+ Add Employee"}</button>}
@@ -801,6 +821,11 @@ fiveS: {
           {["attendance", "leave"].includes(activePage) && <section className="wg-module-page">
             {activePage === "attendance" ? <AttendanceCalendar employees={employees} user={user} /> : <LeaveManagement employees={employees} user={user} />}
           </section>}
+ {activePage === "pre-order" && (
+   <section className="wg-module-page">
+     <PreOrderManagement key={user.username} user={user} />
+   </section>
+ )}
  {isAdmin && activePage === "production" && (
   <section className="wg-module-page">
     <ProductionIntelligence key={`production-overview-${jobTarget?.version ?? 0}`} user={user} navigationTarget={jobTarget} />
@@ -833,3 +858,7 @@ fiveS: {
 }
 
 export default App;
+
+
+
+

@@ -1,15 +1,17 @@
 
 
 
+
+
 import { Router, type Request, type Response } from "express";
 import type { PoolClient } from "pg";
 import { randomUUID } from "crypto";
 import { pool } from "./db";
 import { authenticateToken, requireRole } from "./authMiddleware";
-
+import preOrderWorkflowRouter from "./preOrderWorkflow";
 const router = Router();
 router.use(authenticateToken);
-
+router.use("/pre-order", preOrderWorkflowRouter);
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -665,6 +667,10 @@ router.post(
   "/orders",
   requireRole("admin"),
   async (req, res) => {
+    // Master conversion is restricted to a single approved product.
+    const masterId = req.body?.master_id == null ? null : String(req.body.master_id);
+    if (masterId !== null && !/^[1-9][0-9]{0,18}$/.test(masterId))
+      return fail(res, 400, "Invalid master ID.");
     const customer = asText(req.body?.customer_name);
     let product = asText(req.body?.product_name);
     const quantity = Number(req.body?.quantity);
@@ -730,6 +736,32 @@ router.post(
 
     try {
       await client.query("BEGIN");
+
+      let master: any = null;
+      if (masterId !== null) {
+        if (!register.nlp_number || !register.customer_po_number || designs.length !== 1 || !Number.isSafeInteger(quantity)) {
+          await client.query("ROLLBACK");
+          return fail(res, 400, "Master conversion requires NLP number, PO number, integer quantity and one design.");
+        }
+        // Serialize conversions for the same master, including concurrent requests.
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["pre-order-master:" + masterId]);
+        const result = await client.query(`SELECT * FROM public.pre_order_master_library WHERE master_id=$1 AND master_status='ready_for_po'`, [masterId]);
+        master = result.rows[0];
+        if (!master || master.artwork_revision == null || master.sample_revision == null || !["OP", "DP", "WL"].includes(master.print_method)) {
+          await client.query("ROLLBACK");
+          return fail(res, 409, "Approved master is not ready for production.");
+        }
+        if (customer !== master.customer || product !== master.product || designs[0].name !== master.product || designs[0].quantity !== quantity || designs[0].printMethod !== master.print_method || register.print_method !== master.print_method) {
+          await client.query("ROLLBACK");
+          return fail(res, 400, "Order details must match the approved master and quantity.");
+        }
+        const duplicate = await client.query(`SELECT 1 FROM public.pre_order_production_links WHERE master_id=$1 AND lower(btrim(customer_po_number))=lower(btrim($2))`, [masterId, register.customer_po_number]);
+        if (duplicate.rowCount) {
+          await client.query("ROLLBACK");
+          return fail(res, 409, "This master and PO already have a production order.");
+        }
+        register.order_source = "Master Library";
+      }
 
       const templateResult = await client.query(
         `SELECT *
@@ -826,6 +858,26 @@ router.post(
       const createdDesigns = [];
       for (const [index, design] of designs.entries()) {
       const requested = new Set<string>(design.selected);
+      const inheritedCodes = new Set(["ARTWORK", "DIGITAL", "SAMPLE", "SAMPLE_DELIVERY", "SAMPLE_APPROVAL", "CUSTOMER_PO"]);
+      const plateCode = "CUSTOM_0ee938b4-079f-4177-b089-ef5a18561d4f";
+      if (master) {
+        for (const code of inheritedCodes) if (allCodes.has(code)) requested.add(code);
+        for (const code of ["PRICING_FINAL", "PURCHASE_DETAILS", "PURCHASE", "BOARD_TO_PRINT"]) requested.add(code);
+        if (master.print_method === "OP") requested.add(plateCode);
+        else { requested.delete(plateCode); requested.delete("PLATE_VERIFICATION"); }
+      }
+      if (master) {
+        const requiredCodes = ["FIRST_PRINT_VERIFICATION", "PRINT_FOLLOWUP", ...(master.print_method === "OP" ? ["PLATE_VERIFICATION"] : [])];
+        for (const code of requiredCodes) {
+          const step = steps.find(x => x.step_code === code && !x.is_archived);
+          if (!step || (code !== "PRINT_FOLLOWUP" && (!step.requires_approval || !step.approver_user_id))) {
+            await client.query("ROLLBACK");
+            return fail(res, 409, `Configure active production operation ${code} with an approver where required before conversion.`);
+          }
+          requested.add(code);
+        }
+      }
+
 
       if (
         [...requested].some(
@@ -962,6 +1014,26 @@ router.post(
         visit(step.id);
       }
 
+      if (master) {
+        const first = included.find(x => x.step_code === "FIRST_PRINT_VERIFICATION")!;
+        const printing = included.find(x => x.step_code === "PRINT_FOLLOWUP")!;
+        effective.add(`${printing.id}:${first.id}`);
+        const findStep = (code: string) => included.find(x => x.step_code === code)!;
+        const depend = (child: string, parent: string) => effective.add(`${findStep(child).id}:${findStep(parent).id}`);
+        if (included.some(x => x.step_code === "PRICING_INITIAL")) depend("PRICING_FINAL", "PRICING_INITIAL");
+        depend("PURCHASE_DETAILS", "PRICING_FINAL");
+        depend("PURCHASE", "PURCHASE_DETAILS");
+        depend("BOARD_TO_PRINT", "PURCHASE");
+        depend("FIRST_PRINT_VERIFICATION", "BOARD_TO_PRINT");
+        if (master.print_method === "OP") {
+          const plate = included.find(x => x.step_code === "PLATE_VERIFICATION")!;
+          effective.add(`${first.id}:${plate.id}`);
+          depend(plateCode, "PURCHASE");
+          depend("PLATE_VERIFICATION", plateCode);
+          depend("BOARD_TO_PRINT", "PLATE_VERIFICATION");
+        }
+      }
+
       // Validate the resulting selected-step graph.
       const effectiveParents = new Map<
         string,
@@ -1088,6 +1160,18 @@ router.post(
         );
       }
 
+      // Record approved pre-order evidence before releasing any production jobs.
+      if (master) {
+        for (const step of included) {
+          if (!inheritedCodes.has(step.step_code)) continue;
+          const taskId = taskIds.get(step.id)!;
+          const evidence = { master_id: masterId, artwork_revision: master.artwork_revision,
+            sample_revision: master.sample_revision, customer_po_number: register.customer_po_number };
+          const note = `Inherited from approved master ${masterId}; artwork V${master.artwork_revision}; sample V${master.sample_revision}; PO ${register.customer_po_number}.`;
+          await client.query(`UPDATE public.production_order_tasks SET status='completed', completed_at=NOW(), completion_note=$2, updated_at=NOW() WHERE id=$1`, [taskId, note]);
+          await logEvent(client, req, order.id, taskId, "master_evidence_inherited", "blocked", "completed", evidence);
+        }
+      }
       // Make tasks with no outstanding dependencies ready.
       await unlockAndFinish(client, order.id, designId);
       taskCount += included.length;
@@ -1110,6 +1194,11 @@ router.post(
         }
       );
 
+      if (master) {
+        await client.query(`INSERT INTO public.pre_order_production_links
+          (master_id, production_order_id, artwork_revision, sample_revision, customer_po_number, created_by)
+          VALUES ($1,$2,$3,$4,$5,$6)`, [masterId, order.id, master.artwork_revision, master.sample_revision, register.customer_po_number, req.user!.userId]);
+      }
       await client.query("COMMIT");
 
       return res.status(201).json({
@@ -2127,7 +2216,3 @@ router.delete("/manual/:department/:id",requireRole("admin"),async(req,res)=>{
  if(!uuid.test(String(req.params.id)))return fail(res,400,"Invalid ID.");try{const r=await pool.query(`DELETE FROM public.department_manual_instructions i USING public.workflow_departments d WHERE i.department_id=d.id AND lower(d.name)=lower($1) AND i.id=$2`,[req.params.department,req.params.id]);if(!r.rowCount)return fail(res,404,"Instruction not found.");return res.json({success:true});}catch(error){return errorResponse(res,error);}
 });
 export default router;
-
-
-
-

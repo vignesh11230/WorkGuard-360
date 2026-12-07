@@ -17,11 +17,13 @@ const leaveBalances_1 = __importDefault(require("./leaveBalances"));
 const notifications_1 = __importDefault(require("./notifications"));
 const productionWorkflow_1 = __importDefault(require("./productionWorkflow"));
 const dailyReports_1 = __importDefault(require("./dailyReports"));
+const preOrderWorkflow_1 = __importDefault(require("./preOrderWorkflow"));
 const app = (0, express_1.default)();
 const port = Number(process.env.PORT ?? 4000);
 // Middleware
 app.use((0, cors_1.default)());
 app.use(express_1.default.json());
+app.use("/api/pre-order", preOrderWorkflow_1.default);
 // Production Workflow API
 app.use("/api/production", productionWorkflow_1.default);
 // Daily Report API

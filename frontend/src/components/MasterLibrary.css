@@ -1,0 +1,376 @@
+
+.ml-root {
+  --ml-rose: #be123c;
+  --ml-line: #e2e8f0;
+  --ml-ink: #172337;
+  --ml-muted: #64748b;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--ml-ink);
+}
+
+.ml-root * {
+  box-sizing: border-box;
+}
+
+.ml-root h3,
+.ml-root h4,
+.ml-root p {
+  margin: 0;
+  color: var(--ml-ink) !important;
+}
+
+.ml-root small {
+  color: var(--ml-muted) !important;
+  font-size: 12px;
+}
+
+.ml-root .ml-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid var(--ml-line);
+  border-radius: 12px;
+}
+
+.ml-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ml-heading h3 {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.ml-heading p {
+  font-size: 12px;
+  margin-top: 5px;
+  color: var(--ml-muted) !important;
+}
+
+.ml-icon,
+.ml-metric-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff1f2;
+  color: var(--ml-rose);
+}
+
+.ml-root button {
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+
+.ml-root button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.ml-root .ml-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ml-root .ml-metrics button {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  min-width: 0;
+  min-height: 80px;
+  text-align: left;
+  background: #fff !important;
+  border: 1px solid var(--ml-line) !important;
+  border-radius: 10px;
+}
+
+.ml-metrics button > div:last-child {
+  display: grid;
+  gap: 5px;
+}
+
+.ml-metrics strong {
+  font-size: 25px;
+  line-height: 1.1;
+}
+
+.ml-root .ml-metrics button:hover,
+.ml-root .ml-metrics button.ml-selected,
+.ml-root .ml-list button:hover,
+.ml-root .ml-list button.ml-selected {
+  background: #fff1f2 !important;
+  border-color: #e11d48 !important;
+  color: #9f1239 !important;
+  box-shadow: inset 3px 0 #e11d48;
+}
+
+.ml-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 13px;
+  background: #fff;
+  border: 1px solid var(--ml-line);
+  border-radius: 10px;
+  color: var(--ml-muted);
+}
+
+.ml-root .ml-search input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0 !important;
+  background: transparent !important;
+  outline-offset: 0;
+}
+
+.ml-search small {
+  white-space: nowrap;
+}
+
+.ml-workspace {
+  display: grid;
+  grid-template-columns:
+    minmax(230px, 1fr)
+    minmax(0, 2fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.ml-list,
+.ml-detail {
+  background: #fff;
+  border: 1px solid var(--ml-line);
+  border-radius: 12px;
+  padding: 15px;
+  min-width: 0;
+  min-height: 260px;
+  max-height: calc(100vh - 350px);
+  overflow: auto;
+}
+
+.ml-list {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+}
+
+.ml-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.ml-list-heading span {
+  padding: 4px 8px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.ml-root .ml-list button {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  gap: 6px;
+  padding: 13px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
+.ml-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ml-tags span {
+  font-size: 11px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.ml-detail {
+  display: grid;
+  align-content: start;
+  gap: 15px;
+}
+
+.ml-detail-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ml-detail-heading h3 {
+  font-size: 23px;
+  margin: 5px 0;
+}
+
+.ml-detail-heading p {
+  color: var(--ml-muted) !important;
+}
+
+.ml-status {
+  padding: 7px 11px;
+  border-radius: 7px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.ml-ready {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.ml-revisions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ml-revisions > div {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 5px 10px;
+  padding: 15px;
+  border: 1px solid var(--ml-line);
+  border-radius: 10px;
+}
+
+.ml-revisions svg {
+  grid-row: span 2;
+  align-self: center;
+  color: var(--ml-rose);
+}
+
+.ml-revisions strong {
+  font-size: 21px;
+}
+
+.ml-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ml-field {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--ml-line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.ml-field strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ml-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 9px;
+  padding: 13px;
+  color: #9f1239;
+}
+
+.ml-next svg {
+  flex-shrink: 0;
+}
+
+.ml-next p {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #9f1239 !important;
+}
+
+.ml-empty {
+  min-height: 180px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: #64748b;
+  text-align: center;
+}
+
+.ml-error {
+  padding: 12px;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 8px;
+  color: #be123c;
+}
+
+.ml-spin {
+  animation: ml-rotate 1s linear infinite;
+}
+
+@keyframes ml-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .ml-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .ml-list,
+  .ml-detail {
+    max-height: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .ml-root .ml-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .ml-fields,
+  .ml-revisions {
+    grid-template-columns: 1fr;
+  }
+
+  .ml-root .ml-header {
+    flex-wrap: wrap;
+  }
+
+  .ml-search small {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-root * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

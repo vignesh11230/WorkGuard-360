@@ -1,0 +1,11 @@
+
+
+
+
+
+
+.preorder .ds-studio{background:white;border:1px solid #e2e8f0;border-radius:12px;padding:16px;display:grid;gap:14px;min-width:0}.preorder .ds-studio header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.preorder .ds-layout{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr);gap:14px}.preorder .ds-layout nav{display:grid;align-content:start;gap:8px;max-height:65vh;overflow:auto}.preorder .ds-layout nav button{display:grid;text-align:left;justify-content:stretch;gap:5px}.preorder .ds-layout nav button:hover,.preorder .ds-layout nav button.chosen{background:#fff1f2!important;border-color:#e11d48!important;box-shadow:inset 3px 0 #e11d48}.preorder .ds-detail{display:grid;align-content:start;gap:12px;border:1px solid #e2e8f0;border-radius:10px;padding:14px;min-width:0;overflow-wrap:anywhere}.preorder .ds-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#f8fafc;padding:14px;border-radius:10px}.preorder .ds-studio label{display:grid;gap:5px;font-size:13px;font-weight:600;color:#475569}.preorder .ds-studio label input,.preorder .ds-studio label select,.preorder .ds-studio label textarea{width:100%;min-width:0}.preorder .ds-summary{display:flex;flex-wrap:wrap;gap:8px}.preorder .ds-summary span{background:#fff1f2;color:#9f1239;padding:7px 10px;border-radius:7px;text-transform:capitalize}.preorder .ds-checks{display:grid;gap:8px}.preorder .ds-checks label,.preorder label.ds-retain{display:flex;align-items:center;gap:9px}.preorder .ds-studio input[type=checkbox]{width:18px;min-height:18px;accent-color:#be123c}.preorder .ds-file{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e2e8f0;border-radius:8px;padding:9px}.preorder .ds-file small{display:block}.preorder .ds-event{border-left:2px solid #e11d48;padding-left:12px}.preorder .ds-ready{background:#dcfce7;padding:12px;border-radius:8px}.preorder .ds-switch{display:flex;gap:8px}.preorder .ds-switch .chosen{background:#fff1f2!important;border-color:#e11d48!important;color:#9f1239!important}@media(max-width:750px){.preorder .ds-layout,.preorder .ds-form{grid-template-columns:1fr}}
+
+
+
+

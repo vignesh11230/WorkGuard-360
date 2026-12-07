@@ -1,11 +1,16 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const crypto_1 = require("crypto");
 const db_1 = require("./db");
 const authMiddleware_1 = require("./authMiddleware");
+const preOrderWorkflow_1 = __importDefault(require("./preOrderWorkflow"));
 const router = (0, express_1.Router)();
 router.use(authMiddleware_1.authenticateToken);
+router.use("/pre-order", preOrderWorkflow_1.default);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (res, code, message) => res.status(code).json({ success: false, message });
 const asText = (value, max = 250) => typeof value === "string" ? value.trim().slice(0, max) : "";
