@@ -1,8 +1,3 @@
-
-
-
-
-
 import { Router, type Request, type Response } from "express";
 import type { PoolClient } from "pg";
 import { randomUUID } from "crypto";
@@ -326,6 +321,42 @@ async function canActOnTask(
   );
 }
 
+
+const verificationTask = (t: any) => ["PLATE_VERIFICATION", "FIRST_PRINT_VERIFICATION"].includes(t.step_code);
+async function saveVerification(c: PoolClient, req: Request, task: any) {
+  const v = req.body?.verification;
+  if (!task.requires_approval || !task.approver_user_id || !Array.isArray(v?.checks) || v.checks.length !== 6 || !v.checks.every((x: unknown) => x === true) || !asText(req.body?.note,2000)) return false;
+  const data = v.evidence;
+  if (typeof data !== 'string' || data.length > 550000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return false;
+  const bytes = Buffer.from(data,'base64');
+  const pdf = bytes.subarray(0,5).toString() === '%PDF-';
+  const png = bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  const jpg = bytes[0]===255 && bytes[1]===216 && bytes[2]===255;
+  if (!bytes.length || bytes.length > 400000 || !(pdf || png || jpg)) return false;
+  await c.query(`INSERT INTO public.production_verification_evidence(task_id,actor_user_id,checks,evidence,mime_type,note) VALUES($1,$2,$3::jsonb,$4,$5,$6)`,[task.id,req.user!.userId,JSON.stringify(v.checks),bytes,pdf?'application/pdf':png?'image/png':'image/jpeg',asText(req.body.note,2000)]);
+  return true;
+}
+router.get('/tasks/:id/verification', async (req,res)=>{
+  if(!uuid.test(String(req.params.id))) return fail(res,400,'Invalid task ID');
+  const c=await pool.connect();try {
+    const t=(await c.query('SELECT * FROM public.production_order_tasks WHERE id=$1',[req.params.id])).rows[0];
+    if(!t || !verificationTask(t) || !(await canActOnTask(c,req,t) || t.approver_user_id===req.user!.userId)) return fail(res,403,'Access denied');
+    const master=(await c.query(`SELECT l.master_id,l.artwork_revision,l.sample_revision,l.customer_po_number,m.physical_location,m.master_sample_reference FROM public.pre_order_production_links l LEFT JOIN public.pre_order_master_library m ON m.master_id=l.master_id WHERE l.production_order_id=$1`,[t.order_id])).rows[0];
+    const history=(await c.query(`SELECT id,checks,mime_type,note,created_at,actor_user_id FROM public.production_verification_evidence WHERE task_id=$1 ORDER BY id DESC`,[t.id])).rows;
+    return res.json({master,history});
+  }catch(e){return errorResponse(res,e);}finally{c.release();}
+});
+router.get('/tasks/:id/verification/:evidenceId',async(req,res)=>{
+  if(!uuid.test(String(req.params.id)) || !/^\d{1,18}$/.test(String(req.params.evidenceId))) return fail(res,400,'Invalid ID');
+  const c=await pool.connect();try{
+    const t=(await c.query('SELECT * FROM public.production_order_tasks WHERE id=$1',[req.params.id])).rows[0];
+    if(!t || !(await canActOnTask(c,req,t) || t.approver_user_id===req.user!.userId)) return fail(res,403,'Access denied');
+    const f=(await c.query('SELECT evidence,mime_type FROM public.production_verification_evidence WHERE task_id=$1 AND id=$2',[t.id,req.params.evidenceId])).rows[0];
+    if(!f)return fail(res,404,'Evidence not found');
+    res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.attachment('verification.'+(f.mime_type==='application/pdf'?'pdf':f.mime_type==='image/png'?'png':'jpg'));return res.send(f.evidence);
+  }catch(e){return errorResponse(res,e);}finally{c.release();}
+});
+
 // Unlock blocked tasks only after every prerequisite
 // has completed or been skipped.
 // Mark the production order completed when all tasks finish.
@@ -349,7 +380,7 @@ async function unlockAndFinish(
            ON p.id = d.prerequisite_task_id
           AND p.order_id = d.order_id AND p.design_id = d.design_id
          WHERE d.task_id = t.id AND d.order_id = t.order_id AND d.design_id = t.design_id
-           AND p.status NOT IN ('completed', 'skipped')
+           AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))
        ) RETURNING t.*`,
     [orderId, designId]
   );
@@ -859,12 +890,17 @@ router.post(
       for (const [index, design] of designs.entries()) {
       const requested = new Set<string>(design.selected);
       const inheritedCodes = new Set(["ARTWORK", "DIGITAL", "SAMPLE", "SAMPLE_DELIVERY", "SAMPLE_APPROVAL", "CUSTOMER_PO"]);
-      const plateCode = "CUSTOM_0ee938b4-079f-4177-b089-ef5a18561d4f";
+      const plateSteps = steps.filter(x => !x.is_archived && (x.step_code === "MASTER_BLOCK" || x.name.trim().toLowerCase() === "plate"));
+      if (master?.print_method === "OP" && plateSteps.length !== 1) {
+        await client.query("ROLLBACK");
+        return fail(res,409,"Configure exactly one active Plate operation before offset conversion.");
+      }
+      const plateCode = plateSteps[0]?.step_code ?? "";
       if (master) {
-        for (const code of inheritedCodes) if (allCodes.has(code)) requested.add(code);
-        for (const code of ["PRICING_FINAL", "PURCHASE_DETAILS", "PURCHASE", "BOARD_TO_PRINT"]) requested.add(code);
+        for (const code of inheritedCodes) requested.delete(code);
+        for (const code of ["PRICING_FINAL", "PURCHASE_DETAILS", "PURCHASE", ...(master.print_method === "OP" ? ["BOARD_TO_PRINT"] : [])]) requested.add(code);
         if (master.print_method === "OP") requested.add(plateCode);
-        else { requested.delete(plateCode); requested.delete("PLATE_VERIFICATION"); }
+        else { for (const step of plateSteps) requested.delete(step.step_code); requested.delete("PLATE_VERIFICATION"); }
       }
       if (master) {
         const requiredCodes = ["FIRST_PRINT_VERIFICATION", "PRINT_FOLLOWUP", ...(master.print_method === "OP" ? ["PLATE_VERIFICATION"] : [])];
@@ -873,6 +909,9 @@ router.post(
           if (!step || (code !== "PRINT_FOLLOWUP" && (!step.requires_approval || !step.approver_user_id))) {
             await client.query("ROLLBACK");
             return fail(res, 409, `Configure active production operation ${code} with an approver where required before conversion.`);
+          }
+          if (code !== "PRINT_FOLLOWUP" && !(await client.query(`SELECT 1 FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.id=$1 AND u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active'))`, [step.approver_user_id])).rowCount) {
+            await client.query("ROLLBACK"); return fail(res,409,`Inactive approver for ${code}.`);
           }
           requested.add(code);
         }
@@ -1001,6 +1040,7 @@ router.post(
 
             visited.add(parentId);
 
+            if (master && inheritedCodes.has(byId.get(parentId)!.step_code)) continue;
             if (includedIds.has(parentId)) {
               effective.add(
                 `${step.id}:${parentId}`
@@ -1023,8 +1063,12 @@ router.post(
         if (included.some(x => x.step_code === "PRICING_INITIAL")) depend("PRICING_FINAL", "PRICING_INITIAL");
         depend("PURCHASE_DETAILS", "PRICING_FINAL");
         depend("PURCHASE", "PURCHASE_DETAILS");
-        depend("BOARD_TO_PRINT", "PURCHASE");
-        depend("FIRST_PRINT_VERIFICATION", "BOARD_TO_PRINT");
+        depend("FIRST_PRINT_VERIFICATION", "PURCHASE");
+        if (included.some(x => x.step_code === "BOARD_TO_PRINT")) {
+          depend("BOARD_TO_PRINT", "PURCHASE");
+          depend("FIRST_PRINT_VERIFICATION", "BOARD_TO_PRINT");
+        }
+        if (included.some(x => x.step_code === "COLOR_APPROVAL")) depend("COLOR_APPROVAL", "PRINT_FOLLOWUP");
         if (master.print_method === "OP") {
           const plate = included.find(x => x.step_code === "PLATE_VERIFICATION")!;
           effective.add(`${first.id}:${plate.id}`);
@@ -1160,18 +1204,11 @@ router.post(
         );
       }
 
-      // Record approved pre-order evidence before releasing any production jobs.
-      if (master) {
-        for (const step of included) {
-          if (!inheritedCodes.has(step.step_code)) continue;
-          const taskId = taskIds.get(step.id)!;
-          const evidence = { master_id: masterId, artwork_revision: master.artwork_revision,
-            sample_revision: master.sample_revision, customer_po_number: register.customer_po_number };
-          const note = `Inherited from approved master ${masterId}; artwork V${master.artwork_revision}; sample V${master.sample_revision}; PO ${register.customer_po_number}.`;
-          await client.query(`UPDATE public.production_order_tasks SET status='completed', completed_at=NOW(), completion_note=$2, updated_at=NOW() WHERE id=$1`, [taskId, note]);
-          await logEvent(client, req, order.id, taskId, "master_evidence_inherited", "blocked", "completed", evidence);
-        }
-      }
+      if (master) await logEvent(client, req, order.id, null, "master_evidence_inherited", null, null, {
+        master_id: masterId, artwork_revision: master.artwork_revision,
+        sample_revision: master.sample_revision, customer_po_number: register.customer_po_number,
+        omitted_operations: [...inheritedCodes].filter(code => allCodes.has(code))
+      });
       // Make tasks with no outstanding dependencies ready.
       await unlockAndFinish(client, order.id, designId);
       taskCount += included.length;
@@ -1457,7 +1494,7 @@ router.patch(
          JOIN public.production_order_tasks p
            ON p.id = d.prerequisite_task_id
          WHERE d.task_id = $1
-           AND p.status NOT IN ('completed', 'skipped')
+           AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))
          LIMIT 1`,
         [task.id]
       );
@@ -1537,9 +1574,10 @@ router.patch("/orders/:id/tasks/batch", async (req, res) => {
     for (const task of tasks) {
       if (!(await canActOnTask(client,req,task)) || (action === "complete" && req.user!.role !== "admin" && task.assignment_mode !== "department" && task.assigned_employee_id !== req.user!.employeeId)) return await reject(403,"A selected task is not authorized.");
       if (action === "start" ? task.status !== "ready" : !["in_progress","needs_correction"].includes(task.status)) return await reject(409,"A selected task is no longer eligible.");
-      const blocked = await client.query(`SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id=d.prerequisite_task_id WHERE d.task_id=$1 AND p.status NOT IN ('completed','skipped') LIMIT 1`,[task.id]);
+      const blocked = await client.query(`SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id=d.prerequisite_task_id WHERE d.task_id=$1 AND (p.status NOT IN ('completed','skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed')) LIMIT 1`,[task.id]);
       if (blocked.rowCount) return await reject(409,"A selected task has unfinished prerequisites.");
     }
+    if(action === "complete" && tasks.some(verificationTask)) return await reject(400,"Verification must be submitted individually with evidence.");
     const note = asText(req.body?.note,2000)||null;
     for (const task of tasks) {
       const next = action === "start" ? "in_progress" : task.requires_approval ? "awaiting_approval" : "completed";
@@ -1605,10 +1643,14 @@ router.patch(
         );
       }
 
+      if ((await client.query(`SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id=d.prerequisite_task_id WHERE d.task_id=$1 AND (p.status NOT IN ('completed','skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed')) LIMIT 1`,[task.id])).rowCount) {
+        await client.query("ROLLBACK"); return fail(res,409,"Previous operations are not completed.");
+      }
+      if (verificationTask(task) && !(await saveVerification(client,req,task))) { await client.query("ROLLBACK"); return fail(res,400,"Complete all six checks, add remarks and attach valid evidence (maximum 400 KB)."); }
       const nextStatus = task.requires_approval ? "awaiting_approval" : "completed";
       const result = await client.query(
-        `UPDATE public.production_order_tasks SET status=$2, completion_note=$3,
-          completed_at=CASE WHEN $2='completed' THEN NOW() ELSE NULL END, updated_at=NOW()
+        `UPDATE public.production_order_tasks SET status=$2::varchar, completion_note=$3,
+          completed_at=CASE WHEN $2::varchar='completed' THEN NOW() ELSE NULL END, updated_at=NOW()
           WHERE id=$1 RETURNING *`,
         [task.id,nextStatus,asText(req.body?.note,2000)||null]
       );
@@ -1695,6 +1737,10 @@ router.patch(
         );
       }
 
+      if (verificationTask(task)) {
+        if (task.approver_user_id !== req.user!.userId) { await client.query("ROLLBACK"); return fail(res,403,"Only the designated approver may review verification."); }
+        if (decision === "approved" && !(await client.query("SELECT 1 FROM public.production_verification_evidence WHERE task_id=$1 LIMIT 1",[task.id])).rowCount) { await client.query("ROLLBACK"); return fail(res,409,"Verification evidence missing; reject and request resubmission."); }
+      }
       const nextStatus =
         decision === "approved"
           ? "completed"
@@ -2087,6 +2133,10 @@ router.patch("/orders/:id/register", requireRole("admin"), async (req, res) => {
     if (!(await validRegisterOwner(client, fields.owner_employee_id))) {
       await client.query("ROLLBACK"); return fail(res, 400, "Order owner must be an active employee.");
     }
+    const linked = await client.query("SELECT 1 FROM public.pre_order_production_links WHERE production_order_id=$1",[id]);
+    if (linked.rowCount && ["customer_name","product_name","customer_po_number","print_method","order_source"].some(key => key in fields && fields[key] !== before[key])) {
+      await client.query("ROLLBACK"); return fail(res,409,"Master-linked customer, product, PO, print method and source cannot be changed.");
+    }
     // Keys originate only from the fixed registerFields whitelist.
     const result = await client.query(`UPDATE public.production_orders SET ${keys.map((key, i) => `${key}=$${i+2}`).join(", ")}, updated_at=NOW() WHERE id=$1 RETURNING *, TO_CHAR(order_date, 'YYYY-MM-DD') AS order_date, TO_CHAR(delivery_date, 'YYYY-MM-DD') AS delivery_date`, [id, ...keys.map(key => fields[key])]);
     await logEvent(client, req, id, null, "order_register_updated", before.status, before.status, {
@@ -2133,7 +2183,7 @@ async function recoverReadyNotifications() {
         const order = await client.query(`SELECT id FROM public.production_orders WHERE id = $1 AND status = 'active' FOR UPDATE`, [candidate.id]);
         let inserted = 0;
         if (order.rowCount) {
-          const tasks = await client.query(`SELECT t.* FROM public.production_order_tasks t WHERE t.order_id = $1 AND t.status = 'ready' AND NOT EXISTS (SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id = d.prerequisite_task_id WHERE d.task_id = t.id AND p.status NOT IN ('completed', 'skipped')) ORDER BY t.id FOR UPDATE OF t`, [candidate.id]);
+          const tasks = await client.query(`SELECT t.* FROM public.production_order_tasks t WHERE t.order_id = $1 AND t.status = 'ready' AND NOT EXISTS (SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id = d.prerequisite_task_id WHERE d.task_id = t.id AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))) ORDER BY t.id FOR UPDATE OF t`, [candidate.id]);
           for (const task of tasks.rows) {
             inserted += await notifyReady(client, task, `${task.id}:ready`);
           }
