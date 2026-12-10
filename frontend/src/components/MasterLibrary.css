@@ -1,4 +1,9 @@
 
+
+
+
+
+
 .ml-root {
   --ml-rose: #be123c;
   --ml-line: #e2e8f0;
@@ -374,3 +379,94 @@
     transition: none !important;
   }
 }
+
+/* Shared table and centered workspace */
+.preorder .po-record-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.preorder .po-record-toolbar>input,.preorder .po-record-toolbar>strong{flex:1;min-width:160px}.preorder .po-record-toolbar select{width:auto;max-width:190px}.preorder .po-record-table{border:1px solid #e2e8f0;border-radius:10px;overflow:auto;background:white}.preorder .po-record-table table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.preorder .po-record-table th{background:#f8fafc;color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.35px;padding:12px}.preorder .po-record-table td{padding:12px;border-top:1px solid #e2e8f0;vertical-align:middle}.preorder .po-record-table td:first-child{border-left:3px solid transparent}.preorder .po-record-table td strong,.preorder .po-record-table td small{display:block}.preorder .po-record-table tr[tabindex]{cursor:pointer;transition:background .15s}.preorder .po-record-table tr[tabindex]:hover,.preorder .po-record-table tr.chosen,.preorder .po-record-table tr[tabindex]:focus-visible{background:#fff1f2;outline:none}.preorder .po-record-table tr[tabindex]:hover td:first-child,.preorder .po-record-table tr.chosen td:first-child,.preorder .po-record-table tr[tabindex]:focus-visible td:first-child{border-left-color:#e11d48}.preorder .po-record-status{text-transform:capitalize;font-weight:600;color:#475569}.preorder .po-record-empty{padding:24px;text-align:center}.preorder .po-record-modal{width:min(960px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:14px;box-shadow:0 24px 80px #0f172a33;animation:poRecordEnter .18s ease-out}.preorder .po-record-modal>header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;flex-shrink:0}.preorder .po-record-modal>.ds-detail,.preorder .po-record-modal>.ml-detail{overflow:auto;min-height:0;max-height:none;border:0;padding:18px;gap:10px}.preorder .sample-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.preorder .sample-metrics button{display:grid;text-align:left;justify-content:stretch;gap:4px}.preorder .sample-metrics strong{font-size:23px}.preorder .sample-metrics button.chosen,.preorder .sample-metrics button:hover{background:#fff1f2!important;border-color:#e11d48!important;box-shadow:inset 3px 0 #e11d48}.preorder .ds-detail summary{cursor:pointer;padding:8px 0;font-weight:600}@keyframes poRecordEnter{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.preorder .po-record-modal{animation:none}}
+
+
+
+
+.preorder button.ml-convert-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 22px;
+  min-height: 44px;
+  width: auto;
+  border: none !important;
+  border-radius: 9px;
+  background: linear-gradient(
+    110deg, #be123c, #e11d48
+  ) !important;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  animation: mlConvertPulse 2s infinite;
+  transition: transform .2s ease,
+              background .2s ease;
+}
+
+.preorder button.ml-convert-button:hover {
+  background: #9f1239 !important;
+  transform: translateY(-2px);
+}
+
+.preorder button.ml-convert-button:active {
+  transform: scale(.97);
+}
+
+.ml-convert-arrow {
+  font-size: 20px;
+  line-height: 1;
+  animation: mlArrowMove 1.6s infinite;
+}
+
+@keyframes mlConvertPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 #e11d4840;
+  }
+  65% {
+    box-shadow: 0 0 0 9px #e11d4800;
+  }
+}
+
+@keyframes mlArrowMove {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preorder button.ml-convert-button,
+  .ml-convert-arrow {
+    animation: none;
+  }
+}
+.preorder .ml-convert-action {
+  display: flex !important;
+  justify-content: flex-end !important;
+  align-items: center;
+  width: 100%;
+  padding: 16px 0 4px;
+  margin-top: auto;
+  background: transparent !important;
+  border: none !important;
+}
+
+.preorder .ml-convert-action
+.ml-convert-button {
+  width: fit-content !important;
+  margin: 0 0 0 auto !important;
+  flex-shrink: 0;
+}
+.preorder .ml-convert-action { grid-column: 1 / -1; }
+.preorder button.ml-convert-button:focus-visible { outline: 3px solid #fda4af; outline-offset: 3px; }
+
+
+
+

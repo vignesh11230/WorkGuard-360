@@ -1,0 +1,41 @@
+
+/* Unified enterprise visual layer */
+.preorder{--po-ink:#172033;--po-muted:#64748b;--po-line:#dce4ee;gap:12px;}
+.preorder .po-header{padding:18px 22px;border-radius:16px;border-left:4px solid #be123c;box-shadow:0 3px 14px #17203308;}
+.preorder .po-header h2{font-size:25px;letter-spacing:-.7px;}
+.preorder .ds-switch{display:flex;gap:5px;padding:5px;background:#fff;border:1px solid var(--po-line);border-radius:12px;width:fit-content;max-width:100%;flex-wrap:wrap;}
+.preorder .ds-switch button{border-color:transparent!important;padding:10px 18px;font-weight:600;position:relative;}
+.preorder .ds-switch button.chosen,.preorder .ds-switch button:hover{background:#fff1f2!important;color:#be123c!important;border-color:#fecdd3!important;}
+.preorder .po-metrics button,.preorder .sample-metrics button,.preorder .ml-root .ml-metrics button{min-height:88px;border-radius:12px;padding:12px;transition:background .18s,border-color .18s,transform .18s;}
+.preorder .sample-metrics button{display:grid;grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto auto;gap:4px 8px;align-items:center;text-align:left;justify-content:stretch;}
+.preorder .po-metrics button{grid-template-columns:36px minmax(0,1fr);gap:4px 8px;}
+.preorder .po-metric-icon{width:36px;height:36px;border-radius:10px;grid-row:span 2;}
+.preorder [data-stage=artwork] .po-metric-icon,.preorder [data-stage=preparation] .po-metric-icon{background:#eff6ff;color:#1d4ed8;}
+.preorder [data-stage=internal_review] .po-metric-icon,.preorder [data-stage=quality_check] .po-metric-icon{background:#f5f3ff;color:#6d28d9;}
+.preorder [data-stage=awaiting_response] .po-metric-icon,.preorder [data-stage=customer_review] .po-metric-icon{background:#fffbeb;color:#a16207;}
+.preorder [data-stage=artwork_approved] .po-metric-icon,.preorder [data-stage=filed] .po-metric-icon,.preorder [data-stage=ready_for_po] .ml-metric-icon{background:#ecfdf5;color:#15803d;}
+.preorder .po-metrics button small,.preorder .sample-metrics button small{font-size:11px;line-height:1.35;white-space:normal;}
+.preorder .po-metrics strong,.preorder .sample-metrics strong,.preorder .ml-metrics strong{font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:-.8px;}
+.preorder .po-metrics button:hover,.preorder .sample-metrics button:hover,.preorder .ml-metrics button:hover{transform:translateY(-1px);}
+.preorder .po-search,.preorder .ml-search,.preorder .po-record-toolbar{border-radius:12px;}
+.preorder .po-record-toolbar{background:white;padding:8px;border:1px solid var(--po-line);}
+.preorder .po-table-wrap,.preorder .po-record-table{border-radius:14px;box-shadow:0 3px 14px #17203306;}
+.preorder .po-table th,.preorder .po-record-table th{background:#f1f5f9;color:#475569;font-size:10px;letter-spacing:.65px;padding:13px 12px;}
+.preorder .po-table td,.preorder .po-record-table td{padding:13px 12px;font-size:13px;}
+.preorder .po-record-status{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:6px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:650;white-space:normal;}
+.preorder .po-record-status:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0;}
+.preorder .po-record-status:is([data-stage=artwork_approved],[data-stage=filed],[data-stage=ready_for_po],[data-stage=approved]){background:#ecfdf5;color:#166534;}
+.preorder .po-record-status:is([data-stage=awaiting_response],[data-stage=customer_review],[data-stage=planning]){background:#fffbeb;color:#92400e;}
+.preorder .po-record-status:is([data-stage=artwork],[data-stage=preparation],[data-stage=ready_to_send],[data-stage=ready_for_delivery]){background:#eff6ff;color:#1d4ed8;}
+.preorder .po-record-status:is([data-stage=internal_review],[data-stage=quality_check],[data-stage=response_received]){background:#f5f3ff;color:#6d28d9;}
+.preorder .po-record-status:is([data-stage=needs_correction],[data-stage=artwork_correction]){background:#fff1f2;color:#be123c;}
+.preorder .ds-studio{border-radius:16px;padding:16px;gap:12px;}
+.preorder .ds-studio>header h3,.preorder .ml-heading h3{font-size:18px;letter-spacing:-.35px;}
+.preorder .po-detail-modal,.preorder .po-record-modal,.preorder .ds-plan-modal{border-radius:18px;box-shadow:0 28px 90px #0f172a40;}
+.preorder .po-record-modal>header,.preorder .po-detail-modal-head,.preorder .ds-plan-header{background:#f8fafc;}
+.preorder .ds-workspace-metric,.preorder .ml-field,.preorder .ml-revisions>div{border-radius:12px;background:#f8fafc;}
+.preorder button.ml-convert-button,.preorder .ml-convert-arrow{animation:none;}
+.preorder .as-file{border-radius:10px;transition:background .18s,border-color .18s;}
+.preorder .as-file:hover{background:#fff1f2;border-color:#fecdd3;}
+@media(max-width:700px){.preorder .po-header{flex-wrap:wrap}.preorder .ds-switch{width:100%}.preorder .ds-switch button{flex:1;padding:8px}.preorder .po-table-wrap,.preorder .po-record-table{overflow-x:auto}}
+@media(prefers-reduced-motion:reduce){.preorder *{animation:none!important;transition:none!important}.preorder button:hover{transform:none!important}}

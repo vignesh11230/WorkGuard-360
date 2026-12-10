@@ -1,45 +1,474 @@
-
-
-
-
-
-
-
-
-
-import {useEffect,useState} from 'react';
-import {authHeaders} from '../utils/auth';
+import { Download, Image, X, Maximize, Minimize } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import PreOrderUpload from './PreOrderUpload';
+import { authHeaders } from '../utils/auth';
 import './ArtworkStudio.css';
-const fields=[['customer_requirements','Customer requirements followed'],['dimensions','Dimensions verified'],['text_spelling','Text and spelling checked'],['logo_colours','Logo and colours verified'],['finishing_positions','Cutting, folding and hole positions checked'],['source_preview_match','Source and PDF revision matched']] as const;
-type Checks=Record<string,boolean>;
-type Doc={id:string;revision:number;file_type:string;original_name:string;file_size:number;uploaded_by:string};
-type Studio={files:Doc[];checks:(Checks & {revision:number})[];reviews:(Checks & {revision:number})[]};
-type Item={id:string;revision:number;stage:string;designer_id:string;reviewer_id:string};
-const labels:Record<string,string>={customer_reference:'Customer reference',artwork_source:'Source artwork',artwork_preview:'PDF preview',approval_evidence:'Customer approval evidence'};
-const empty=()=>Object.fromEntries(fields.map(([k])=>[k,false]));
-export default function ArtworkStudio({item,user}:{item:Item;user:{role:string;employeeId?:string|null}}){
- const root=`/api/pre-order/${encodeURIComponent(item.id)}`;
- const designer=item.stage==='artwork'&&String(user.employeeId||'')===String(item.designer_id);
- const reviewer=item.stage==='internal_review'&&String(user.employeeId||'')===String(item.reviewer_id)&&item.designer_id!==item.reviewer_id;
- const types=[...(designer?['artwork_source','artwork_preview']:[]),...(user.role==='admin'&&item.stage==='artwork'?['customer_reference']:[]),...(user.role==='admin'&&item.stage==='customer_review'?['approval_evidence']:[])];
- const [data,setData]=useState<Studio|null>(null),[checks,setChecks]=useState<Checks>(empty),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[history,setHistory]=useState(false);
- async function request(path:string,body?:FormData|object){const multipart=body instanceof FormData;const r=await fetch(root+path,{method:body?'POST':'GET',headers:multipart||!body?authHeaders():authHeaders({'Content-Type':'application/json'}),...(body?{body:multipart?body:JSON.stringify(body)}:{})});if(!r.ok){const e=await r.json().catch(()=>null);throw Error(e?.message||`Request failed (${r.status})`);}return r.json();}
- async function load(){const d:Studio=await request('/studio');setData(d);const row=(reviewer?d.reviews:d.checks).find(x=>x.revision===item.revision);setChecks(Object.fromEntries(fields.map(([k])=>[k,row?.[k]===true])));}
- useEffect(()=>{setBusy(true);load().catch(e=>setError(String(e))).finally(()=>setBusy(false));},[root,item.revision,item.stage]);
- async function run(fn:()=>Promise<void>){setBusy(true);setError('');setMessage('');try{await fn();await load();setMessage('Saved successfully');}catch(e){setError(String(e));}finally{setBusy(false);}}
- async function download(f:Doc){setError('');try{const r=await fetch(root+'/files/'+encodeURIComponent(f.id),{headers:authHeaders()});if(!r.ok)throw Error(`Download failed (${r.status})`);const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download=f.original_name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(String(e));}}
- const count=fields.filter(([k])=>checks[k]).length;
- return <section className="as-studio"><div className="as-head"><div><h4>Artwork Studio</h4><small>Revision V{item.revision} · Documents & verification</small></div><button type="button" disabled={busy} onClick={()=>void run(async()=>{})}>Refresh</button></div>
- {error&&<p role="alert" className="po-error">{error}</p>}{message&&<small role="status">{message}</small>}
- {types.length>0&&<div className="as-upload">{types.map(t=><label key={t}>{labels[t]}<input type="file" disabled={busy||!data} accept={t==='artwork_source'?'.cdr,.ai':t==='artwork_preview'?'.pdf':t==='approval_evidence'?'.pdf,.png,.jpg,.jpeg':'.pdf,.png,.jpg,.jpeg,.cdr,.ai'} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(!f)return;void run(async()=>{if(f.size>100*1024*1024)throw Error('Maximum file size is 100 MB');const body=new FormData();body.append('file_type',t);body.append('revision',String(item.revision));body.append('file',f);await request('/files',body);});}}/></label>)}</div>}
- <div className="as-head"><b>Documents</b><button type="button" onClick={()=>setHistory(v=>!v)}>{history?'Current revision':'All revisions'}</button></div>
- {data?.files.filter(f=>history||f.revision===item.revision).map(f=><div className="as-file" key={f.id}><div><b>{f.original_name}</b><small>{labels[f.file_type]} · V{f.revision} · {(Number(f.file_size)/1024).toFixed(1)} KB · {f.uploaded_by}</small></div><button type="button" onClick={()=>void download(f)}>Download</button></div>)}
- {data&&!data.files.some(f=>history||f.revision===item.revision)&&<small>No documents uploaded for this view.</small>}
- {(designer||reviewer)&&<div className="as-checks"><div className="as-head"><b>{reviewer?'Independent review':'Designer self-check'}</b><small>{count}/6</small></div><progress max={6} value={count}/>{fields.map(([k,label])=><label key={k}><input type="checkbox" disabled={busy||!data} checked={!!checks[k]} onChange={e=>setChecks(old=>({...old,[k]:e.target.checked}))}/>{label}</label>)}<button type="button" className="po-primary" disabled={busy||!data} onClick={()=>void run(async()=>{await request('/checks',{revision:item.revision,checks});})}>Save checklist</button><small>Save all six checks before submitting or approving. New artwork uploads reset designer checks.</small></div>}
- {data&&!(designer||reviewer)&&<div className="as-summary">{[['Designer',data.checks],['Reviewer',data.reviews]].map(([label,rows])=>{const r=(rows as Studio['checks']).find(x=>x.revision===item.revision);return <small key={String(label)}>{String(label)} verification: {fields.filter(([k])=>r?.[k]===true).length}/6</small>;})}</div>}
- </section>;
-}
 
+type Doc = {
+  id: string;
+  revision: number;
+  file_type: string;
+  original_name: string;
+  file_size: number;
+  uploaded_by: string;
+  created_at?: string;
+};
+
+type Studio = {
+  files: Doc[];
+};
+
+type Item = {
+  id: string;
+  revision: number;
+  stage: string;
+  designer_id: string;
+  reviewer_id: string;
+};
+
+type Props = {
+  view?: 'documents' | 'verification' | 'activity';
+  item: Item;
+  user: {
+    role: string;
+    employeeId?: string | null;
+  };
+};
+
+const labels: Record<string, string> = {
+  customer_reference: 'Customer reference',
+  artwork_source: 'Source artwork',
+  artwork_preview: 'Artwork preview',
+  approval_evidence: 'Customer approval evidence',
+};
+
+const acceptedFiles: Record<string, string> = {
+  customer_reference: '',
+  artwork_source: '',
+  artwork_preview: '',
+  approval_evidence: '',
+};
+
+export default function ArtworkStudio({
+  item,
+  user,
+  view = 'documents',
+}: Props) {
+  const root = `/api/pre-order/${encodeURIComponent(item.id)}`;
+
+  const designer =
+    user.role !== 'admin' && item.stage === 'artwork' &&
+    String(user.employeeId || '') === String(item.designer_id);
+
+  const types = [
+    ...(designer
+      ? ['artwork_source']
+      : []),
+
+    ...(user.role === 'admin' && item.stage === 'artwork'
+      ? ['customer_reference']
+      : []),
+
+    ...(user.role !== 'admin' && item.stage === 'customer_review' &&
+      String(user.employeeId || '') === String(item.designer_id)
+      ? ['approval_evidence']
+      : []),
+  ];
+
+  const [data, setData] = useState<Studio | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [history, setHistory] = useState(false);
+  const [target, setTarget] = useState<Doc | null>(null);
+
+  const [preview, setPreview] = useState<Doc | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewError, setPreviewError] = useState('');
+  const [zoom, setZoom] = useState(100);
+  const [expanded, setExpanded] = useState(false);
+  const ext = preview?.original_name.split('.').pop()?.toLowerCase() || '';
+  const mime: Record<string,string> = {png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',bmp:'image/bmp',svg:'image/svg+xml',pdf:'application/pdf'};
+  useEffect(() => {
+    setPreview(null);
+  }, [root, item.revision, item.stage]);
+  useEffect(() => {
+    setPreviewUrl(''); setPreviewError(''); setZoom(100); setExpanded(false);
+    if (!preview) return;
+    const controller = new AbortController();
+    let url = '';
+    const close = (e: KeyboardEvent) => { if(e.key === 'Escape') { e.stopPropagation(); setPreview(null); } };
+    window.addEventListener('keydown', close, true);
+    void (async () => {
+      try {
+        const direct = ext === 'pdf' || ['png','jpg','jpeg','webp','gif','bmp'].includes(ext);
+        const response = await fetch(root + '/files/' + encodeURIComponent(preview.id) + (direct ? '' : '/preview'), {headers:authHeaders(),signal:controller.signal});
+        if (!response.ok) { const result = await response.json().catch(() => null); throw new Error(result?.message || 'Preview failed (' + response.status + ')'); }
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(new Blob([blob], {type:direct ? mime[ext] : 'image/png'}));
+        setPreviewUrl(url);
+      } catch(e) { if (!controller.signal.aborted) setPreviewError(String(e)); }
+    })();
+    return () => { controller.abort(); if(url) URL.revokeObjectURL(url); window.removeEventListener('keydown',close,true); };
+  }, [preview, root, ext]);
+
+  async function load() {
+    const response = await fetch(root + '/studio', {
+      headers: authHeaders(),
+    });
+
+    if (!response.ok) {
+      const result = await response.json().catch(() => null);
+
+      throw new Error(
+        result?.message ||
+        `Request failed (${response.status})`
+      );
+    }
+
+    const result: Studio = await response.json();
+
+    setData(result);
+  }
+
+  useEffect(() => {
+    setBusy(true);
+    setData(null);
+    setError('');
+    setMessage('');
+    setTarget(null);
+    setHistory(false);
+
+    load()
+      .catch((e) => setError(String(e)))
+      .finally(() => setBusy(false));
+  }, [root, item.revision, item.stage]);
+
+  async function download(file: Doc) {
+    setError('');
+
+    try {
+      const response = await fetch(
+        root + '/files/' + encodeURIComponent(file.id),
+        {
+          headers: authHeaders(),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Download failed (${response.status})`
+        );
+      }
+
+      const url = URL.createObjectURL(
+        await response.blob()
+      );
+
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = file.original_name;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function deleteFile() {
+    if (!target || busy) return;
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await fetch(
+        root + '/files/' + encodeURIComponent(target.id),
+        {
+          method: 'DELETE',
+          headers: authHeaders(),
+        }
+      );
+
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+
+        throw new Error(
+          result?.message || 'Delete failed'
+        );
+      }
+
+      const deletedId = target.id;
+
+      setTarget(null);
+
+      setData((previous) =>
+        previous
+          ? {
+              ...previous,
+              files: previous.files.filter(
+                (file) => file.id !== deletedId
+              ),
+            }
+          : previous
+      );
+
+      setMessage('Document deleted successfully');
+
+      try {
+        await load();
+      } catch {
+        setError(
+          'Document deleted, but refreshing the list failed.'
+        );
+      }
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const visibleFiles = (data?.files || []).filter(
+    (file) =>
+      file.file_type === 'customer_reference' || (item.stage !== 'reference_only' && (history || Number(file.revision) === Number(item.revision)))
+  );
+
+  if (view !== 'documents') return null;
+
+  return (
+    <section className="as-studio po-compact-studio">
+
+      <div className="as-head">
+        <div>
+          <h4>{item.stage==='reference_only'?'Customer references':'Artwork Studio'}</h4>
+          {item.stage!=='reference_only'&&<small>Revision A{item.revision}</small>}
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="po-error">
+          {error}
+        </p>
+      )}
+
+      {message && (
+        <small role="status">
+          {message}
+        </small>
+      )}
+
+      {types.length > 0 && (
+        <div className="as-upload">
+          {types.map((type) => (
+            <PreOrderUpload
+              key={type}
+              title={labels[type]}
+              accept={acceptedFiles[type]}
+              limit={100}
+              url={root + '/files'}
+              fields={{
+                file_type: type,
+                revision: String(item.revision),
+              }}
+              disabled={busy || !data}
+              onDone={load}
+            />
+          ))}
+        </div>
+      )}
+
+      <div className="as-head">
+        <b>Documents ({visibleFiles.length})</b>
+
+        <button
+          type="button"
+          onClick={() => setHistory((value) => !value)}
+        >
+          {history ? 'Current revision' : 'All revisions'}
+        </button>
+      </div>
+
+      {busy && !data && (
+        <small>Loading documents...</small>
+      )}
+
+      {(item.stage==='reference_only'?['customer_reference']:['customer_reference','artwork','approval_evidence']).map(group=><section key={group} style={{border:'1px solid #e2e8f0',borderRadius:10,padding:10,marginBottom:10}}><h4>{group==='customer_reference'?'Customer Reference Files':group==='artwork'?'Prepared Artwork Files':'Customer Approval Evidence'}</h4>{visibleFiles.filter(file=>group==='artwork'?['artwork_source','artwork_preview'].includes(file.file_type):file.file_type===group).map((file) => (
+        <div
+          className="as-file"
+          key={file.id}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <b style={{ overflowWrap: 'anywhere' }}>
+              {file.original_name}
+            </b>
+
+            <small>
+              {labels[file.file_type] || file.file_type}
+              {' · V'}
+              {file.revision}
+              {' · '}
+              {(Number(file.file_size) / 1024).toFixed(1)}
+              {' KB · '}
+              {file.uploaded_by}{file.created_at ? ' · '+new Date(file.created_at).toLocaleString('en-IN') : ''}
+            </small>
+          </div>
+
+          <div
+            className="po-file-actions"
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              flexWrap: 'nowrap',
+              flexShrink: 0,
+              gap: '6px',
+            }}
+          >
+            <button type="button" title="Preview" aria-label="Preview file"
+              onClick={() => setPreview(file)} style={{width:34,height:34,minHeight:34,padding:0,margin:0}}>
+              <Image size={17}/>
+            </button>
+            <button
+              type="button"
+              title="Download"
+              aria-label="Download file"
+              onClick={() => void download(file)}
+              style={{
+                width: 34,
+                height: 34,
+                minHeight: 34,
+                padding: 0,
+                margin: 0,
+              }}
+            >
+              <Download size={17} />
+            </button>
+
+            {file.revision === item.revision &&
+              file.file_type !== 'customer_reference' && (types.includes(file.file_type) || (designer && file.file_type === 'artwork_preview')) && (
+                <button
+                  type="button"
+                  className="po-trash"
+                  title="Delete"
+                  aria-label="Delete file"
+                  disabled={busy}
+                  onClick={() => {
+                    setError('');
+                    setMessage('');
+                    setTarget(file);
+                  }}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    minHeight: 34,
+                    padding: 0,
+                    margin: 0,
+                  }}
+                >
+                  <svg
+                    width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                  >
+                    <g className="po-trash-lid">
+                      <path d="M3 6h18M9 6V3h6v3" />
+                    </g>
+
+                    <path d="M5 6l1 15h12l1-15M10 10v7M14 10v7" />
+                  </svg>
+                </button>
+              )}
+          </div>
+        </div>
+      ))}</section>)}
+
+      {data && visibleFiles.length === 0 && (
+        <small>No documents uploaded.</small>
+      )}
+
+      {preview && createPortal(
+        <div className="as-preview-overlay" onClick={() => setPreview(null)}>
+          <div className="as-preview-modal" style={{width: expanded ? '100vw' : 'min(1440px, 96vw)', height: expanded ? '100dvh' : '92dvh', maxHeight: expanded ? '100dvh' : '92dvh', borderRadius: expanded ? 0 : 16}} role="dialog" aria-modal="true" aria-label="Document preview" onClick={e => e.stopPropagation()}>
+            <header className="as-preview-header" style={{flexShrink:0}}>
+              <div><strong>{preview.original_name}</strong><small>{labels[preview.file_type]} · V{preview.revision}</small></div>
+              <button type="button" title="Download" onClick={() => void download(preview)}><Download size={18}/></button>
+              <button type="button" title={expanded ? "Restore window" : "Expand preview"} aria-label={expanded ? "Restore window" : "Expand preview"} onClick={() => setExpanded(v => !v)}>{expanded ? <Minimize size={18}/> : <Maximize size={18}/>}</button>
+              <button type="button" title="Close preview" autoFocus onClick={() => setPreview(null)}><X size={20}/></button>
+            </header>
+            {ext !== 'pdf' && previewUrl && !previewError && <div className="as-preview-tools"><button onClick={() => setZoom(z => Math.max(25,z-25))}>−</button><button onClick={() => setZoom(100)}>{zoom === 100 ? "Fit to screen" : zoom + "%"}</button><button onClick={() => setZoom(z => Math.min(400,z+25))}>+</button></div>}
+            <div className="as-preview-body" style={{flex:"1 1 0",minHeight:0,minWidth:0,overflow:"auto",boxSizing:"border-box"}}>
+              {previewError ? <p role="alert">{previewError}</p> : !previewUrl ? <p>Loading preview…</p> : ext === 'pdf' ? <iframe title="PDF preview" src={previewUrl} sandbox="allow-scripts"/> : <img alt={preview.original_name} src={previewUrl} style={zoom === 100 ? {display:'block',margin:'auto',width:'auto',height:'auto',maxWidth:'100%',maxHeight:'100%',objectFit:'contain'} : {display:'block',margin:'0 auto',width:zoom+'%',maxWidth:'none',maxHeight:'none',height:'auto',objectFit:'contain'}} onError={() => setPreviewError('Unable to display this image. Download the original file.')}/>}
+            </div>
+          </div>
+        </div>, document.body)}
+      {target && (
+        <div className="po-overlay">
+          <div
+            className="po-form po-delete-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-document-title"
+            style={{
+              width: 'min(420px, 100%)',
+              maxWidth: 420,
+            }}
+          >
+            <h3 id="delete-document-title">
+              Delete document?
+            </h3>
+
+            <p style={{ overflowWrap: 'anywhere' }}>
+              {target.original_name}
+            </p>
+
+            <small>
+              Are you sure you want to delete this document?
+            </small>
+
+            {error && (
+              <p role="alert" className="po-error">
+                {error}
+              </p>
+            )}
+
+            <div className="po-dialog-footer">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setTarget(null)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="po-primary"
+                disabled={busy}
+                onClick={() => void deleteFile()}
+              >
+                {busy ? 'Deleting...' : 'Delete file'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 
 
 

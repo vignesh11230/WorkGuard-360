@@ -1,3 +1,9 @@
+
+
+
+
+
+
 import { useEffect, useMemo, useState } from 'react';
 import {
   LibraryBig,
@@ -7,7 +13,7 @@ import {
   Archive,
   Layers,
   FileCheck2,
-  FolderOpen
+  X
 } from 'lucide-react';
 import { authHeaders } from '../utils/auth';
 import './MasterLibrary.css';
@@ -44,6 +50,7 @@ const pretty = (value?: string) =>
 
 export default function MasterLibrary() {
   const [rows, setRows] = useState<Master[]>([]);
+  const [sort,setSort]=useState('recent');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState('');
@@ -114,13 +121,11 @@ export default function MasterLibrary() {
         .includes(q);
 
       return matchesStatus && matchesSearch;
-    });
-  }, [rows, search, filter]);
+    }).sort((a,b)=>sort==='customer'?a.customer.localeCompare(b.customer):sort==='oldest'?Number(a.master_id)-Number(b.master_id):Number(b.master_id)-Number(a.master_id));
+  }, [rows, search, filter, sort]);
 
   const item =
-    visible.find(
-      row => String(row.master_id) === selected
-    ) || visible[0];
+    rows.find(row => String(row.master_id) === selected);
 
   const metrics = [
     {
@@ -188,7 +193,7 @@ export default function MasterLibrary() {
         {metrics.map(({ key, label, value, Icon }) => (
           <button
             type="button"
-            key={key}
+            key={key} data-stage={key} aria-pressed={filter === key}
             className={
               filter === key ? 'ml-selected' : ''
             }
@@ -221,59 +226,9 @@ export default function MasterLibrary() {
         <small>{visible.length} records</small>
       </div>
 
-      <div className="ml-workspace">
-
-        <div className="ml-list">
-
-          <div className="ml-list-heading">
-            <h4>Master records</h4>
-            <span>{visible.length}</span>
-          </div>
-
-          {visible.map(row => (
-            <button
-              type="button"
-              key={row.master_id}
-              className={
-                item?.master_id === row.master_id
-                  ? 'ml-selected'
-                  : ''
-              }
-              onClick={() =>
-                setSelected(String(row.master_id))
-              }
-            >
-              <small>
-                MASTER-{String(row.master_id).padStart(4, '0')}
-              </small>
-
-              <strong>{row.product}</strong>
-              <span>{row.customer}</span>
-
-              <small>
-                {row.request_number}
-              </small>
-
-              <div className="ml-tags">
-                <span>Artwork V{row.artwork_revision}</span>
-                <span>Sample S{row.sample_revision}</span>
-              </div>
-            </button>
-          ))}
-
-          {!visible.length && (
-            <div className="ml-empty">
-              <FolderOpen size={30} />
-              {loading
-                ? 'Loading master records...'
-                : 'No master records found'}
-            </div>
-          )}
-
-        </div>
-
-        <div className="ml-detail">
-
+      <div className="po-record-toolbar"><strong>Master records · {visible.length}</strong><select aria-label="Master status" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All statuses</option><option value="ready_for_po">Ready for PO</option><option value="archived">Archived</option></select><select aria-label="Sort masters" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="customer">Customer A–Z</option></select></div>
+      <div className="po-record-table"><table><thead><tr>{['Master / Product / Customer','Artwork','Sample','Method','Status'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map(row=><tr key={row.master_id} tabIndex={0} className={selected===String(row.master_id)?'chosen':''} onClick={()=>setSelected(String(row.master_id))} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(String(row.master_id));}}}><td><small>MASTER-{String(row.master_id).padStart(4,'0')}</small><strong>{row.product}</strong><small>{row.customer}</small></td><td>V{row.artwork_revision}</td><td>S{row.sample_revision}</td><td>{row.print_method}</td><td><span className="po-record-status" data-stage={row.master_status}>{pretty(row.master_status)}</span></td></tr>)}</tbody></table>{!visible.length&&<p className="po-record-empty">{loading?'Loading master records…':'No master records found.'}</p>}</div>
+      {item&&<div className="po-overlay" onClick={()=>setSelected('')}><div className="po-record-modal" role="dialog" aria-modal="true" aria-label="Master workspace" onClick={e=>e.stopPropagation()}><header><h3>Master workspace</h3><button aria-label="Close workspace" onClick={()=>setSelected('')}><X size={19}/></button></header><div className="ml-detail">
           {item ? (
             <>
               <div className="ml-detail-heading">
@@ -365,36 +320,21 @@ export default function MasterLibrary() {
 
               </div>
 
-              <div className="ml-next">
-                <PackageCheck size={22} />
-
-                <div>
-                  <strong>
-                    {item.master_status === 'ready_for_po'
-                      ? 'Ready for purchase order'
-                      : pretty(item.master_status)}
-                  </strong>
-
-                  <p>
-                    Approved revisions will be linked to the production order.
-                  </p>
-                  {item.master_status === 'ready_for_po' && (
-                    <button type="button" onClick={() => window.location.assign('/production/orders?master_id=' + encodeURIComponent(String(item.master_id)))}>
-                      Convert to NLP Order
-                    </button>
-                  )}
+              {item.master_status === 'ready_for_po' && (
+                <div className="ml-convert-action">
+                  <button
+                    type="button"
+                    className="ml-convert-button"
+                    onClick={() => window.location.assign('/production/orders?master_id=' + encodeURIComponent(String(item.master_id)))}
+                  >
+                    Convert to NLP Order
+                    <span className="ml-convert-arrow" aria-hidden="true">→</span>
+                  </button>
                 </div>
-              </div>
+              )}
             </>
-          ) : (
-            <div className="ml-empty">
-              <LibraryBig size={36} />
-              Select a master record to view details
-            </div>
-          )}
-
-        </div>
-      </div>
+          ) : null}
+        </div></div></div>}
     </section>
   );
 }
@@ -419,3 +359,7 @@ function Field({
     </div>
   );
 }
+
+
+
+
