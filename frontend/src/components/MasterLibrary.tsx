@@ -20,6 +20,8 @@ import './MasterLibrary.css';
 
 type Master = {
   master_id: string;
+  library_key: string;
+  sample_required: boolean;
   product_id: string;
   request_id: string;
   request_number: string;
@@ -37,7 +39,7 @@ type Master = {
   filed_at: string;
 };
 
-const API = '/api/pre-order/master-library';
+const API = '/api/pre-order/master-library/orders';
 
 const methods: Record<string, string> = {
   OP: 'Offset printing',
@@ -73,14 +75,14 @@ export default function MasterLibrary() {
 
         if (!response.ok) {
           throw new Error(
-            `Master Library request failed (${response.status})`
+            `Order Library request failed (${response.status})`
           );
         }
 
         const data = await response.json();
 
         if (!Array.isArray(data)) {
-          throw new Error('Invalid Master Library response');
+          throw new Error('Invalid Order Library response');
         }
 
         setRows(data);
@@ -121,16 +123,16 @@ export default function MasterLibrary() {
         .includes(q);
 
       return matchesStatus && matchesSearch;
-    }).sort((a,b)=>sort==='customer'?a.customer.localeCompare(b.customer):sort==='oldest'?Number(a.master_id)-Number(b.master_id):Number(b.master_id)-Number(a.master_id));
+    }).sort((a,b)=>sort==='customer'?a.customer.localeCompare(b.customer):sort==='oldest'?Date.parse(a.filed_at)-Date.parse(b.filed_at):Date.parse(b.filed_at)-Date.parse(a.filed_at));
   }, [rows, search, filter, sort]);
 
   const item =
-    rows.find(row => String(row.master_id) === selected);
+    rows.find(row => row.library_key === selected);
 
   const metrics = [
     {
       key: 'all',
-      label: 'Total masters',
+      label: 'Total orders',
       value: rows.length,
       Icon: Layers
     },
@@ -162,7 +164,7 @@ export default function MasterLibrary() {
           </div>
 
           <div>
-            <h3>Master Library</h3>
+            <h3>Order Library</h3>
             <p>
               Approved artwork, master samples
               and production references
@@ -220,15 +222,15 @@ export default function MasterLibrary() {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Search customer, product or request number..."
-          aria-label="Search Master Library"
+          aria-label="Search Order Library"
         />
 
         <small>{visible.length} records</small>
       </div>
 
-      <div className="po-record-toolbar"><strong>Master records · {visible.length}</strong><select aria-label="Master status" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All statuses</option><option value="ready_for_po">Ready for PO</option><option value="archived">Archived</option></select><select aria-label="Sort masters" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="customer">Customer A–Z</option></select></div>
-      <div className="po-record-table"><table><thead><tr>{['Master / Product / Customer','Artwork','Sample','Method','Status'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map(row=><tr key={row.master_id} tabIndex={0} className={selected===String(row.master_id)?'chosen':''} onClick={()=>setSelected(String(row.master_id))} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(String(row.master_id));}}}><td><small>MASTER-{String(row.master_id).padStart(4,'0')}</small><strong>{row.product}</strong><small>{row.customer}</small></td><td>V{row.artwork_revision}</td><td>S{row.sample_revision}</td><td>{row.print_method}</td><td><span className="po-record-status" data-stage={row.master_status}>{pretty(row.master_status)}</span></td></tr>)}</tbody></table>{!visible.length&&<p className="po-record-empty">{loading?'Loading master records…':'No master records found.'}</p>}</div>
-      {item&&<div className="po-overlay" onClick={()=>setSelected('')}><div className="po-record-modal" role="dialog" aria-modal="true" aria-label="Master workspace" onClick={e=>e.stopPropagation()}><header><h3>Master workspace</h3><button aria-label="Close workspace" onClick={()=>setSelected('')}><X size={19}/></button></header><div className="ml-detail">
+      <div className="po-record-toolbar"><strong>Order records · {visible.length}</strong><select aria-label="Master status" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All statuses</option><option value="ready_for_po">Ready for PO</option><option value="archived">Archived</option></select><select aria-label="Sort masters" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="customer">Customer A–Z</option></select></div>
+      <div className="po-record-table"><table><thead><tr>{['Order / Product / Customer','Artwork','Sample','Method','Status'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map(row=><tr key={row.library_key} tabIndex={0} className={selected===row.library_key?'chosen':''} onClick={()=>setSelected(row.library_key)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(row.library_key);}}}><td><small>{row.sample_required?'SAMPLE-':'ORDER-'}{String(row.master_id).padStart(4,'0')}</small><strong>{row.product}</strong><small>{row.customer}</small></td><td>A{row.artwork_revision}</td><td>{row.sample_required?'S'+row.sample_revision:'Not required'}</td><td>{row.print_method}</td><td><span className="po-record-status" data-stage={row.master_status}>{pretty(row.master_status)}</span></td></tr>)}</tbody></table>{!visible.length&&<p className="po-record-empty">{loading?'Loading order records…':'No order records found.'}</p>}</div>
+      {item&&<div className="po-overlay" onClick={()=>setSelected('')}><div className="po-record-modal" role="dialog" aria-modal="true" aria-label="Order workspace" onClick={e=>e.stopPropagation()}><header><h3>Order workspace</h3><button aria-label="Close workspace" onClick={()=>setSelected('')}><X size={19}/></button></header><div className="ml-detail">
           {item ? (
             <>
               <div className="ml-detail-heading">
@@ -254,17 +256,19 @@ export default function MasterLibrary() {
                 <div>
                   <FileCheck2 size={23} />
                   <small>Approved artwork</small>
-                  <strong>V{item.artwork_revision}</strong>
+                  <strong>A{item.artwork_revision}</strong>
                 </div>
 
                 <div>
                   <PackageCheck size={23} />
                   <small>Master sample</small>
-                  <strong>S{item.sample_revision}</strong>
+                  <strong>{item.sample_required?'S'+item.sample_revision:'Not required'}</strong>
                 </div>
 
               </div>
 
+              <OrderDocuments item={item}/>
+              
               <h4>Production specifications</h4>
 
               <div className="ml-fields">
@@ -325,7 +329,7 @@ export default function MasterLibrary() {
                   <button
                     type="button"
                     className="ml-convert-button"
-                    onClick={() => window.location.assign('/production/orders?master_id=' + encodeURIComponent(String(item.master_id)))}
+                    onClick={() => window.location.assign('/production/orders?library_key=' + encodeURIComponent(item.library_key))}
                   >
                     Convert to NLP Order
                     <span className="ml-convert-arrow" aria-hidden="true">→</span>
@@ -363,3 +367,13 @@ function Field({
 
 
 
+
+function OrderDocuments({item}:{item:Master}){
+ const [files,setFiles]=useState<{id:string;file_type:string;original_name:string}[]>([]);
+ const [error,setError]=useState('');
+ const [loading,setLoading]=useState(true);
+ const root=API+'/'+(item.sample_required?'sample':'artwork')+'/'+encodeURIComponent(item.master_id)+'/files';
+ useEffect(()=>{const c=new AbortController();setFiles([]);setError('');setLoading(true);fetch(root,{headers:authHeaders(),signal:c.signal}).then(r=>{if(!r.ok)throw Error('Unable to load documents');return r.json();}).then(setFiles).catch(e=>{if(!c.signal.aborted)setError(String(e));}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[root]);
+ async function download(f:{id:string;original_name:string}){try{const r=await fetch(root+'/'+encodeURIComponent(f.id),{headers:authHeaders()});if(!r.ok)throw Error('Download failed');const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download=f.original_name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(String(e));}}
+ return <section><h4>Order documents</h4>{error&&<p role="alert">{error}</p>}{loading&&<small>Loading documents…</small>}{!loading&&!files.length&&<small>No documents available.</small>}{([['Customer reference',['customer_reference']],['Final approved artwork',['artwork_source','artwork_preview']],['Customer approval evidence',['approval_evidence']]] as [string,string[]][]).map(([label,types])=><div key={String(label)} style={{border:'1px solid #e2e8f0',borderRadius:8,padding:10,marginBottom:8}}><strong>{label}</strong>{files.filter(f=>types.includes(f.file_type)).map(f=><div key={f.id} style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><span style={{overflowWrap:'anywhere'}}>{f.original_name}</span><button type="button" onClick={()=>void download(f)}>Download</button></div>)}</div>)}</section>;
+}

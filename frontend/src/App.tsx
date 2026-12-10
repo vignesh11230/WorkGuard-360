@@ -124,7 +124,18 @@ function App() {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [activePage, setActivePage] = useState(() => window.location.pathname.startsWith("/production/orders") ? "production-orders" : "dashboard");
+  
+const [activePage, setActivePage] = useState(() => {
+  if (window.location.pathname.startsWith("/production/orders"))
+    return "production-orders";
+
+  if (new URLSearchParams(window.location.search)
+    .get("workspace") === "master-library")
+    return "pre-order";
+
+  return "dashboard";
+});
+
   const [jobTarget, setJobTarget] = useState<{orderId: string | null; taskId: string | null; taken: boolean; version: number} | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -831,7 +842,7 @@ fiveS: {
     <ProductionIntelligence key={`production-overview-${jobTarget?.version ?? 0}`} user={user} navigationTarget={jobTarget} />
   </section>
 )}  
-{isAdmin && activePage.startsWith("production-") && selectedProduction && (
+{activePage.startsWith("production-") && selectedProduction && (isAdmin || (user.role === "employee" && selectedProduction[0] === "orders")) && (
   <section className="wg-module-page">
     <ProductionIntelligence key={selectedProduction[0]} user={user} department={selectedProduction[0]==="orders"?undefined:selectedProduction[1]} ordersOnly={selectedProduction[0]==="orders"} />
   </section>

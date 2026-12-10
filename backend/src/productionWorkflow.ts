@@ -341,7 +341,7 @@ router.get('/tasks/:id/verification', async (req,res)=>{
   const c=await pool.connect();try {
     const t=(await c.query('SELECT * FROM public.production_order_tasks WHERE id=$1',[req.params.id])).rows[0];
     if(!t || !verificationTask(t) || !(await canActOnTask(c,req,t) || t.approver_user_id===req.user!.userId)) return fail(res,403,'Access denied');
-    const master=(await c.query(`SELECT l.master_id,l.artwork_revision,l.sample_revision,l.customer_po_number,m.physical_location,m.master_sample_reference FROM public.pre_order_production_links l LEFT JOIN public.pre_order_master_library m ON m.master_id=l.master_id WHERE l.production_order_id=$1`,[t.order_id])).rows[0];
+    const master=(await c.query(`SELECT l.master_id,l.approved_record_id,l.artwork_revision,l.sample_revision,l.customer_po_number,m.physical_location,m.master_sample_reference FROM public.pre_order_production_links l LEFT JOIN public.pre_order_master_library m ON m.master_id=l.master_id WHERE l.production_order_id=$1`,[t.order_id])).rows[0];
     const history=(await c.query(`SELECT id,checks,mime_type,note,created_at,actor_user_id FROM public.production_verification_evidence WHERE task_id=$1 ORDER BY id DESC`,[t.id])).rows;
     return res.json({master,history});
   }catch(e){return errorResponse(res,e);}finally{c.release();}
@@ -420,7 +420,7 @@ async function unlockAndFinish(
 // GET /api/production/departments
 // =====================================================
 
-router.get("/departments", requireRole("admin"), async (_req, res) => {
+router.get("/departments", requireRole("admin", "employee"), async (_req, res) => {
   try {
     const result = await pool.query(
       `SELECT id, code, name, is_active
@@ -443,7 +443,7 @@ router.get("/departments", requireRole("admin"), async (_req, res) => {
 // GET /api/production/template
 // =====================================================
 
-router.get("/template", requireRole("admin"), async (_req, res) => {
+router.get("/template", requireRole("admin", "employee"), async (_req, res) => {
   try {
     const templateResult = await pool.query(
       `SELECT *
@@ -696,10 +696,15 @@ router.get(
 
 router.post(
   "/orders",
-  requireRole("admin"),
+  requireRole("admin", "employee"),
   async (req, res) => {
     // Master conversion is restricted to a single approved product.
-    const masterId = req.body?.master_id == null ? null : String(req.body.master_id);
+    const approvedId = req.body?.approved_record_id == null ? null : String(req.body.approved_record_id);
+    const legacyId = req.body?.master_id == null ? null : String(req.body.master_id);
+    if (approvedId !== null && legacyId !== null) return fail(res,400,"Select only one approved record.");
+    const masterId = approvedId ?? legacyId;
+    if (req.user!.role !== "admin" && masterId === null)
+      return fail(res, 403, "Employees can create orders only from an approved master.");
     if (masterId !== null && !/^[1-9][0-9]{0,18}$/.test(masterId))
       return fail(res, 400, "Invalid master ID.");
     const customer = asText(req.body?.customer_name);
@@ -775,10 +780,10 @@ router.post(
           return fail(res, 400, "Master conversion requires NLP number, PO number, integer quantity and one design.");
         }
         // Serialize conversions for the same master, including concurrent requests.
-        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["pre-order-master:" + masterId]);
-        const result = await client.query(`SELECT * FROM public.pre_order_master_library WHERE master_id=$1 AND master_status='ready_for_po'`, [masterId]);
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [(approvedId ? "pre-order-artwork:" : "pre-order-master:") + masterId]);
+        const result = approvedId ? await client.query(`SELECT a.id AS approved_record_id,a.artwork_revision,a.sample_revision,r.customer,p.product,p.method AS print_method FROM public.pre_order_approved_records a JOIN public.pre_order_products p ON p.id=a.product_id JOIN public.pre_order_requests r ON r.id=p.request_id WHERE a.id=$1 AND NOT a.sample_required AND p.stage='artwork_approved' AND p.revision=a.artwork_revision AND NOT EXISTS(SELECT 1 FROM public.pre_order_events e WHERE e.product_id=p.id AND e.action='request_deleted') FOR UPDATE OF p`, [approvedId]) : await client.query(`SELECT * FROM public.pre_order_master_library WHERE master_id=$1 AND master_status='ready_for_po'`, [masterId]);
         master = result.rows[0];
-        if (!master || master.artwork_revision == null || master.sample_revision == null || !["OP", "DP", "WL"].includes(master.print_method)) {
+        if (!master || master.artwork_revision == null || (!approvedId && master.sample_revision == null) || !["OP", "DP", "WL"].includes(master.print_method)) {
           await client.query("ROLLBACK");
           return fail(res, 409, "Approved master is not ready for production.");
         }
@@ -786,12 +791,12 @@ router.post(
           await client.query("ROLLBACK");
           return fail(res, 400, "Order details must match the approved master and quantity.");
         }
-        const duplicate = await client.query(`SELECT 1 FROM public.pre_order_production_links WHERE master_id=$1 AND lower(btrim(customer_po_number))=lower(btrim($2))`, [masterId, register.customer_po_number]);
+        const duplicate = await client.query(`SELECT 1 FROM public.pre_order_production_links WHERE ${approvedId ? "approved_record_id" : "master_id"}=$1 AND lower(btrim(customer_po_number))=lower(btrim($2))`, [masterId, register.customer_po_number]);
         if (duplicate.rowCount) {
           await client.query("ROLLBACK");
           return fail(res, 409, "This master and PO already have a production order.");
         }
-        register.order_source = "Master Library";
+        register.order_source = "Order Library";
       }
 
       const templateResult = await client.query(
@@ -1205,7 +1210,7 @@ router.post(
       }
 
       if (master) await logEvent(client, req, order.id, null, "master_evidence_inherited", null, null, {
-        master_id: masterId, artwork_revision: master.artwork_revision,
+        master_id: legacyId, approved_record_id: approvedId, artwork_revision: master.artwork_revision,
         sample_revision: master.sample_revision, customer_po_number: register.customer_po_number,
         omitted_operations: [...inheritedCodes].filter(code => allCodes.has(code))
       });
@@ -1233,8 +1238,8 @@ router.post(
 
       if (master) {
         await client.query(`INSERT INTO public.pre_order_production_links
-          (master_id, production_order_id, artwork_revision, sample_revision, customer_po_number, created_by)
-          VALUES ($1,$2,$3,$4,$5,$6)`, [masterId, order.id, master.artwork_revision, master.sample_revision, register.customer_po_number, req.user!.userId]);
+          (master_id, production_order_id, artwork_revision, sample_revision, customer_po_number, created_by, approved_record_id)
+          VALUES ($1,$2,$3,$4,$5,$6,$7)`, [legacyId, order.id, master.artwork_revision, master.sample_revision, register.customer_po_number, req.user!.userId, approvedId]);
       }
       await client.query("COMMIT");
 

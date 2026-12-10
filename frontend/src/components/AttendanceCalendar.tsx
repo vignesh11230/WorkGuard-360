@@ -16,7 +16,7 @@ import * as XLSX from "xlsx";
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-const API_URL = "http://localhost:4000/api/attendance";
+const API_URL = "/api/attendance";
 
 type AttendanceStatus = "present" | "absent" | "leave" | "half_day";
 
@@ -326,7 +326,7 @@ useEffect(() => {
 
   async function loadHolidays() {
     try {
-      const response = await fetch("http://localhost:4000/api/holidays", {
+      const response = await fetch(" /api/holidays", {
         headers: authHeaders(),
       });
       const data: {

@@ -1,3 +1,6 @@
+
+
+
 import { Router } from 'express';
 import { pool } from './db';
 import multer from 'multer';
@@ -17,7 +20,7 @@ const admin=(u:any)=>u.role==='admin';
 const emp=(u:any)=>String(u.employeeId||'');
 const access=(s:any,u:any)=>admin(u)||[s.assigned_employee_id,s.quality_employee_id].includes(emp(u));
 const fail=(message:string):never=>{throw new Error(message);};
-router.get('/sample-eligible-products',async(req,res)=>{try{const r=await pool.query(`SELECT p.id::text AS id,p.product,p.stage,r.customer FROM public.pre_order_products p JOIN public.pre_order_requests r ON r.id=p.request_id LEFT JOIN LATERAL (SELECT s.* FROM public.pre_order_samples s WHERE s.product_id=p.id ORDER BY s.sample_revision DESC LIMIT 1) s ON true WHERE p.stage='artwork_approved' AND NOT EXISTS (SELECT 1 FROM public.pre_order_events e WHERE e.product_id=p.id AND e.action='request_deleted') AND (s.id IS NULL OR s.status IN ('needs_correction','artwork_correction') OR EXISTS (SELECT 1 FROM public.pre_order_sample_events e WHERE e.sample_id=s.id AND e.action='sample_deleted')) ORDER BY r.customer,p.product`);res.json(r.rows);}catch(e){console.error(e);res.status(500).json({message:'Unable to load eligible products'});}});
+router.get('/sample-eligible-products',async(req,res)=>{try{const r=await pool.query(`SELECT p.id::text AS id,p.product,p.stage,r.customer FROM public.pre_order_products p JOIN public.pre_order_requests r ON r.id=p.request_id LEFT JOIN LATERAL (SELECT s.* FROM public.pre_order_samples s WHERE s.product_id=p.id ORDER BY s.sample_revision DESC LIMIT 1) s ON true WHERE p.stage='artwork_approved' AND NOT (p.sample_required IS FALSE AND p.sample_decision_revision IS NOT DISTINCT FROM p.revision) AND NOT EXISTS (SELECT 1 FROM public.pre_order_events e WHERE e.product_id=p.id AND e.action='request_deleted') AND (s.id IS NULL OR s.status IN ('needs_correction','artwork_correction') OR EXISTS (SELECT 1 FROM public.pre_order_sample_events e WHERE e.sample_id=s.id AND e.action='sample_deleted')) ORDER BY r.customer,p.product`);res.json(r.rows);}catch(e){console.error(e);res.status(500).json({message:'Unable to load eligible products'});}});
 router.get('/samples',async(req,res)=>{
  const u=req.user!;
  const r=await pool.query(`SELECT s.*,p.product,p.stage AS artwork_stage,p.revision AS current_artwork_revision,r.customer FROM public.pre_order_samples s JOIN public.pre_order_products p ON p.id=s.product_id JOIN public.pre_order_requests r ON r.id=p.request_id WHERE NOT EXISTS (SELECT 1 FROM public.pre_order_sample_events e WHERE e.sample_id=s.id AND e.action='sample_deleted') AND NOT EXISTS (SELECT 1 FROM public.pre_order_samples newer WHERE newer.product_id=s.product_id AND newer.sample_revision>s.sample_revision) AND ($1::boolean OR s.assigned_employee_id=$2 OR s.quality_employee_id=$2) ORDER BY s.id DESC`,[admin(u),emp(u)]);
@@ -38,6 +41,7 @@ router.post('/:id/samples',async(req,res)=>{
  const p=(await c.query('SELECT * FROM public.pre_order_products WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];
  if(p && (await c.query("SELECT 1 FROM public.pre_order_events WHERE product_id=$1 AND action='request_deleted'",[p.id])).rowCount)fail('Request removed');
  if(!p||p.stage!=='artwork_approved')fail('Approved artwork required');
+  if(p.sample_required===false && Number(p.sample_decision_revision)===Number(p.revision))fail('Digital sample not required for this revision');
  if(!qty(b.requested_quantity)||!a||!q||a===q||!['Digital printing','Offset proof','Woven label sample','External sample'].includes(method))fail('Valid method, quantity and two different employees required');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(text(b.target_date)))fail('Target date required');
  const eligible=await c.query("SELECT id FROM public.employees WHERE id::text=ANY($1::text[]) AND employment_status='active'",[[a,q]]);if(eligible.rowCount!==2)fail('Select active employees');
@@ -126,3 +130,6 @@ router.delete('/samples/:sid',async(req,res)=>{
 });
 
 export default router;
+
+
+

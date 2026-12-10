@@ -1,3 +1,14 @@
+
+
+
+
+
+
+
+
+
+
+
 import { useEffect, useRef, useState } from 'react';
 import { Layers, PenTool, ShieldCheck, Users, CheckCircle2, Plus, Search, RefreshCw, X, Clock, ClipboardList, FolderOpen, History } from 'lucide-react';
 import { authHeaders } from '../utils/auth';
@@ -105,7 +116,16 @@ export default function PreOrderManagement({
 }) {
 
   const admin = user.role === 'admin';
-  const [workspace, setWorkspace] = useState<'artwork'|'samples'|'library'>('artwork');
+  
+const [workspace, setWorkspace] = useState<
+  'artwork' | 'samples' | 'library'
+>(() =>
+  new URLSearchParams(window.location.search)
+    .get('workspace') === 'master-library'
+    ? 'library'
+    : 'artwork'
+);
+
 
   const [referenceFiles,setReferenceFiles]=useState<File[]>([]);
   const [shared,setShared]=useState<Array<{id:string;product:string;customer:string;reference:string;instructions:string;created_by:string;created_at:string}>>([]);
@@ -258,8 +278,8 @@ export default function PreOrderManagement({
         </p>
       )}
 
-      <div className="ds-switch"><button className={workspace==='artwork'?'chosen':''} onClick={()=>setWorkspace('artwork')}><PenTool size={17}/> Artwork requests</button><button className={workspace==='samples'?'chosen':''} onClick={()=>setWorkspace('samples')}><Layers size={17}/> Digital samples</button>{admin && <button className={workspace==='library'?'chosen':''} onClick={()=>setWorkspace('library')}><FolderOpen size={17}/> Master Library</button>}</div>
-      {workspace==='library' && admin ? <MasterLibrary/> : workspace==='samples' ? <DigitalSampleStudio user={user} products={rows} employees={employees} onChange={load}/> : <>
+      <div className="ds-switch"><button className={workspace==='artwork'?'chosen':''} onClick={()=>setWorkspace('artwork')}><PenTool size={17}/> Artwork requests</button><button className={workspace==='samples'?'chosen':''} onClick={()=>setWorkspace('samples')}><Layers size={17}/> Digital samples</button><button className={workspace==='library'?'chosen':''} onClick={()=>setWorkspace('library')}><FolderOpen size={17}/> Order Library</button></div>
+      {workspace==='library' ? <MasterLibrary/> : workspace==='samples' ? <DigitalSampleStudio user={user} products={rows} employees={employees} onChange={load}/> : <>
       {!admin&&shared.length>0&&<section style={{border:'1px solid #cbd5e1',borderRadius:12,padding:14,marginBottom:12}}><b>Shared customer references · {shared.length}</b><p>Reference access only. Review tasks appear after submission.</p>{shared.map(r=><button key={r.id} type="button" onClick={()=>setSharedId(r.id)} style={{margin:4}}><FolderOpen size={16}/> {r.customer} · {r.product}</button>)}</section>}
       {sharedId&&shared.find(r=>r.id===sharedId)&&<div className="po-overlay"><section className="po-detail-modal" role="dialog" aria-modal="true"><header className="po-detail-modal-head"><h3>Customer references</h3><button onClick={()=>setSharedId('')}><X size={20}/></button></header><article>{shared.filter(r=>r.id===sharedId).map(r=><div key={r.id}><h4>{r.customer} · {r.product}</h4><p>Created by {r.created_by||'Unknown'} · {stamp(r.created_at)}</p><p>{r.instructions}</p><p>{r.reference}</p><ArtworkStudio item={{id:r.id,revision:1,stage:'reference_only',designer_id:'',reviewer_id:String(user.employeeId||'')}} user={user}/></div>)}</article></section></div>}
       <div className="po-metrics" style={{gridTemplateColumns:"repeat(auto-fit,minmax(125px,1fr))"}}>
@@ -510,3 +530,6 @@ export default function PreOrderManagement({
     </div>
   );
 }
+
+
+

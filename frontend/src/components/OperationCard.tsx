@@ -1,6 +1,3 @@
-
-
-
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Activity, Building2, GitBranch, History, Pin, UserRound, ShieldCheck, ChevronDown, SlidersHorizontal, FileText } from "lucide-react";
@@ -9,7 +6,7 @@ import "./OperationCard.css";
 import { authHeaders } from "../utils/auth";
 type Employee = { id:string; first_name:string; last_name:string; employee_code:string };
 async function request(path:string, body?:object) {
- const response=await fetch(`http://localhost:4000/api/production${path}`, {method:body?"PATCH":"GET",headers:authHeaders({"Content-Type":"application/json"}),body:body?JSON.stringify(body):undefined});
+ const response=await fetch(` /api/production${path}`, {method:body?"PATCH":"GET",headers:authHeaders({"Content-Type":"application/json"}),body:body?JSON.stringify(body):undefined});
  const data=await response.json(); if(!response.ok) throw new Error(data.message||"Request failed"); return data;
 }
 const stages = ["blocked", "ready", "in_progress", "awaiting_approval", "needs_correction", "completed", "skipped"];
@@ -50,7 +47,3 @@ export default function OperationCard({task,all,dependencies,events,actions,scop
  <div className="oc-controls"><button type="button" className="oc-control-title" aria-expanded={controls} onClick={()=>setControls(!controls)}><SlidersHorizontal size={16}/>Operation controls<ChevronDown size={15}/></button>{controls&&<><div className="oc-shortcuts"><button type="button" onClick={()=>setTab("Flow")}><GitBranch size={15}/>Dependencies</button><button type="button" onClick={()=>setTab("Activity")}><History size={15}/>History</button></div>{admin&&!closed&&<div className="oc-admin-editor" style={{display:"grid",gap:8,marginTop:10}}><button type="button" aria-expanded={editing} onClick={()=>{setEditing(!editing);setError("");setNotice("");}}> <UserRound size={15}/> Assignment &amp; instructions <ChevronDown size={14}/></button>{editing&&<><label>Assign employee</label><select aria-label="Assign employee" value={selected} disabled={busy||loading||!assignable} onChange={e=>setSelected(e.target.value)}><option value="" disabled={!['ready','blocked'].includes(task.status)}>Department queue — unassigned</option>{selected&&!employees.some(e=>e.id===selected)&&<option value={selected} disabled>Current employee</option>}{employees.map(e=><option key={e.id} value={e.id}>{e.first_name} {e.last_name} ({e.employee_code})</option>)}</select>{loading&&<small>Loading eligible employees…</small>}<button type="button" disabled={busy||loading||!assignable||selected===(task.assigned_employee_id||"")||(!selected&&!['ready','blocked'].includes(task.status))} onClick={()=>void save("reassign")}>Save assignment</button><label>Admin instructions</label><textarea aria-label="Admin instructions" rows={4} maxLength={10000} value={instructions} disabled={busy} onChange={e=>setInstructions(e.target.value)} placeholder="Enter job-specific requirements…"/><button type="button" disabled={busy||instructions.trim()===currentInstructions} onClick={()=>void save("instructions")}>Save instructions</button>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}</>}</div>}{actions}</>}</div>
  </article>;
 }
-
-
-
-

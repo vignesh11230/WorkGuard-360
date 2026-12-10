@@ -76,6 +76,32 @@ export default function ArtworkStudio({
       : []),
   ];
 
+  const [decision, setDecision] = useState<boolean | null>(null);
+  const [filedId,setFiledId]=useState<string | null>(null);
+  const [decisionReady, setDecisionReady] = useState(false);
+  const [decisionBusy, setDecisionBusy] = useState(false);
+  const [decisionError, setDecisionError] = useState('');
+  useEffect(() => {
+    setFiledId(null); setDecisionReady(false); setDecision(null); setDecisionError('');
+    if(item.stage !== 'artwork_approved') return;
+    const controller = new AbortController();
+    fetch(root+'/sample-decision',{headers:authHeaders(),signal:controller.signal})
+      .then(async r=>{if(!r.ok) throw Error('Unable to load sample decision');return r.json();})
+      .then(d=>{if(!controller.signal.aborted){setDecision(d.required);setFiledId(d.filed_id?String(d.filed_id):null);setDecisionReady(true);}})
+      .catch(e=>{if(!controller.signal.aborted)setDecisionError(String(e));});
+    return ()=>controller.abort();
+  },[root,item.stage,item.revision]);
+  async function saveDecision(required:boolean){
+    setDecisionBusy(true);setDecisionError('');
+    try{
+      const r=await fetch(root+'/sample-decision',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({required,revision:item.revision})});
+      const d=await r.json();if(!r.ok)throw Error(d.message||'Unable to save decision');setDecision(d.required);
+    }catch(e){setDecisionError(String(e));}finally{setDecisionBusy(false);}
+  }
+  async function fileApprovedArtwork(){
+    setDecisionBusy(true);setDecisionError('');
+    try {const r=await fetch(root+'/file-approved-artwork',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({revision:item.revision})});const d=await r.json();if(!r.ok)throw Error(d.message||'Filing failed');setFiledId(String(d.id));}catch(e){setDecisionError(String(e));}finally{setDecisionBusy(false);}
+  }
   const [data, setData] = useState<Studio | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -266,6 +292,16 @@ export default function ArtworkStudio({
         </small>
       )}
 
+      {item.stage==='artwork_approved' && <section style={{border:'1px solid #e2e8f0',borderRadius:10,padding:12,marginBottom:12}}>
+        <h4>Digital sample required?</h4>
+        <p>{!decisionReady?'Decision not loaded':decision===null?'Not decided':decision?'Yes — sample required':'No — sample not required'}</p>
+        {decisionError && <p role="alert" className="po-error">{decisionError}</p>}
+        {(user.role==='admin'||String(user.employeeId||'')===String(item.designer_id)) && <div style={{display:'flex',gap:8}}>
+          <button type="button" disabled={!decisionReady||decisionBusy||!!filedId} onClick={()=>void saveDecision(true)}>Yes — Required</button>
+          <button type="button" disabled={!decisionReady||decisionBusy||!!filedId} onClick={()=>void saveDecision(false)}>No — Not required</button>
+        </div>}
+        {decision===false && (filedId ? <p role="status">Filed successfully · Approved record #{filedId}</p> : (user.role==='admin'||String(user.employeeId||'')===String(item.designer_id)) && <button type="button" className="po-primary" disabled={decisionBusy||!decisionReady} onClick={()=>void fileApprovedArtwork()}>File approved artwork</button>)}
+      </section>}
       {types.length > 0 && (
         <div className="as-upload">
           {types.map((type) => (

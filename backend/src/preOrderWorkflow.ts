@@ -85,6 +85,45 @@ router.post('/', (req,res,next) => {
  await client.query('COMMIT');committed=true;res.status(201).json({id:r.rows[0].id});
  }catch(e){if(client)await client.query('ROLLBACK');res.status(400).json({message:e instanceof Error?e.message:'Unable to create request'});}finally{client?.release();if(!committed)await Promise.all(uploads.map(f=>unlink(f.path).catch(()=>{})));}
 });
+router.get('/:id/sample-decision', async (req,res) => {
+ try {
+ const p=(await pool.query("SELECT id,revision,stage,designer_id,reviewer_id,sample_required,sample_decision_revision FROM public.pre_order_products WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM public.pre_order_events e WHERE e.product_id=pre_order_products.id AND e.action='request_deleted')",[req.params.id])).rows[0];
+ const u=req.user!;
+ if(!p || !(u.role==='admin'||[String(p.designer_id),String(p.reviewer_id)].includes(String(u.employeeId||'')))) {res.sendStatus(404);return;}
+ res.json({required:Number(p.sample_decision_revision)===Number(p.revision)?p.sample_required:null,revision:p.revision, filed_id:(await pool.query('SELECT id FROM public.pre_order_approved_records WHERE product_id=$1 AND artwork_revision=$2 AND sample_required=false',[p.id,p.revision])).rows[0]?.id || null});
+ }catch(e){console.error(e);res.status(400).json({message:'Unable to load sample decision'});}
+});
+router.post('/:id/sample-decision', async (req,res) => {
+ if(!/^\d+$/.test(req.params.id)||typeof req.body?.required!=='boolean'){res.status(400).json({message:'Select Yes or No'});return;}
+ const c=await pool.connect();try{await c.query('BEGIN');
+ const p=(await c.query('SELECT * FROM public.pre_order_products WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];const u=req.user!;
+ if(!p||p.stage!=='artwork_approved'||Number(p.revision)!==Number(req.body.revision)||!(u.role==='admin'||String(p.designer_id)===String(u.employeeId||'')))throw Error('Current approved artwork and permission required');
+ if((await c.query("SELECT 1 FROM public.pre_order_events WHERE product_id=$1 AND action='request_deleted'",[p.id])).rowCount)throw Error('Request removed');
+ if((await c.query('SELECT 1 FROM public.pre_order_samples WHERE product_id=$1 AND artwork_revision=$2',[p.id,p.revision])).rowCount)throw Error('Sample already exists for this revision');
+ if((await c.query('SELECT 1 FROM public.pre_order_approved_records WHERE product_id=$1 AND artwork_revision=$2',[p.id,p.revision])).rowCount)throw Error('Order already filed');
+ await c.query('UPDATE public.pre_order_products SET sample_required=$1,sample_decision_revision=$2,updated_at=now() WHERE id=$3',[req.body.required,p.revision,p.id]);
+ await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)',[p.id,p.revision,'sample_decision',req.body.required?'Digital sample required':'Digital sample not required',u.username]);
+ await c.query('COMMIT');res.json({required:req.body.required,revision:p.revision});
+ }catch(e){await c.query('ROLLBACK');res.status(400).json({message:e instanceof Error?e.message:'Decision failed'});}finally{c.release();}
+});
+router.post('/:id/file-approved-artwork', async(req,res)=>{
+ if(!/^\d+$/.test(req.params.id)){res.sendStatus(400);return;}
+ const c=await pool.connect();try{await c.query('BEGIN');
+ const p=(await c.query('SELECT * FROM public.pre_order_products WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0],u=req.user!;
+ if(!p||p.stage!=='artwork_approved'||Number(p.revision)!==Number(req.body?.revision)||!(u.role==='admin'||String(p.designer_id)===String(u.employeeId||'')))throw Error('Current approved artwork and permission required');
+ if((await c.query("SELECT 1 FROM public.pre_order_events WHERE product_id=$1 AND action='request_deleted'",[p.id])).rowCount)throw Error('Request removed');
+ if(p.sample_required!==false||Number(p.sample_decision_revision)!==Number(p.revision))throw Error('Select No — sample not required first');
+ const existing=(await c.query('SELECT id FROM public.pre_order_approved_records WHERE product_id=$1 AND artwork_revision=$2 AND sample_required=false',[p.id,p.revision])).rows[0];
+ if(existing){await c.query('COMMIT');res.json({id:existing.id});return;}
+ if((await c.query('SELECT 1 FROM public.pre_order_samples WHERE product_id=$1 AND artwork_revision=$2',[p.id,p.revision])).rowCount)throw Error('A sample already exists for this revision');
+ const files=(await c.query(`SELECT f.id,f.file_type FROM public.pre_order_files f JOIN public.pre_order_products fp ON fp.id=f.product_id WHERE (fp.request_id=$1 AND f.file_type='customer_reference') OR (f.product_id=$2 AND f.revision=$3 AND f.file_type IN ('artwork_source','artwork_preview','approval_evidence')) ORDER BY f.id FOR SHARE OF f`,[p.request_id,p.id,p.revision])).rows;
+ if(!files.some(f=>f.file_type==='artwork_source')||!files.some(f=>f.file_type==='approval_evidence'))throw Error('Approved artwork source and customer approval evidence required');
+ const record=(await c.query('INSERT INTO public.pre_order_approved_records(product_id,artwork_revision,sample_required,filed_by) VALUES($1,$2,false,$3) RETURNING id',[p.id,p.revision,u.username])).rows[0];
+ for(const f of files)await c.query('INSERT INTO public.pre_order_approved_files(approved_record_id,file_id) VALUES($1,$2)',[record.id,f.id]);
+ await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)',[p.id,p.revision,'approved_artwork_filed','Approved record '+record.id+'; sample not required',u.username]);
+ await c.query('COMMIT');res.status(201).json({id:record.id});
+ }catch(e){await c.query('ROLLBACK');res.status(400).json({message:e instanceof Error?e.message:'Filing failed'});}finally{c.release();}
+});
 router.post('/:id/action',async(req,res)=>{
  const action=clean(req.body.action),note=clean(req.body.note),user=req.user!;
  if(!/^\d+$/.test(req.params.id)||!note){res.status(400).json({message:'Valid product and evidence or correction note required'});return;}
