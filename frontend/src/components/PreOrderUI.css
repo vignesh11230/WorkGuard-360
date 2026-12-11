@@ -39,3 +39,33 @@
 .preorder .as-file:hover{background:#fff1f2;border-color:#fecdd3;}
 @media(max-width:700px){.preorder .po-header{flex-wrap:wrap}.preorder .ds-switch{width:100%}.preorder .ds-switch button{flex:1;padding:8px}.preorder .po-table-wrap,.preorder .po-record-table{overflow-x:auto}}
 @media(prefers-reduced-motion:reduce){.preorder *{animation:none!important;transition:none!important}.preorder button:hover{transform:none!important}}
+
+/* Unified pre-order workspaces: presentation only */
+.preorder.po-v2 .po-stage-drawer{position:fixed;inset:0 0 0 auto;width:min(880px,100vw);height:100dvh;max-height:100dvh;border-radius:12px 0 0 12px;background:#fff!important;color:#172033!important;display:flex;flex-direction:column;overflow:hidden;animation:po-v2-slide .2s ease-out}
+.preorder.po-v2 .po-stage-drawer>header{flex:none;padding:14px 20px;border-bottom:1px solid #e2e8f0;background:#fff!important}
+.preorder.po-v2 .po-stage-drawer>:is(.ds-detail,.ml-detail){flex:1;min-height:0;max-height:none;overflow:auto;padding:18px 20px;overscroll-behavior:contain}
+.preorder.po-v2 :is(.ds-studio,.ml-root){padding:12px;gap:10px;border-radius:10px;min-width:0}
+.preorder.po-v2 :is(.sample-metrics,.ml-metrics) button{min-height:70px;padding:9px;border-radius:8px;box-shadow:none}
+.preorder.po-v2 :is(.sample-metrics,.ml-metrics) strong{font-size:23px}
+.preorder.po-v2 .po-record-table{border-radius:10px;box-shadow:none;max-height:58vh;overflow:auto}
+.preorder.po-v2 .po-record-table th{position:sticky;top:0;z-index:1;background:#f8fafc;font-size:10px}
+.preorder.po-v2 .po-record-table td{padding:9px 12px}
+.preorder.po-v2 .po-record-table tr:is(:hover,.chosen) td{background:#fff1f2!important}
+.preorder.po-v2 .po-record-table tr:is(:hover,.chosen) td:first-child{box-shadow:inset 3px 0 #e11d48}
+.preorder .po-artwork-v2 .po-doc-group{border:1px solid #e2e8f0;border-radius:9px;padding:10px;margin-bottom:8px;background:white}
+.preorder .po-artwork-v2 .po-doc-group h4,.preorder .po-library-docs h4{font-size:13px;margin-bottom:8px;font-weight:650}
+.preorder .po-artwork-v2 .as-head{padding:8px 0;gap:8px}
+.preorder .po-artwork-v2 .as-file{padding:9px;border-radius:7px}
+.preorder .po-sample-progress{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0;padding:12px 8px;border:1px solid #e2e8f0;border-radius:9px;background:white}
+.preorder .po-sample-progress>div{display:grid;justify-items:center;align-content:start;gap:6px;text-align:center;font-size:11px;color:#64748b}
+.preorder .po-sample-progress b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#f1f5f9;color:#64748b}
+.preorder .po-sample-progress [data-state=done] b{background:#dcfce7;color:#15803d}
+.preorder .po-sample-progress [data-state=current] b{background:#be123c;color:white}
+.preorder .po-sample-progress [data-state=current]{color:#be123c;font-weight:650}
+.preorder .po-sample-owners{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.preorder .po-sample-owners>div{display:grid;gap:5px;border:1px solid #e2e8f0;border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.preorder .po-library-docs{margin:12px 0}.preorder .po-library-docs button{min-height:32px;padding:5px 10px}
+.preorder.po-v2 .ml-convert-action{position:sticky;bottom:0;background:white;padding:12px 0;border-top:1px solid #e2e8f0;z-index:2}
+.preorder.po-v2 button.ml-convert-button{background:#be123c!important;color:white!important;border-color:#be123c!important;border-radius:8px;animation:none}
+@media(max-width:600px){.preorder.po-v2 .po-stage-drawer{border-radius:0}.preorder .po-sample-progress{gap:3px;padding:8px 4px}.preorder .po-sample-progress>div{font-size:10px}.preorder.po-v2 .po-record-table{max-height:none}}
+@media(prefers-reduced-motion:reduce){.preorder.po-v2 .po-stage-drawer{animation:none}}

@@ -100,16 +100,10 @@ function readSpec(r: Sample) {
 }
 
 
-const checks = [
-  ['artwork_match', 'Matches approved artwork'],
-  ['dimensions', 'Dimensions'],
-  ['material_gsm', 'Material / GSM'],
-  ['print_quality', 'Print quality'],
-  ['finishing_quality', 'Finishing quality'],
-  ['quantity_verified', 'Quantity verified']
-];
+
 
 const label = (s: string) => s.replace(/_/g, ' ');
+const displayStage = (s: string) => s === 'planning' ? 'preparation' : s;
 
 async function api<T>(
   p: string,
@@ -142,7 +136,7 @@ export default function DigitalSampleStudio({
   user,
   products,
   employees,
-  onChange
+  onChange, initialProductId, onInitialConsumed, onHandoverRequested
 }: {
   user: User;
   products: {
@@ -150,9 +144,13 @@ export default function DigitalSampleStudio({
     product: string;
     customer: string;
     stage: string;
+    owner_id?: string;
   }[];
   employees: Employee[];
   onChange: () => Promise<void>;
+  initialProductId?: string;
+  onInitialConsumed?: () => void;
+  onHandoverRequested?: (id:string) => void;
 }) {
   const [eligibleProducts,setEligibleProducts]=useState<typeof products>([]);
   const admin = user.role === 'admin';
@@ -180,13 +178,13 @@ export default function DigitalSampleStudio({
     target_date: ''
   });
 
+  const [assignmentReason,setAssignmentReason]=useState('');
   const [spec, setSpec] = useState(emptySpec);
   const sizes = spec.category === 'Washcare' ? ['1"', '0.5"', '0.75"'] : sheetSizes;
   const materialSummary = [spec.category, spec.material, spec.size === 'Custom size' ? spec.custom.trim() : spec.size, spec.category === 'Board' && spec.gsm ? `${spec.gsm} GSM` : ''].filter(Boolean).join(' · ');
   const finishingSummary = Object.keys(finishOptions).filter(k => spec.finishes[k]).map(k => [k, spec.types[k] === 'Custom' ? spec.foil.trim() : spec.types[k]].filter(Boolean).join(' — ')).concat(spec.notes.trim() ? [spec.notes.trim()] : []).join('; ');
   const [fields, G] = useState<Record<string, string>>({});
-  const [verified, V] = useState<Record<string, boolean>>({});
-  const [retained, T] = useState(false);
+  const [retained, T] = useState<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -212,8 +210,7 @@ export default function DigitalSampleStudio({
 
     D(null);
     G({});
-    V({});
-    T(false);
+    T(null);
 
     if (selected) {
       api<Detail>(`/samples/${selected}`)
@@ -242,12 +239,14 @@ export default function DigitalSampleStudio({
     };
   }, [planning, selected, editing, deleting]);
 
+  const closePlan=()=>{const id=plan.product_id||initialProductId;P(false);if(!editing&&id&&onHandoverRequested)onHandoverRequested(String(id));setEditing(null);};
+
   useEffect(() => {
     function handleEscape(e: KeyboardEvent) {
       if (e.key !== 'Escape' || busy) return;
 
-      if (deleting) { setDeleting(null); } else if (planning) { setEditing(null);
-        P(false);
+      if (deleting) { setDeleting(null); } else if (planning) {
+        closePlan();
       } else if (selected) {
         S('');
       }
@@ -258,7 +257,7 @@ export default function DigitalSampleStudio({
     return () => {
       window.removeEventListener('keydown', handleEscape);
     };
-  }, [planning, selected, busy, editing, deleting]);
+  }, [planning, selected, busy, editing, deleting, plan.product_id, initialProductId, onHandoverRequested]);
 
   const run = async (
     fn: () => Promise<unknown>,
@@ -286,7 +285,7 @@ export default function DigitalSampleStudio({
   const visible = rows
     .filter(
       r =>
-        (filter === 'all' || r.status === filter) &&
+        (filter === 'all' || displayStage(r.status) === filter) &&
         `${r.customer} ${r.product}`
           .toLowerCase()
           .includes(search.toLowerCase().trim())
@@ -314,6 +313,8 @@ export default function DigitalSampleStudio({
 
   useEffect(()=>{if(!planning)return;let live=true;api<typeof products>('/sample-eligible-products').then(x=>{if(live)setEligibleProducts(x)}).catch(e=>{if(live){setEligibleProducts([]);E(String(e));}});return()=>{live=false;};},[planning,reload]);
   const eligible = eligibleProducts;
+  useEffect(()=>{if(initialProductId){P(true);setEditing(null);}},[initialProductId]);
+  useEffect(()=>{if(!initialProductId)return;const p=eligibleProducts.find(x=>String(x.id)===String(initialProductId));if(p){F(old=>({...old,product_id:String(p.id),assigned_employee_id:p.owner_id||'',quality_employee_id:''}));onInitialConsumed?.();}},[initialProductId,eligibleProducts]);
 
   const field = (
     k: string,
@@ -345,7 +346,6 @@ export default function DigitalSampleStudio({
         status: s.status,
         prepared_quantity: Number(fields.prepared_quantity),
         delivered_quantity: Number(fields.delivered_quantity),
-        checks: verified,
         retained
       })
     );
@@ -355,7 +355,7 @@ export default function DigitalSampleStudio({
     <button
       type="button"
       className="po-primary"
-      disabled={busy || !fields.note?.trim()}
+      disabled={busy || (s?.status !== 'quality_check' && !fields.note?.trim()) || (a === 'file' && retained === null)}
       onClick={() => act(a)}
     >
       {title}
@@ -416,6 +416,7 @@ export default function DigitalSampleStudio({
       <select
         required
         value={plan[k]}
+        disabled={k==='assigned_employee_id'&&!admin}
         onChange={e =>
           F({
             ...plan,
@@ -445,7 +446,7 @@ export default function DigitalSampleStudio({
   );
 
   return (
-    <section className="ds-studio">
+    <section className="ds-studio po-sample-v2">
 
       {/* Page header */}
 
@@ -453,7 +454,7 @@ export default function DigitalSampleStudio({
         <div>
           <h3>Digital Sample Studio</h3>
           <small>
-            Planning · Preparation · Quality · Delivery · Approval · Filing
+            Preparation · Quality · Delivery · Approval · Filing
           </small>
         </div>
 
@@ -467,7 +468,7 @@ export default function DigitalSampleStudio({
                 E('');
                 S('');
                 setEditing(null);
-                F({product_id:'',sample_method:'Digital printing',requested_quantity:'2',assigned_employee_id:'',quality_employee_id:'',target_date:''});
+                setAssignmentReason(''); F({product_id:'',sample_method:'Digital printing',requested_quantity:'2',assigned_employee_id:'',quality_employee_id:'',target_date:''});
                 setSpec(emptySpec());
                 P(true);
               }}
@@ -504,13 +505,13 @@ export default function DigitalSampleStudio({
 
       {planning && (
         <div
-          className="po-overlay ds-plan-overlay"
+          className="po-overlay ds-plan-overlay ds-smart-overlay"
           onClick={() => {
-            if (!busy) P(false);
+            if (!busy) closePlan();
           }}
         >
           <div
-            className="ds-plan-modal"
+            className="ds-plan-modal ds-smart-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="ds-plan-title"
@@ -527,14 +528,14 @@ export default function DigitalSampleStudio({
                 className="ds-plan-close"
                 aria-label="Close"
                 disabled={busy}
-                onClick={() => P(false)}
+                onClick={closePlan}
               >
                 <X size={19} />
               </button>
             </div>
 
             <form
-              className="ds-form ds-plan-form"
+              className="ds-form ds-plan-form ds-smart-form"
               onSubmit={e => {
                 e.preventDefault();
 
@@ -546,6 +547,7 @@ export default function DigitalSampleStudio({
                     editing ? `/samples/${editing.id}` : `/${plan.product_id}/samples`,
                     {
                       ...plan,
+                      assignment_reason:assignmentReason,
                       material_details: materialSummary,
                       finishing_details: finishingSummary || "None",
                       requested_quantity: Number(
@@ -558,6 +560,9 @@ export default function DigitalSampleStudio({
                 });
               }}
             >
+              <div className="ds-smart-body">
+              <div className="ds-smart-fields">
+              <h4 className="ds-smart-heading ds-full">01 · Sample information</h4>
               {error && (
                 <p
                   role="alert"
@@ -580,7 +585,9 @@ export default function DigitalSampleStudio({
                   onChange={e =>
                     F({
                       ...plan,
-                      product_id: e.target.value
+                      product_id: e.target.value,
+                      assigned_employee_id: eligible.find(p=>String(p.id)===e.target.value)?.owner_id || "",
+                      quality_employee_id: ""
                     })
                   }
                 >
@@ -642,11 +649,13 @@ export default function DigitalSampleStudio({
                 />
               </label>
 
+              {!editing && plan.product_id && <label className="ds-full">Current responsible designer<strong>{employees.find(e=>String(e.id)===eligible.find(p=>String(p.id)===plan.product_id)?.owner_id)?.first_name || 'Assigned artwork designer'}</strong></label>}
               {employee(
                 'assigned_employee_id',
                 'Preparation employee'
               )}
 
+              {((editing && plan.assigned_employee_id!==editing.assigned_employee_id)||(!editing && plan.product_id && plan.assigned_employee_id!==eligible.find(p=>String(p.id)===plan.product_id)?.owner_id)) && <label className="ds-full">Reason for alternate assignment <em>*</em><input required value={assignmentReason} onChange={e=>setAssignmentReason(e.target.value)} placeholder="Leave, workload, technical requirement..."/></label>}
               {employee(
                 'quality_employee_id',
                 'Independent quality employee'
@@ -669,7 +678,7 @@ export default function DigitalSampleStudio({
               </label>
 
               <fieldset className="ds-spec-panel ds-full">
-                <legend>Material specifications</legend>
+                <legend>02 · Material specifications</legend>
                 {editing && !readSpec(editing).category && <small>Previous material: {editing.material_details}. Select matching specifications before saving.</small>}
                 <div className="ds-spec-grid">
                   <label>Material category <select required value={spec.category} onChange={e => setSpec(old => ({...old, category:e.target.value, material:'', size:'', custom:'', gsm:''}))}><option value="">Select category</option>{Object.keys(materials).map(k => <option key={k}>{k}</option>)}</select></label>
@@ -680,18 +689,31 @@ export default function DigitalSampleStudio({
                 </div>
               </fieldset>
               <fieldset className="ds-spec-panel ds-full">
-                <legend>Finishing details</legend>
-                <div className="ds-finish-grid">
-                  {Object.entries(finishOptions).map(([name,types]) => <div key={name} className={spec.finishes[name] ? 'ds-finish selected' : 'ds-finish'}>
-                    <label className="ds-finish-toggle"><input type="checkbox" checked={!!spec.finishes[name]} onChange={e => setSpec(old => ({...old,finishes:{...old.finishes,[name]:e.target.checked},types:{...old.types,[name]:''},...(name==='Foil'?{foil:''}:{})}))}/>{name}</label>
-                    {spec.finishes[name] && types.length > 0 && <select aria-label={`${name} type`} required value={spec.types[name] || ''} onChange={e => setSpec(old => ({...old,types:{...old.types,[name]:e.target.value},...(name==='Foil'?{foil:''}:{})}))}><option value="">Select type</option>{types.map(t => <option key={t}>{t}</option>)}</select>}
-                    {name==='Foil' && spec.finishes[name] && spec.types[name]==='Custom' && <input aria-label="Custom foil colour" required maxLength={80} value={spec.foil} onChange={e => setSpec(old => ({...old,foil:e.target.value}))} placeholder="Enter foil colour"/>}
-                  </div>)}
+                <legend>03 · Finishing details</legend>
+                <div className="ds-finish-grid ds-exec-finish-grid">
+                  {Object.keys(finishOptions).map(name => <button type="button" key={name} aria-pressed={!!spec.finishes[name]} className={`ds-exec-finish-choice ${spec.finishes[name] ? 'is-selected' : ''}`} onClick={() => setSpec(old => ({...old,finishes:{...old.finishes,[name]:!old.finishes[name]},types:{...old.types,[name]:''},...(name==='Foil'?{foil:''}:{})}))}><span>{name}</span><span aria-hidden="true">{spec.finishes[name] ? '✓' : '+'}</span></button>)}
                 </div>
+                {Object.entries(finishOptions).filter(([name,types]) => spec.finishes[name] && types.length > 0).map(([name,types]) => <div className="ds-exec-finish-config" key={name}>
+                  <strong>{name} type</strong><div className="ds-exec-finish-types" role="group" aria-label={`${name} type`}>
+                    {types.map(t => <label key={t} className={spec.types[name]===t?'is-selected':''}><input type="radio" name={`finish-type-${name}`} required checked={spec.types[name]===t} onChange={() => setSpec(old => ({...old,types:{...old.types,[name]:t},...(name==='Foil'?{foil:''}:{})}))}/><span>{t}</span></label>)}
+                  </div>
+                  {name==='Foil' && spec.types[name]==='Custom' && <input aria-label="Custom foil colour" required maxLength={80} value={spec.foil} onChange={e => setSpec(old => ({...old,foil:e.target.value}))} placeholder="Enter foil colour"/>}
+                </div>)}
                 <label>Additional finishing instructions<textarea rows={2} maxLength={1000} value={spec.notes} onChange={e => setSpec(old => ({...old,notes:e.target.value}))} placeholder="Cutting, folding, scoring, etc."/></label>
               </fieldset>
-              <div className="ds-spec-summary ds-full"><strong>Specification summary</strong><span>Material: {materialSummary || 'Not selected'}</span><span>Finishing: {finishingSummary || 'None selected'}</span></div>
+              </div>
+              <div role="region" className="ds-live-spec ds-smart-preview" aria-label="Live specification preview">
+                <header className="ds-live-head"><span className="ds-live-icon"><Layers size={19}/></span><div><strong>Specification summary</strong><small>Material &amp; finishing configuration</small></div><span className="ds-live-status"><i/> Live</span></header>
+                <div className="ds-live-material" key={materialSummary}>
+                  <div className={`ds-live-visual ${spec.material === 'Kraftboard' ? 'is-kraft' : ''} ${spec.category === 'Washcare' ? 'is-tape' : ''}`} aria-hidden="true"><i/></div>
+                  <div className="ds-live-material-info"><small>{spec.category || 'Material category'}</small><strong>{spec.material || 'Select material'}</strong><div className="ds-live-metrics"><div><b>{(spec.size === 'Custom size' ? spec.custom : spec.size) || '—'}</b><small>{spec.category === 'Washcare' ? 'Tape width' : 'Sheet size'}</small></div>{spec.category === 'Board' && <div><b>{spec.gsm || '—'} GSM</b><small>Board weight</small></div>}</div></div>
+                </div>
+                <div className="ds-live-finishes"><small>FINISHING PROCESSES · {Object.keys(finishOptions).filter(k => spec.finishes[k]).length}</small><div className="ds-live-chips">{Object.keys(finishOptions).filter(k => spec.finishes[k]).map(k => <div className="ds-smart-chip" key={k + (spec.types[k] || '') + (k === 'Foil' ? spec.foil : '')}><CircleCheck size={15}/><span><b>{k}</b>{finishOptions[k].length > 0 && <small>{(spec.types[k] === 'Custom' ? spec.foil : spec.types[k]) || 'Select type'}</small>}</span></div>)}{!Object.keys(finishOptions).some(k => spec.finishes[k]) && <span>No finishing selected</span>}</div>{spec.notes.trim() && <p className="ds-live-notes">{spec.notes}</p>}</div>
+                <div className="ds-smart-quantity"><small>Sample quantity</small><strong>{plan.requested_quantity || '—'} pcs</strong></div>
+                <div className="ds-live-footer" aria-live="polite"><span><CircleCheck size={14}/> Live form preview</span><small>Changes saved when sample plan is submitted</small></div>
+              </div>
 
+              </div>
               <div className="ds-plan-footer ds-full">
                 <small>
                   <em>*</em> Required fields
@@ -701,7 +723,7 @@ export default function DigitalSampleStudio({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => P(false)}
+                    onClick={closePlan}
                   >
                     Cancel
                   </button>
@@ -727,7 +749,6 @@ export default function DigitalSampleStudio({
       <div className="sample-metrics">
         {[
           ['all', 'All samples'],
-          ['planning', 'Planning'],
           ['preparation', 'Preparation'],
           ['quality_check', 'Quality check'],
           ['ready_for_delivery', 'Delivery'],
@@ -744,7 +765,7 @@ export default function DigitalSampleStudio({
             <strong>
               {
                 rows.filter(
-                  r => key === 'all' || r.status === key
+                  r => key === 'all' || displayStage(r.status) === key
                 ).length
               }
             </strong>
@@ -771,7 +792,7 @@ export default function DigitalSampleStudio({
 
           {Array.from(
             new Set([
-              ...rows.map(r => r.status),
+              ...rows.map(r => displayStage(r.status)),
               filter
             ])
           )
@@ -851,12 +872,12 @@ export default function DigitalSampleStudio({
                 </td>
 
                 <td>
-                  <span className="po-record-status" data-stage={r.status}>
-                    {label(r.status)}
+                  <span className="po-record-status" data-stage={displayStage(r.status)}>
+                    {label(displayStage(r.status))}
                   </span>
                 </td>
                 {<td><div className="ds-row-actions" onClick={e => e.stopPropagation()}>
-                  {admin&&<button type="button" title="Edit sample plan" aria-label="Edit sample" disabled={busy} onClick={() => { E(''); S(''); setEditing(r); F({product_id:r.product_id,sample_method:r.sample_method,requested_quantity:String(r.requested_quantity),assigned_employee_id:r.assigned_employee_id,quality_employee_id:r.quality_employee_id,target_date:String(r.target_date || '').slice(0,10)}); setSpec(readSpec(r)); P(true); }}><Pencil size={20}/></button>}
+                  {admin&&<button type="button" title="Edit sample plan" aria-label="Edit sample" disabled={busy} onClick={() => { E(''); S(''); setEditing(r); setAssignmentReason(''); F({product_id:r.product_id,sample_method:r.sample_method,requested_quantity:String(r.requested_quantity),assigned_employee_id:r.assigned_employee_id,quality_employee_id:r.quality_employee_id,target_date:String(r.target_date || '').slice(0,10)}); setSpec(readSpec(r)); P(true); }}><Pencil size={20}/></button>}
                   {(admin || (String(r.assigned_employee_id)===String(user.employeeId||'')&&!['approved','filed'].includes(r.status)))&&<button type="button" title="Remove sample" aria-label="Delete sample" disabled={busy} onClick={() => { E(''); S(''); setDeleting(r); }}><Trash2 size={20}/></button>}
                 </div></td>}
               </tr>
@@ -875,13 +896,13 @@ export default function DigitalSampleStudio({
 
       {selected && (
         <div
-          className="po-overlay"
+          className="po-overlay ds-executive-overlay"
           onClick={() => {
             if (!busy) S('');
           }}
         >
           <div
-            className="po-record-modal"
+            className="po-record-modal po-stage-drawer ds-executive"
             role="dialog"
             aria-modal="true"
             aria-label="Sample workspace"
@@ -915,7 +936,18 @@ export default function DigitalSampleStudio({
                       <h3>{rows.find(r => r.id === s.id)?.product || s.product || 'Sample'}</h3>
                       <small>Sample S{s.sample_revision} · Artwork A{s.artwork_revision}</small>
                     </div>
-                    <span className={`ds-stage-label ${s.status === 'filed' ? 'is-filed' : ''}`}>{label(s.status)}</span>
+                    <span className={`ds-stage-label ${s.status === 'filed' ? 'is-filed' : ''}`}>{label(s.status === 'planning' ? 'preparation' : s.status)}</span>
+                  </div>
+                  <div className="po-sample-progress" aria-label="Sample workflow">
+                    {([{label:'Preparation',keys:['planning','preparation']},{label:'Quality check',keys:['quality_check']},{label:'Delivery',keys:['ready_for_delivery']},{label:'Customer approval',keys:['customer_review']},{label:'Master filing',keys:['approved','filed']}]).map((step,index,steps)=>{
+                      const current=steps.findIndex(x=>x.keys.includes(s.status));
+                      const done=s.status==='filed'||(current>=0&&index<current);
+                      return <div key={step.label} data-state={done?'done':index===current?'current':'pending'}><b>{done?'✓':index+1}</b><span>{step.label}</span></div>;
+                    })}
+                  </div>
+                  <div className="po-sample-owners">
+                    <div><small>Responsible designer</small><strong>{employees.find(e=>String(e.id)===String(s.assigned_employee_id)) ? employees.filter(e=>String(e.id)===String(s.assigned_employee_id)).map(e=>[e.first_name,e.last_name].filter(Boolean).join(' '))[0] : 'Assigned designer'}</strong></div>
+                    <div><small>Independent QC</small><strong>{employees.find(e=>String(e.id)===String(s.quality_employee_id)) ? employees.filter(e=>String(e.id)===String(s.quality_employee_id)).map(e=>[e.first_name,e.last_name].filter(Boolean).join(' '))[0] : 'Assigned reviewer'}</strong></div>
                   </div>
                   <div className="ds-workspace-metrics">
                     <div className="ds-workspace-metric"><Printer size={17}/><small>Printing method</small><strong>{s.sample_method || 'Not recorded'}</strong></div>
@@ -928,23 +960,9 @@ export default function DigitalSampleStudio({
                     <div><small>Finishing</small><span>{s.finishing_details || 'Not recorded'}</span></div>
                   </div>
 
-                  {/* Planning */}
-
-                  {s.status === 'planning' &&
-                    mine(s.assigned_employee_id) && (
-                      <>
-                        {field('note', 'Start note')}
-
-                        {button(
-                          'start',
-                          'Start preparation'
-                        )}
-                      </>
-                    )}
-
                   {/* Preparation */}
 
-                  {s.status === 'preparation' &&
+                  {['planning', 'preparation'].includes(s.status) &&
                     mine(s.assigned_employee_id) && (
                       <>
                         {upload(
@@ -963,58 +981,38 @@ export default function DigitalSampleStudio({
                           'Preparation note'
                         )}
 
-                        {button(
-                          'submit',
-                          'Submit to quality'
-                        )}
+                        
                       </>
                     )}
 
                   {/* Quality check */}
-
-                  {s.status === 'quality_check' &&
-                    mine(s.quality_employee_id) && (
-                      <>
-                        {upload(
-                          'quality_evidence',
-                          'Quality evidence (optional)'
-                        )}
-
-                        <div className="ds-checks">
-                          {checks.map(([k, l]) => (
-                            <label key={k}>
-                              <input
-                                type="checkbox"
-                                checked={!!verified[k]}
-                                onChange={e =>
-                                  V({
-                                    ...verified,
-                                    [k]: e.target.checked
-                                  })
-                                }
-                              />
-                              {l}
-                            </label>
-                          ))}
+                  {s.status === 'quality_check' && (<>
+                  <div className="ds-document-heading">
+                    <div><FolderOpen size={18}/><h4>Documents</h4></div>
+                    <small>{detail.files.length} files</small>
+                  </div>
+                  <div className="ds-document-list">
+                    {detail.files.map(f => (
+                      <div className="ds-document-row" key={f.id}>
+                        <div className="ds-document-icon">
+                          {f.file_type === 'approval_evidence' ? <FileCheck size={20}/> : /\.(png|jpg|jpeg|webp)$/i.test(f.original_name) ? <Image size={20}/> : <FileText size={20}/>}
                         </div>
-
-                        {field('note', 'Quality note')}
-
-                        {button(
-                          'approve',
-                          'Approve quality'
-                        )}
-
-                        {button(
-                          'correct',
-                          'Request correction'
-                        )}
-                      </>
-                    )}
+                        <div className="ds-document-info"><strong title={f.original_name}>{f.original_name}</strong><small>{label(f.file_type)}</small></div>
+                        <button type="button" className="ds-download-button" disabled={busy} onClick={() => void download(f)} aria-label={`Download ${f.original_name}`} title="Download file"><Download size={18}/></button>
+                      </div>
+                    ))}
+                    {!detail.files.length && <div className="ds-document-empty"><FolderOpen size={25}/><small>No documents uploaded</small></div>}
+                  </div>
+                    {mine(s.quality_employee_id) && (<>
+                      {field('note', 'Comments (optional)')}
+                      
+                      
+                    </>)}
+                  </>)}
 
                   {/* Delivery */}
 
-                  {admin &&
+                  {mine(s.assigned_employee_id) &&
                     s.status === 'ready_for_delivery' && (
                       <>
                         {upload(
@@ -1041,16 +1039,13 @@ export default function DigitalSampleStudio({
 
                         {field('note', 'Delivery note')}
 
-                        {button(
-                          'deliver',
-                          'Record delivery'
-                        )}
+                        
                       </>
                     )}
 
                   {/* Customer approval */}
 
-                  {admin &&
+                  {mine(s.assigned_employee_id) &&
                     s.status === 'customer_review' && (
                       <>
                         {upload(
@@ -1063,60 +1058,29 @@ export default function DigitalSampleStudio({
                           'Customer decision / correction note'
                         )}
 
-                        {button(
-                          'approve',
-                          'Approve sample'
-                        )}
+                        
 
-                        {button(
-                          'correct',
-                          'Sample correction'
-                        )}
+                        
 
-                        {button(
-                          'artwork_correct',
-                          'Artwork correction'
-                        )}
+                        
                       </>
                     )}
 
                   {/* Master filing */}
 
-                  {admin && s.status === 'approved' && (
+                  {String(s.assigned_employee_id) === String(user.employeeId || '') && s.status === 'approved' && (
                     <>
-                      {upload(
-                        'master_sample_photo',
-                        'Master sample photo'
-                      )}
-
-                      {field(
-                        'physical_location',
-                        'Physical location'
-                      )}
-
-                      {field(
-                        'master_sample_reference',
-                        'Master reference'
-                      )}
-
-                      <label className="ds-retain">
-                        <input
-                          type="checkbox"
-                          checked={retained}
-                          onChange={e =>
-                            T(e.target.checked)
-                          }
-                        />
-
-                        Physical sample retained
-                      </label>
+                      <div role="group" aria-label="Physical sample retained?">
+                        <strong>Physical sample retained? *</strong>
+                        <div style={{display:'flex',gap:24,marginTop:8}}>
+                          <label className="ds-retain"><input type="radio" name="sample-retained" checked={retained === true} onChange={() => T(true)}/> Yes</label>
+                          <label className="ds-retain"><input type="radio" name="sample-retained" checked={retained === false} onChange={() => T(false)}/> No</label>
+                        </div>
+                      </div>
 
                       {field('note', 'Filing note')}
 
-                      {button(
-                        'file',
-                        'File master sample'
-                      )}
+                      
                     </>
                   )}
 
@@ -1126,6 +1090,7 @@ export default function DigitalSampleStudio({
                       <div><strong>Ready for PO</strong><small>Location: {s.physical_location || 'Not recorded'} · Master reference: {s.master_sample_reference || 'Not recorded'}</small></div>
                     </div>
                   )}
+                  {s.status !== 'quality_check' && (<>
                   <div className="ds-document-heading">
                     <div><FolderOpen size={18}/><h4>Documents</h4></div>
                     <small>{detail.files.length} files</small>
@@ -1142,6 +1107,7 @@ export default function DigitalSampleStudio({
                     ))}
                     {!detail.files.length && <div className="ds-document-empty"><FolderOpen size={25}/><small>No documents uploaded</small></div>}
                   </div>
+                  </>)}
                   <details className="ds-workspace-activity">
                     <summary><History size={18}/><strong>Activity history</strong><ChevronDown size={17} className="ds-activity-arrow"/></summary>
                     <div className="ds-activity-content">
@@ -1160,6 +1126,18 @@ export default function DigitalSampleStudio({
                 !error && <p>Loading sample details…</p>
               )}
             </div>
+            {s && detail && ((['planning','preparation'].includes(s.status) && mine(s.assigned_employee_id)) || (s.status === 'quality_check' && mine(s.quality_employee_id)) || (['ready_for_delivery','customer_review'].includes(s.status) && mine(s.assigned_employee_id)) || (s.status === 'approved' && String(s.assigned_employee_id) === String(user.employeeId || ''))) && (
+              <footer className="ds-executive-footer">
+                <div><small>NEXT ACTION</small><strong>{label(s.status === 'planning' ? 'preparation' : s.status)}</strong></div>
+                <div className="ds-executive-actions">
+                  {['planning','preparation'].includes(s.status) && button('submit','Submit to quality')}
+                  {s.status === 'quality_check' && <>{button('correct','Request correction')}{button('approve','Approve quality')}</>}
+                  {s.status === 'ready_for_delivery' && button('deliver','Record delivery')}
+                  {s.status === 'customer_review' && <>{button('artwork_correct','Artwork correction')}{button('correct','Sample correction')}{button('approve','Approve sample')}</>}
+                  {s.status === 'approved' && button('file','File master sample')}
+                </div>
+              </footer>
+            )}
           </div>
         </div>
       )}

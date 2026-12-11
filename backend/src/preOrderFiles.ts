@@ -16,13 +16,13 @@ const allowedTypes = new Set(['customer_reference','artwork_source','artwork_pre
 const blockedExtensions = new Set(['.exe','.msi','.bat','.cmd','.com','.scr','.ps1','.vbs','.js','.jse','.wsf','.hta','.dll','.jar','.lnk','.reg','.sh','.apk','.cpl']);
 const isAllowedFile = (name:string) => !blockedExtensions.has(path.extname(name).toLowerCase());
 export const referenceUpload = multer({storage:multer.diskStorage({destination:storage,filename:(_r,_f,cb)=>cb(null,randomUUID())}),limits:{fileSize:100*1024*1024,files:10,fields:1,fieldSize:1024*1024,parts:11},fileFilter:(_r,file,cb)=>{if(!isAllowedFile(file.originalname))return cb(new Error('Executable file types are not permitted'));cb(null,true);}}).array('references',10);
-const referenceAccess=(p:any,u:any)=>u.role==='admin'||String(u.employeeId||'')===String(p.designer_id)||String(u.employeeId||'')===String(p.reviewer_id);
+const referenceAccess=(p:any,u:any)=>u.role==='admin'||String(u.employeeId||'')===String(p.stage==='artwork_approved'?(p.responsible_employee_id||p.designer_id):p.designer_id)||(p.stage==='internal_review'&&String(u.employeeId||'')===String(p.reviewer_id));
 
 // Match the request-list policy: reviewers cannot read an unsubmitted revision.
 const access = (p:any,u:any)=>u.role==='admin'
- || String(u.employeeId||'')===String(p.designer_id)
+ || String(u.employeeId||'')===String(p.stage==='artwork_approved'?(p.responsible_employee_id||p.designer_id):p.designer_id)
  || (String(u.employeeId||'')===String(p.reviewer_id)
-     && ['internal_review','customer_review','artwork_approved'].includes(p.stage));
+     && p.stage==='internal_review');
 const designer = (p:any,u:any)=>u.role!=='admin'&&p.stage==='artwork'&&String(u.employeeId||'')===String(p.designer_id);
 const reviewer = (p:any,u:any)=>u.role!=='admin'&&p.stage==='internal_review'&&String(u.employeeId||'')===String(p.reviewer_id)&&p.designer_id!==p.reviewer_id;
 const customerApproval = (p:any,u:any)=>u.role!=='admin'&&p.stage==='customer_review'&&String(u.employeeId||'')===String(p.designer_id);
@@ -55,8 +55,8 @@ router.post('/:id/files',async(req,res,next)=>{
  if(!allowedTypes.has(type))throw Error('Invalid document category');
  if(!permitted)throw Error('Upload not permitted for category '+type+' at stage '+p.stage);
  if(type==='approval_evidence'){
- const received=await c.query("SELECT 1 FROM public.pre_order_events WHERE product_id=$1 AND revision=$2 AND action IN ('customer_review:received_approved','customer_review:received_correction')",[p.id,p.revision]);
- if(!received.rowCount)throw Error('Record customer response before uploading evidence');
+ const received=await c.query("SELECT 1 FROM public.pre_order_events WHERE product_id=$1 AND revision=$2 AND action IN ('customer_review:sent','customer_review:received_approved','customer_review:received_correction')",[p.id,p.revision]);
+ if(!received.rowCount)throw Error('Record sending before uploading evidence');
  }
  if(!f.size)throw Error('Selected file is empty');
  if(!isAllowedFile(f.originalname))throw Error('Executable file types are not permitted');

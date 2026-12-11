@@ -24,10 +24,13 @@ type Item = {
   revision: number;
   stage: string;
   designer_id: string;
+  responsible_employee_id?: string;
   reviewer_id: string;
 };
 
 type Props = {
+  decisionHost?: HTMLDivElement | null;
+  onSampleRequired?: () => void;
   view?: 'documents' | 'verification' | 'activity';
   item: Item;
   user: {
@@ -54,6 +57,8 @@ export default function ArtworkStudio({
   item,
   user,
   view = 'documents',
+  onSampleRequired,
+  decisionHost,
 }: Props) {
   const root = `/api/pre-order/${encodeURIComponent(item.id)}`;
 
@@ -95,7 +100,7 @@ export default function ArtworkStudio({
     setDecisionBusy(true);setDecisionError('');
     try{
       const r=await fetch(root+'/sample-decision',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({required,revision:item.revision})});
-      const d=await r.json();if(!r.ok)throw Error(d.message||'Unable to save decision');setDecision(d.required);
+      const d=await r.json();if(!r.ok)throw Error(d.message||'Unable to save decision');setDecision(d.required);if(required)onSampleRequired?.();
     }catch(e){setDecisionError(String(e));}finally{setDecisionBusy(false);}
   }
   async function fileApprovedArtwork(){
@@ -268,17 +273,29 @@ export default function ArtworkStudio({
       file.file_type === 'customer_reference' || (item.stage !== 'reference_only' && (history || Number(file.revision) === Number(item.revision)))
   );
 
-  if (view !== 'documents') return null;
+  const canDecide = user.role === 'admin' || String(user.employeeId || '') === String(item.responsible_employee_id || item.designer_id);
+  const needsDecision = decisionReady && decision === null && !filedId;
+  const needsFiling = decisionReady && decision === false && !filedId;
+  const decisionContent = item.stage === 'artwork_approved' && canDecide && (needsDecision || needsFiling || !!decisionError) ? (
+    <section className="po-executive-decision">
+      <div className="po-executive-decision-copy">
+        <small>NEXT ACTION</small>
+        <h4>{needsFiling ? 'File approved artwork' : needsDecision ? 'Is a digital sample required?' : 'Unable to load next action'}</h4>
+        <p>{needsFiling ? 'No digital sample required' : needsDecision ? 'Choose the next workflow stage' : 'Refresh the request to try again'}</p>
+        {decisionError && <p role="alert" className="po-error">{decisionError}</p>}
+      </div>
+      {needsDecision && <div className="po-executive-choices">
+        <button type="button" disabled={decisionBusy} onClick={() => void saveDecision(false)}>No — Not required</button>
+        <button type="button" disabled={decisionBusy} className="po-primary" onClick={() => void saveDecision(true)}>Yes — Required</button>
+      </div>}
+      {needsFiling && <button type="button" className="po-primary" disabled={decisionBusy} onClick={() => void fileApprovedArtwork()}>File approved artwork</button>}
+    </section>
+  ) : null;
+  const decisionPanel = decisionHost && decisionContent ? createPortal(decisionContent, decisionHost) : decisionContent;
+  if (view !== 'documents') return decisionHost ? decisionPanel : null;
 
   return (
-    <section className="as-studio po-compact-studio">
-
-      <div className="as-head">
-        <div>
-          <h4>{item.stage==='reference_only'?'Customer references':'Artwork Studio'}</h4>
-          {item.stage!=='reference_only'&&<small>Revision A{item.revision}</small>}
-        </div>
-      </div>
+    <section className="as-studio po-compact-studio po-artwork-v2">
 
       {error && (
         <p role="alert" className="po-error">
@@ -292,16 +309,7 @@ export default function ArtworkStudio({
         </small>
       )}
 
-      {item.stage==='artwork_approved' && <section style={{border:'1px solid #e2e8f0',borderRadius:10,padding:12,marginBottom:12}}>
-        <h4>Digital sample required?</h4>
-        <p>{!decisionReady?'Decision not loaded':decision===null?'Not decided':decision?'Yes — sample required':'No — sample not required'}</p>
-        {decisionError && <p role="alert" className="po-error">{decisionError}</p>}
-        {(user.role==='admin'||String(user.employeeId||'')===String(item.designer_id)) && <div style={{display:'flex',gap:8}}>
-          <button type="button" disabled={!decisionReady||decisionBusy||!!filedId} onClick={()=>void saveDecision(true)}>Yes — Required</button>
-          <button type="button" disabled={!decisionReady||decisionBusy||!!filedId} onClick={()=>void saveDecision(false)}>No — Not required</button>
-        </div>}
-        {decision===false && (filedId ? <p role="status">Filed successfully · Approved record #{filedId}</p> : (user.role==='admin'||String(user.employeeId||'')===String(item.designer_id)) && <button type="button" className="po-primary" disabled={decisionBusy||!decisionReady} onClick={()=>void fileApprovedArtwork()}>File approved artwork</button>)}
-      </section>}
+      {decisionPanel}
       {types.length > 0 && (
         <div className="as-upload">
           {types.map((type) => (
@@ -325,31 +333,32 @@ export default function ArtworkStudio({
       <div className="as-head">
         <b>Documents ({visibleFiles.length})</b>
 
-        <button
+        {(history || (data?.files || []).some(file => file.file_type !== 'customer_reference' && Number(file.revision) !== Number(item.revision))) && item.stage !== 'reference_only' && <button
           type="button"
           onClick={() => setHistory((value) => !value)}
         >
           {history ? 'Current revision' : 'All revisions'}
-        </button>
+        </button>}
       </div>
 
       {busy && !data && (
         <small>Loading documents...</small>
       )}
 
-      {(item.stage==='reference_only'?['customer_reference']:['customer_reference','artwork','approval_evidence']).map(group=><section key={group} style={{border:'1px solid #e2e8f0',borderRadius:10,padding:10,marginBottom:10}}><h4>{group==='customer_reference'?'Customer Reference Files':group==='artwork'?'Prepared Artwork Files':'Customer Approval Evidence'}</h4>{visibleFiles.filter(file=>group==='artwork'?['artwork_source','artwork_preview'].includes(file.file_type):file.file_type===group).map((file) => (
+      {visibleFiles.map(file => (
+        <section key={file.id} className="po-doc-group">
         <div
           className="as-file"
           key={file.id}
         >
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <span className="po-executive-file-icon" aria-hidden="true">{file.original_name.split('.').pop()?.slice(0,5).toUpperCase() || 'FILE'}</span><div style={{ flex: 1, minWidth: 0 }}>
+            <small style={{textTransform: 'uppercase', letterSpacing: '0.35px'}}>{labels[file.file_type] || file.file_type}</small>
             <b style={{ overflowWrap: 'anywhere' }}>
               {file.original_name}
             </b>
 
             <small>
-              {labels[file.file_type] || file.file_type}
-              {' · V'}
+              {'A'}
               {file.revision}
               {' · '}
               {(Number(file.file_size) / 1024).toFixed(1)}
@@ -430,7 +439,8 @@ export default function ArtworkStudio({
               )}
           </div>
         </div>
-      ))}</section>)}
+        </section>
+      ))}
 
       {data && visibleFiles.length === 0 && (
         <small>No documents uploaded.</small>
@@ -440,7 +450,7 @@ export default function ArtworkStudio({
         <div className="as-preview-overlay" onClick={() => setPreview(null)}>
           <div className="as-preview-modal" style={{width: expanded ? '100vw' : 'min(1440px, 96vw)', height: expanded ? '100dvh' : '92dvh', maxHeight: expanded ? '100dvh' : '92dvh', borderRadius: expanded ? 0 : 16}} role="dialog" aria-modal="true" aria-label="Document preview" onClick={e => e.stopPropagation()}>
             <header className="as-preview-header" style={{flexShrink:0}}>
-              <div><strong>{preview.original_name}</strong><small>{labels[preview.file_type]} · V{preview.revision}</small></div>
+              <div><strong>{preview.original_name}</strong><small>{labels[preview.file_type]} · A{preview.revision}</small></div>
               <button type="button" title="Download" onClick={() => void download(preview)}><Download size={18}/></button>
               <button type="button" title={expanded ? "Restore window" : "Expand preview"} aria-label={expanded ? "Restore window" : "Expand preview"} onClick={() => setExpanded(v => !v)}>{expanded ? <Minimize size={18}/> : <Maximize size={18}/>}</button>
               <button type="button" title="Close preview" autoFocus onClick={() => setPreview(null)}><X size={20}/></button>

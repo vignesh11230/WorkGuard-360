@@ -1306,3 +1306,58 @@
     grid-row: auto;
   }
 }
+/* Production order confirmation and success popup */
+
+.wg-delete-dialog,
+.wg-notice-dialog {
+  background: #ffffff !important;
+  color: #172033 !important;
+  color-scheme: light;
+}
+
+.wg-delete-dialog h3,
+.wg-notice-reveal h2 {
+  color: #172033 !important;
+  font-size: 22px;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.wg-delete-dialog p,
+.wg-notice-reveal p {
+  color: #64748b !important;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.wg-notice-reveal {
+  color: #172033;
+  width: 100%;
+  text-align: center;
+}
+
+.wg-notice-reveal .pi-button {
+  background: #be123c !important;
+  color: #ffffff !important;
+  border: 1px solid #be123c;
+  border-radius: 9px;
+  padding: 10px 24px;
+  min-height: 40px;
+  font-weight: 600;
+  margin-top: 16px;
+  cursor: pointer;
+}
+
+.wg-notice-reveal .pi-button:hover {
+  background: #9f1239 !important;
+}
+
+.wg-delete-dialog input {
+  background: #ffffff !important;
+  color: #172033 !important;
+  border: 1px solid #cbd5e1;
+}
+
+.wg-delete-dialog p[role="alert"] {
+  color: #dc2626 !important;
+}

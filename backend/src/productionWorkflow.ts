@@ -2167,8 +2167,10 @@ router.delete("/orders/:id", requireRole("admin"), async (req,res)=>{
     await client.query("DELETE FROM public.workflow_task_events WHERE order_id=$1 OR task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)",[id]);
     await client.query("DELETE FROM public.production_task_assignments WHERE task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)",[id]);
     await client.query("DELETE FROM public.production_task_dependencies WHERE task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1) OR prerequisite_task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)",[id]);
+    await client.query("DELETE FROM public.production_verification_evidence WHERE task_id IN (SELECT id FROM public.production_order_tasks WHERE order_id=$1)",[id]);
     await client.query("DELETE FROM public.production_order_tasks WHERE order_id=$1",[id]);
     await client.query("DELETE FROM public.production_designs WHERE order_id=$1",[id]);
+    await client.query("DELETE FROM public.pre_order_production_links WHERE production_order_id=$1",[id]);
     await client.query("DELETE FROM public.production_orders WHERE id=$1",[id]);
     await client.query("COMMIT");return res.json({success:true});
   } catch(error){await client.query("ROLLBACK");return errorResponse(res,error);} finally{client.release();}
