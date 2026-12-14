@@ -590,7 +590,11 @@ fiveS: {
                     <span>{isAdmin ? "Production Management" : "My Production"}</span>
                     <span aria-hidden="true">{productionExpanded ? "⌄" : "›"}</span>
                   </button>
-                ) : <button type="button" className="wg-command-group" aria-expanded={!closedGroups.includes(item.group) || !!navQuery.trim()} onClick={() => setClosedGroups(groups => groups.includes(item.group) ? groups.filter(g => g !== item.group) : [...groups, item.group])}><span>{item.group}</span><span aria-hidden="true">{closedGroups.includes(item.group) ? "›" : "⌄"}</span></button>)}
+                ) : <button type="button" className="wg-command-group" aria-expanded={!closedGroups.includes(item.group) || !!navQuery.trim()} onClick={() => setClosedGroups(groups => groups.includes(item.group) ? groups.filter(g => g !== item.group) : [...groups, item.group])}><span>
+  {item.id === "pre-order"
+    ? "PRE-ORDER MANAGEMENT"
+    : item.group}
+</span><span aria-hidden="true">{closedGroups.includes(item.group) ? "›" : "⌄"}</span></button>)}
                 {(navQuery.trim() || (isProduction ? productionExpanded : !closedGroups.includes(item.group))) && (
                   <button type="button"
                     className={`wg-nav-item ${isProduction ? "wg-department-nav-item" : ""} ${activePage === item.id ? "active" : ""}`}

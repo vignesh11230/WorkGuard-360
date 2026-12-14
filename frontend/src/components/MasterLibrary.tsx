@@ -1,9 +1,3 @@
-
-
-
-
-
-
 import { useEffect, useMemo, useState } from 'react';
 import {
   LibraryBig,
@@ -173,10 +167,7 @@ export default function MasterLibrary() {
 
           <div>
             <h3>Order Library</h3>
-            <p>
-              Approved artwork, master samples
-              and production references
-            </p>
+           
           </div>
         </div>
 
@@ -237,7 +228,7 @@ export default function MasterLibrary() {
       </div>
 
       <div className="po-record-toolbar"><strong>Order records · {visible.length}</strong><select aria-label="Master status" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All statuses</option><option value="ready_for_po">Ready for PO</option><option value="archived">Archived</option></select><select aria-label="Sort masters" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="customer">Customer A–Z</option></select></div>
-      <div className="po-record-table"><table><thead><tr>{['Order / Product / Customer','Artwork','Sample','Method','Status'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map(row=><tr key={row.library_key} tabIndex={0} className={selected===row.library_key?'chosen':''} onClick={()=>setSelected(row.library_key)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(row.library_key);}}}><td><small>{row.sample_required?'SAMPLE-':'ORDER-'}{String(row.master_id).padStart(4,'0')}</small><strong>{row.product}</strong><small>{row.customer}</small></td><td>A{row.artwork_revision}</td><td>{row.sample_required?'S'+row.sample_revision:'Not required'}</td><td>{row.print_method}</td><td><span className="po-record-status" data-stage={row.master_status}>{pretty(row.master_status)}</span></td></tr>)}</tbody></table>{!visible.length&&<p className="po-record-empty">{loading?'Loading order records…':'No order records found.'}</p>}</div>
+      <div className="po-record-table"><table><thead><tr>{['Order No.','Product Name','Customer Name','Artwork','Sample','Method','Status'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visible.map(row=><tr key={row.library_key} tabIndex={0} className={selected===row.library_key?'chosen':''} onClick={()=>setSelected(row.library_key)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(row.library_key);}}}><td><small>{row.sample_required?'SAMPLE-':'ORDER-'}{String(row.master_id).padStart(4,'0')}</small></td><td><strong>{row.product}</strong></td><td>{row.customer}</td><td>A{row.artwork_revision}</td><td>{row.sample_required?'S'+row.sample_revision:'Not required'}</td><td>{row.print_method}</td><td><span className="po-record-status" data-stage={row.master_status}>{pretty(row.master_status)}</span></td></tr>)}</tbody></table>{!visible.length&&<p className="po-record-empty">{loading?'Loading order records…':'No order records found.'}</p>}</div>
       {item&&<div className="po-overlay ml-executive-overlay" onClick={()=>setSelected('')}><div className="po-record-modal po-stage-drawer ml-executive" role="dialog" aria-modal="true" aria-label="Order workspace" onClick={e=>e.stopPropagation()}><header><h3>Order workspace</h3><button aria-label="Close workspace" onClick={()=>setSelected('')}><X size={19}/></button></header><div className="ml-detail">
           {item ? (
             <>
@@ -259,6 +250,17 @@ export default function MasterLibrary() {
                 </span>
               </div>
 
+              {item.master_status === 'ready_for_po' && (
+                <div className="ml-premium-progress">
+                  {['Approved artwork', item.sample_required ? 'Master sample' : 'Sample not required', 'Master filing', 'Order conversion'].map((stage, index) => (
+                    <div key={stage} className={'ml-premium-step ' + (index === 3 ? 'current' : 'completed')}>
+                      <span className="ml-premium-step-icon">{index === 3 ? '→' : '✓'}</span>
+                      <strong>{stage}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="ml-revisions">
 
                 <div>
@@ -276,61 +278,54 @@ export default function MasterLibrary() {
               </div>
 
               {item.master_status==='archived' && <div style={{padding:12,border:'1px solid #e2e8f0',borderRadius:8,marginBottom:12}}><p>{item.production_linked?'Protected: linked to production.':'Archived: no longer eligible for NLP conversion.'}</p>{item.can_delete&&<button type="button" disabled={deleting} style={{background:'#be123c',color:'#fff',padding:'8px 14px',borderRadius:8,border:0}} onClick={()=>void removeArchived(item)}>{deleting?'Removing…':'Delete archived record'}</button>}</div>}
-              <OrderDocuments item={item}/>
-              
-              <h4>Production specifications</h4>
-
-              <div className="ml-fields">
-
-                <Field
-                  label="Printing method"
-                  value={
-                    methods[item.print_method] ||
-                    item.print_method
-                  }
-                />
-
-                <Field
-                  label="Sample method"
-                  value={item.sample_method}
-                />
-
-                <Field
-                  label="Material details"
-                  value={item.material_details}
-                />
-
-                <Field
-                  label="Finishing details"
-                  value={item.finishing_details}
-                />
-
-                <Field
-                  label="Requested sample quantity"
-                  value={item.requested_quantity}
-                />
-
-                <Field
-                  label="Prepared sample quantity"
-                  value={item.prepared_quantity}
-                />
-
-                <Field
-                  label="Master ID"
-                  value={item.master_id}
-                />
-
-                <Field
-                  label="Filed date"
-                  value={
-                    item.filed_at
-                      ? new Date(
-                          item.filed_at
-                        ).toLocaleString('en-IN')
-                      : ''
-                  }
-                />
-
+              <div className="ml-premium-grid">
+                <section className="ml-premium-panel ml-premium-documents">
+                  <OrderDocuments item={item} />
+                </section>
+                <section className="ml-premium-panel ml-premium-material"
+                  data-material={/kraft/i.test(item.material_details || '') ? 'kraft' : /pvc|plastic/i.test(item.material_details || '') ? 'plastic' : 'board'}>
+                  <h4>Material specification</h4>
+                  <div className="ml-material-display">
+                    <div className="ml-material-visual" aria-hidden="true">
+                      <div className="ml-material-sheet"><span /><span /><span /></div>
+                    </div>
+                    <div className="ml-material-information">
+                      {(item.material_details || 'Not recorded').split('·').map((part, index) => (
+                        <div key={index} className={/gsm|micron/i.test(part) ? 'ml-material-weight' : index === 0 ? 'ml-material-category' : 'ml-material-value'}>{part.trim()}</div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="ml-premium-methods">
+                    <Field label="Printing method" value={methods[item.print_method] || item.print_method} />
+                    <Field label="Sample method" value={item.sample_method} />
+                  </div>
+                </section>
+                <section className="ml-premium-panel ml-premium-finishing">
+                  <h4>Finishing requirements</h4>
+                  <div className="ml-premium-finish-list">
+                    {(item.finishing_details || '').split(';').map(value => value.trim()).filter(Boolean).map((value, index) => {
+                      const [name, ...details] = value.split('—');
+                      return (
+                        <div className="ml-premium-finish-card" key={index}>
+                          <div className="ml-premium-finish-icon"><Layers size={19} /></div>
+                          <div className="ml-premium-finish-text">
+                            <strong>{name.trim()}</strong>
+                            {details.length > 0 && <span>{details.join('—').trim()}</span>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {!item.finishing_details?.trim() && <div className="ml-premium-empty">No finishing details recorded</div>}
+                  </div>
+                  <div className="ml-premium-quantities">
+                    <Field label="Requested sample quantity" value={item.requested_quantity} />
+                    <Field label="Prepared sample quantity" value={item.prepared_quantity} />
+                  </div>
+                  <div className="ml-premium-record-info">
+                    <Field label="Master ID" value={item.master_id} />
+                    <Field label="Filed date" value={item.filed_at ? new Date(item.filed_at).toLocaleString('en-IN') : ''} />
+                  </div>
+                </section>
               </div>
 
             </>

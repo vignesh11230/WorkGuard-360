@@ -136,6 +136,8 @@ const [activePage, setActivePage] = useState(() => {
   return "dashboard";
 });
 
+  const [preOrderTarget, setPreOrderTarget] = useState<{kind: "artwork" | "sample"; id: string} | null>(null);
+  const [preOrderVersion, setPreOrderVersion] = useState(0);
   const [jobTarget, setJobTarget] = useState<{orderId: string | null; taskId: string | null; taken: boolean; version: number} | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -552,11 +554,11 @@ async function handleDelete(id: string): Promise<void> {
     { id: "fiveS", label: isAdmin ? "Task Planner" : "My Jobs", icon: "✦", group: "WORKSPACE" },
     { id: "holidays", label: "Announcements", icon: "▣", group: "WORKSPACE" },
     ...(isAdmin ? [{ id: "daily-report", label: "WorkLog", icon: "▤", group: "WORKSPACE" }] : []),
-    { id: "pre-order", label: isAdmin ? "Pre-Order Controller" : "My Pre-Orders", icon: "◇", group: "PRE-ORDER MANAGEMENT" },
+    { id: "pre-order", label: "Artwork & Sampling", icon: "◇", group: "" },
     ...(isAdmin ? productionDepartments.map(([id, label, icon]) => ({
       id: id === "overview" ? "production" : `production-${id}`,
       label, icon, group: "PRODUCTION MANAGEMENT",
-    })) : [{id:"my-production",label:"My Production",icon:"◈",group:"PRODUCTION MANAGEMENT"}]),
+    })) : [{id:"my-production",label:"Production",icon:"◈",group:"PRODUCTION MANAGEMENT"}]),
     ...(isAdmin ? [{ id: "employees", label: "Employees", icon: "♙", group: "ADMINISTRATION" }] : []),
     ...(isAdmin ? [{ id: "accounts", label: "User Accounts", icon: "♧", group: "ADMINISTRATION" }] : []),
    
@@ -635,7 +637,11 @@ fiveS: {
                     <span>{isAdmin ? "Production Management" : "My Production"}</span>
                     <span aria-hidden="true">{productionExpanded ? "⌄" : "›"}</span>
                   </button>
-                ) : <button type="button" className="wg-command-group" aria-expanded={!closedGroups.includes(item.group) || !!navQuery.trim()} onClick={() => setClosedGroups(groups => groups.includes(item.group) ? groups.filter(g => g !== item.group) : [...groups, item.group])}><span>{item.group}</span><span aria-hidden="true">{closedGroups.includes(item.group) ? "›" : "⌄"}</span></button>)}
+                ) : <button type="button" className="wg-command-group" aria-expanded={!closedGroups.includes(item.group) || !!navQuery.trim()} onClick={() => setClosedGroups(groups => groups.includes(item.group) ? groups.filter(g => g !== item.group) : [...groups, item.group])}><span>
+  {item.id === "pre-order"
+    ? "PRE-ORDER MANAGEMENT"
+    : item.group}
+</span><span aria-hidden="true">{closedGroups.includes(item.group) ? "›" : "⌄"}</span></button>)}
                 {(navQuery.trim() || (isProduction ? productionExpanded : !closedGroups.includes(item.group))) && (
                   <button type="button"
                     className={`wg-nav-item ${isProduction ? "wg-department-nav-item" : ""} ${(activePage === item.id || (item.id === "attendance" && activePage === "leave")) ? "active" : ""}`}
@@ -793,7 +799,7 @@ fiveS: {
       <main className="wg-main">
         <div className="wg-topbar wg-topbar-crystal">
           <div className="wg-topbar-left">
-            <NotificationCenter key={token} onOpenProduction={(notice) => { setJobTarget(previous => ({orderId: notice.order_id, taskId: notice.task_id, taken: notice.notification_type === "job_taken", version: (previous?.version ?? 0) + 1})); setActivePage(isAdmin ? "production" : "my-production"); setProductionExpanded(true); setNavQuery(""); setShowForm(false); setError(""); setSuccess(""); }} />
+            <NotificationCenter key={token} onOpenPreOrder={target => {setPreOrderTarget(target); setPreOrderVersion(v=>v+1); setActivePage("pre-order"); setNavQuery(""); setClosedGroups(groups=>groups.filter(g=>g!=="")); setShowForm(false); setError(""); setSuccess("");}} onOpenProduction={(notice) => { setJobTarget(previous => ({orderId: notice.order_id, taskId: notice.task_id, taken: notice.notification_type === "job_taken", version: (previous?.version ?? 0) + 1})); setActivePage(isAdmin ? "production" : "my-production"); setProductionExpanded(true); setNavQuery(""); setShowForm(false); setError(""); setSuccess(""); }} />
           </div>
         </div>
 
@@ -834,7 +840,7 @@ fiveS: {
           </section>}
  {activePage === "pre-order" && (
    <section className="wg-module-page">
-     <PreOrderManagement key={user.username} user={user} />
+     <PreOrderManagement key={`${user.username}:${preOrderVersion}`} user={user} notificationTarget={preOrderTarget} onNotificationConsumed={()=>setPreOrderTarget(null)} />
    </section>
  )}
  {isAdmin && activePage === "production" && (

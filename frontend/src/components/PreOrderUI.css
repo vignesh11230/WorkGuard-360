@@ -69,3 +69,159 @@
 .preorder.po-v2 button.ml-convert-button{background:#be123c!important;color:white!important;border-color:#be123c!important;border-radius:8px;animation:none}
 @media(max-width:600px){.preorder.po-v2 .po-stage-drawer{border-radius:0}.preorder .po-sample-progress{gap:3px;padding:8px 4px}.preorder .po-sample-progress>div{font-size:10px}.preorder.po-v2 .po-record-table{max-height:none}}
 @media(prefers-reduced-motion:reduce){.preorder.po-v2 .po-stage-drawer{animation:none}}
+
+/* Artwork Studio - Premium horizontal header */
+
+.preorder .po-executive .po-artwork-header-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-right: 16px;
+}
+
+.preorder .po-artwork-header-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.5fr)
+    minmax(0, 1.5fr)
+    minmax(0, 1.5fr)
+    minmax(0, .65fr)
+    minmax(0, .65fr)
+    minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+}
+
+.preorder .po-artwork-header-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 14px;
+  border-left: 1px solid #e2e8f0;
+}
+
+.preorder .po-artwork-header-field:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.preorder .po-artwork-header-field:last-child {
+  padding-right: 0;
+}
+
+.preorder .po-artwork-header-field > small {
+  font-size: 10px !important;
+  font-weight: 650;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.preorder .po-artwork-header-field > strong {
+  display: block;
+  font-size: clamp(13px, 1.1vw, 18px);
+  font-weight: 750;
+  letter-spacing: -.35px;
+  line-height: 1.4;
+  color: #172033;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color .18s ease;
+}
+
+.preorder .po-artwork-header-accent > strong {
+  color: #be123c;
+}
+
+.preorder .po-artwork-header-field:hover > strong {
+  color: #e11d48;
+}
+
+.preorder .po-executive-head-actions {
+  flex-shrink: 0;
+}
+
+/* Compact laptop spacing */
+
+@media (max-width: 1400px) {
+  .preorder .po-artwork-header-field {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .preorder .po-artwork-header-field > small {
+    font-size: 9px !important;
+    letter-spacing: .2px;
+  }
+}
+
+/* Smaller screen fallback */
+
+@media (max-width: 900px) {
+  .preorder .po-artwork-header-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+}
+
+/* New customer request - Equal field alignment */
+
+.preorder .po-form .po-product {
+  align-items: start;
+}
+
+.preorder .po-form .po-product > label,
+.preorder .po-form .po-method-field,
+.preorder .po-form .po-assignment-grid > label {
+  display: grid;
+  grid-template-rows: 18px 40px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.preorder .po-form .po-assignment-grid {
+  align-items: start;
+  margin: 0;
+  padding: 0;
+}
+
+.preorder .po-form .po-product input,
+.preorder .po-form .po-product select,
+.preorder .po-form .po-methods button {
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  box-sizing: border-box;
+  margin: 0 !important;
+  border-radius: 7px;
+}
+
+.preorder .po-form .po-methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  margin: 0;
+}
+
+.preorder .po-form .po-methods button {
+  width: 100%;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.preorder .po-form .po-product label > span,
+.preorder .po-form .po-method-field > span {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #172033;
+}

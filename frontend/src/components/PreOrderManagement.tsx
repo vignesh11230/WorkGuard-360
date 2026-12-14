@@ -100,8 +100,10 @@ async function api(path = '', body?: unknown) {
 }
 
 export default function PreOrderManagement({
-  user
+  user, notificationTarget, onNotificationConsumed
 }: {
+  notificationTarget?: {kind: "artwork" | "sample"; id: string} | null;
+  onNotificationConsumed?: () => void;
   user: {
     role: string;
     employeeId?: string | null;
@@ -109,8 +111,9 @@ export default function PreOrderManagement({
 }) {
 
   const admin = user.role === 'admin';
-  const [workspace, setWorkspace] = useState<'artwork'|'samples'|'library'>('artwork');
+  const [workspace, setWorkspace] = useState<'artwork'|'samples'|'library'>(notificationTarget?.kind==='sample'?'samples':'artwork');
 
+  const [sampleNoticeId,setSampleNoticeId]=useState(notificationTarget?.kind==='sample'?notificationTarget.id:'');
   const [referenceFiles,setReferenceFiles]=useState<File[]>([]);
   const [shared,setShared]=useState<Array<{id:string;product:string;customer:string;reference:string;instructions:string;created_by:string;created_at:string}>>([]);
   const [sharedId,setSharedId]=useState('');
@@ -125,10 +128,10 @@ export default function PreOrderManagement({
   const [resumeSample,setResumeSample]=useState(false);
   const [handoverTo,setHandoverTo]=useState('');
   const [handoverReason,setHandoverReason]=useState('');
-  const [handoverPermission,setHandoverPermission]=useState('');
   const [selected, setSelected] = useState('');
   const [show, setShow] = useState(false);
   const [customer, setCustomer] = useState('');
+  const [requestNumber, setRequestNumber] = useState('');
   const [reference, setReference] = useState('');
   const [instructions, setInstructions] = useState('');
   const [products, setProducts] = useState<Product[]>([blank()]);
@@ -165,7 +168,7 @@ export default function PreOrderManagement({
   };
 
   useEffect(() => {
-    void load().catch(() => {});
+    void load().then(()=>{if(notificationTarget?.kind==='artwork'){setSelected(notificationTarget.id);setOpened(true);} onNotificationConsumed?.();}).catch(() => {});
     void api('/employees').then(setEmployees).catch(e => setError(String(e)));
   }, [admin, user.employeeId]);
 
@@ -205,9 +208,10 @@ export default function PreOrderManagement({
   const item =
     rows.find(r => r.id === selected);
 
+  useEffect(()=>{if(opened && selected && !item && !syncing){setOpened(false);setError('This artwork is no longer available to your account.');}},[opened,selected,item,syncing]);
   const canHandover=(r:Entry|undefined)=>!!r&&r.stage==='artwork_approved'&&(admin||String(r.responsible_employee_id||r.designer_id)===String(user.employeeId||''));
-  const showHandover=()=>{setHandoverTo('');setHandoverReason('');setHandoverPermission('');setHandover(true);};
-  const closeRequest=()=>{if(canHandover(item)){setResumeSample(false);showHandover();}else setOpened(false);};
+  const showHandover=()=>{setHandoverTo('');setHandoverReason('');setHandover(true);};
+  const closeRequest=()=>{setOpened(false);};
   const sampleHandover=(id:string)=>{setSelected(id);setOpened(true);setWorkspace('artwork');setResumeSample(true);showHandover();void load().catch(()=>{});};
   const continueJob=()=>{setHandover(false);if(resumeSample&&item){setSampleProduct(String(item.id));setOpened(false);setWorkspace('samples');}setResumeSample(false);};
   useEffect(() => { setNote('');setSentChecked(false);setReceivedChecked(false);setResponse(''); }, [item?.id, item?.revision, item?.stage, item ? displayStage(item) : '']);
@@ -239,7 +243,11 @@ export default function PreOrderManagement({
     return <>{label}{id && String(id) === String(user.employeeId || '') && <span style={{color:'#15803d', fontSize:'0.85em', marginLeft:6}}>(You)</span>}</>;
   };
 
-  const formValid = Boolean(customer.trim()) && products.every(p =>
+  const formValid =
+    Boolean(requestNumber.trim()) &&
+    Boolean(customer.trim()) &&
+    referenceFiles.length > 0 &&
+    products.every(p =>
     p.product.trim() && ['OP', 'DP', 'WL'].includes(p.method) &&
     p.designer_id && p.reviewer_id && p.designer_id !== p.reviewer_id
   );
@@ -257,10 +265,10 @@ export default function PreOrderManagement({
 
       <header className="po-header">
         <div>
-          <small>PRE-ORDER MANAGEMENT</small>
+          <small></small>
           <h2>Pre-Order Controller</h2>
           <p>
-            Customer request to production readiness
+            
           </p>
         </div>
 
@@ -280,10 +288,10 @@ export default function PreOrderManagement({
       <nav className="po-v2-nav" aria-label="Pre-order workspaces">
         {([{id:'artwork',label:'Artwork & approval',Icon:PenTool},{id:'samples',label:'Digital samples',Icon:Layers},{id:'library',label:'Order Library',Icon:FolderOpen}] as const).map((w,i)=><button key={w.id} type="button" aria-pressed={workspace===w.id} className={workspace===w.id?'chosen':''} onClick={()=>setWorkspace(w.id)}><span className="po-v2-nav-index">0{i+1}</span><w.Icon size={18}/><span>{w.label}</span></button>)}
       </nav>
-      {workspace==='library' ? <MasterLibrary/> : workspace==='samples' ? <DigitalSampleStudio user={user} products={rows} employees={employees} onChange={load} initialProductId={sampleProduct} onInitialConsumed={()=>setSampleProduct('')} onHandoverRequested={sampleHandover}/> : <>
+      {workspace==='library' ? <MasterLibrary/> : workspace==='samples' ? <DigitalSampleStudio user={user} products={rows} employees={employees} onChange={load} initialProductId={sampleProduct} onInitialConsumed={()=>setSampleProduct('')} onHandoverRequested={sampleHandover} notificationSampleId={sampleNoticeId} onNotificationConsumed={()=>setSampleNoticeId('')}/> : <>
       {!admin&&shared.length>0&&<section style={{border:'1px solid #cbd5e1',borderRadius:12,padding:14,marginBottom:12}}><b>Shared customer references · {shared.length}</b><p>Reference access only. Review tasks appear after submission.</p>{shared.map(r=><button key={r.id} type="button" onClick={()=>setSharedId(r.id)} style={{margin:4}}><FolderOpen size={16}/> {r.customer} · {r.product}</button>)}</section>}
       {sharedId&&shared.find(r=>r.id===sharedId)&&<div className="po-overlay"><section className="po-detail-modal" role="dialog" aria-modal="true"><header className="po-detail-modal-head"><h3>Customer references</h3><button onClick={()=>setSharedId('')}><X size={20}/></button></header><article>{shared.filter(r=>r.id===sharedId).map(r=><div key={r.id}><h4>{r.customer} · {r.product}</h4><p>Created by {r.created_by||'Unknown'} · {stamp(r.created_at)}</p><p>{r.instructions}</p><p>{r.reference}</p><ArtworkStudio item={{id:r.id,revision:1,stage:'reference_only',designer_id:'',reviewer_id:String(user.employeeId||'')}} user={user}/></div>)}</article></section></div>}
-      <div className="po-v2-section-label"><b>Artwork overview</b><small>Counts reflect requests visible to your account</small></div>
+      <div className="po-v2-section-label"><b>Artwork overview</b><small></small></div>
       <div className="po-metrics" style={{gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))"}}>
 
         {Object.entries({
@@ -297,7 +305,7 @@ export default function PreOrderManagement({
             onClick={() => setFilter(key)}
           >
             <span className="po-metric-icon">{key === 'all' ? <Layers size={19}/> : key === 'artwork' ? <PenTool size={19}/> : key === 'internal_review' ? <ShieldCheck size={19}/> : ['ready_to_send','awaiting_response','response_received'].includes(key) ? <Users size={19}/> : <CheckCircle2 size={19}/>}</span>
-            <small>{label}</small>
+            <small>{key==='internal_review'?'Approval required':label}</small>
 
             <strong>
               {rows.filter(r =>
@@ -323,6 +331,7 @@ export default function PreOrderManagement({
             void run(async () => {
 
               const payload = {
+                request_number: `REQ-${new Date().getFullYear()}-${requestNumber.trim()}`,
                 customer: customer.trim(),
                 reference: reference.trim(),
                 instructions: instructions.trim(),
@@ -337,6 +346,7 @@ export default function PreOrderManagement({
 
               setShow(false);
               setCustomer('');
+              setRequestNumber('');
               setReference('');
               setInstructions('');
               setProducts([blank()]);
@@ -345,7 +355,7 @@ export default function PreOrderManagement({
           }}
         >
 
-          <div className="po-dialog-head"><div><h3 id="po-dialog-title">New customer request</h3><p>Record requirements and assign independent verification.</p></div><button type="button" aria-label="Close" disabled={busy} onClick={() => setShow(false)}><X size={20}/></button></div>
+          <div className="po-dialog-head"><div><h3 id="po-dialog-title">New customer request</h3></div><button type="button" aria-label="Close" disabled={busy} onClick={() => setShow(false)}><X size={20}/></button></div>
           {error && <p role="alert" className="po-error">{error}</p>}
            <fieldset disabled={busy} className="po-fields">
              <label><span>Customer name <em className="po-required">*</em></span>
@@ -354,10 +364,34 @@ export default function PreOrderManagement({
              <label>Reference / sample location
                <input placeholder="Enter reference or sample location" value={reference} onChange={e => setReference(e.target.value)} />
              </label>
-             <label>Customer instructions
+             <label style={{gridColumn:'auto',minWidth:0}}>Customer instructions
                <textarea rows={2} placeholder="Enter special requirements or instructions" value={instructions} onChange={e => setInstructions(e.target.value)} />
              </label>
-             <section style={{gridColumn:'1 / -1',border:'1px dashed #94a3b8',borderRadius:10,padding:14,display:'grid',gap:8}}><b><FolderOpen size={17}/> Customer Reference Files</b><small>Shared with assigned designers and approvers · Up to 10 files, 100 MB each</small><input type="file" multiple onChange={e=>{const files=[...referenceFiles,...Array.from(e.target.files||[])];if(files.length>10||files.some(f=>f.size>100*1024*1024)){setError('Maximum 10 reference files, 100 MB each');return;}setReferenceFiles(files);e.target.value='';}}/>{referenceFiles.map((f,i)=><div key={i} style={{display:'flex',justifyContent:'space-between',gap:8}}><span>{f.name} · {(f.size/1024/1024).toFixed(2)} MB</span><button type="button" onClick={()=>setReferenceFiles(old=>old.filter((_,j)=>j!==i))}>Remove</button></div>)}</section><div className="po-products-head"><h4>Products &amp; assignments</h4><small>{products.length} product(s)</small></div>
+             <label style={{gridColumn:'auto',minWidth:0}}>
+               <span>Request number <em className="po-required">*</em></span>
+               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+  <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+    REQ-{new Date().getFullYear()}-
+  </span>
+
+  <input
+    type="text"
+    required
+    autoComplete="off"
+    inputMode="numeric"
+    maxLength={4}
+    pattern="[0-9]{4}"
+    placeholder="0000"
+    value={requestNumber}
+    onChange={e =>
+      setRequestNumber(
+        e.target.value.replace(/\D/g, '').slice(0, 4)
+      )
+    }
+  />
+</div>
+             </label>
+             <section style={{gridColumn:'1 / -1',border:'1px dashed #94a3b8',borderRadius:10,padding:14,display:'grid',gap:8}}><b><FolderOpen size={17}/> Customer Reference Files <em className="po-required">*</em></b><small>At least 1 file required · Max. 10 files · 100 MB each</small><input type="file" multiple onChange={e=>{const files=[...referenceFiles,...Array.from(e.target.files||[])];if(files.length>10||files.some(f=>f.size>100*1024*1024)){setError('Maximum 10 reference files, 100 MB each');return;}setReferenceFiles(files);e.target.value='';}}/>{referenceFiles.map((f,i)=><div key={i} style={{display:'flex',justifyContent:'space-between',gap:8}}><span>{f.name} · {(f.size/1024/1024).toFixed(2)} MB</span><button type="button" onClick={()=>setReferenceFiles(old=>old.filter((_,j)=>j!==i))}>Remove</button></div>)}</section><div className="po-products-head"><h4>Products &amp; assignments</h4><small>{products.length} product(s)</small></div>
              {products.map((p, i) => {
                const change = (key: keyof Product, value: string) => setProducts(old => old.map((x, j) => j === i ? { ...x, [key]: value } : x));
                return <div className="po-product" key={i}>
@@ -412,7 +446,9 @@ export default function PreOrderManagement({
 
       <div className="po-workspace">
 
-        <div className="po-table-wrap"><div className="po-table-head"><b>Requests · {visible.length}</b><div style={{display:'flex',gap:8}}><select aria-label="Filter stage" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All stages</option>{Object.entries(stages).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><select aria-label="Sort requests" value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="recent">Newest first</option><option value="customer">Customer A–Z</option><option value="product">Product A–Z</option></select></div></div><table className="po-table" hidden={viewMode!=='list'}><thead><tr>{['Request / Product','Responsible designer','Method','Stage','Revision','Actions'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{[...visible].sort((a,b)=>sort==='recent'?0:a[sort].localeCompare(b[sort])).map(r=><tr key={r.id} tabIndex={0} aria-label={`Open ${r.request_number} ${r.product}`} onClick={()=>{if(!syncing)void openRequest(r.id)}} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!syncing)void openRequest(r.id)}}} className={opened&&item?.id===r.id?'chosen':''}><td><div className="po-v2-record"><small>{r.request_number}</small><strong>{r.product}</strong><small>{r.customer}</small></div></td><td>{name(r.responsible_employee_id||r.designer_id,r.responsible_employee_id&&r.responsible_employee_id!==r.designer_id?undefined:r.designer_name)}</td><td>{r.method}</td><td><span className="po-record-status" data-stage={displayStage(r)}>{stages[displayStage(r)]}</span></td><td>A{r.revision}</td><td onClick={e=>e.stopPropagation()}>{(admin|| (String(r.designer_id)===String(user.employeeId||'') && r.stage!=='artwork_approved'))&&<button type="button" className="po-trash" title="Delete request or product" aria-label={`Delete ${r.product}`} disabled={busy} onClick={()=>setDeleteTarget({row:r,scope:'product'})}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><g className="po-trash-lid"><path d="M3 6h18M9 6V3h6v3"/></g><path d="M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>}</td></tr>)}</tbody></table>{viewMode==='board'&&<div className="po-v2-board">{Object.entries(stages).filter(([key])=>filter==='all'||filter===key).map(([key,label])=><section key={key} className="po-v2-lane"><header>{label}<span>{visible.filter(r=>displayStage(r)===key).length}</span></header>{visible.filter(r=>displayStage(r)===key).map(r=><button key={r.id} type="button" className="po-v2-job" disabled={syncing} onClick={()=>void openRequest(r.id)}><small>{r.request_number} · A{r.revision}</small><strong>{r.product}</strong><small>{r.customer}</small><span>{name(r.responsible_employee_id||r.designer_id)}</span></button>)}</section>)}</div>}{!visible.length&&<p>No requests found.</p>}</div>
+        <div className="po-table-wrap"><div className="po-table-head"><b>Requests · {visible.length}</b><div style={{display:'flex',gap:8}}><select aria-label="Filter stage" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All stages</option>{Object.entries(stages).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><select aria-label="Sort requests" value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="recent">Newest first</option><option value="customer">Customer A–Z</option><option value="product">Product A–Z</option></select></div></div><table className="po-table" hidden={viewMode!=='list'}><thead><tr>{['Request No.','Product Name','Customer Name','Responsible designer','Method','Stage','Revision','Actions'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{[...visible].sort((a,b)=>sort==='recent'?0:a[sort].localeCompare(b[sort])).map(r=><tr key={r.id} tabIndex={0} aria-label={`Open ${r.request_number} ${r.product}`} onClick={()=>{if(!syncing)void openRequest(r.id)}} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!syncing)void openRequest(r.id)}}} className={opened&&item?.id===r.id?'chosen':''}><td title={r.request_number}>
+  {r.request_number}
+</td><td><strong>{r.product}</strong></td><td>{r.customer}</td><td>{name(r.responsible_employee_id||r.designer_id,r.responsible_employee_id&&r.responsible_employee_id!==r.designer_id?undefined:r.designer_name)}</td><td>{r.method}</td><td>{r.stage==='internal_review'?<div style={{display:'grid',gap:4,justifyItems:'start'}}><span className="po-record-status" data-stage="internal_review" style={{background:'#fff1f2',color:'#be123c'}}>{String(r.reviewer_id)===String(user.employeeId||'')&&String(r.designer_id)!==String(user.employeeId||'')?'Your approval required':'Waiting for approval'}</span><small style={{color:'#475569'}}>Approver: {name(r.reviewer_id,r.reviewer_name)}</small></div>:<span className="po-record-status" data-stage={displayStage(r)}>{stages[displayStage(r)]}</span>}</td><td>A{r.revision}</td><td onClick={e=>e.stopPropagation()}>{(admin|| (String(r.designer_id)===String(user.employeeId||'') && r.stage!=='artwork_approved'))&&<button type="button" className="po-trash" title="Delete request or product" aria-label={`Delete ${r.product}`} disabled={busy} onClick={()=>setDeleteTarget({row:r,scope:'product'})}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><g className="po-trash-lid"><path d="M3 6h18M9 6V3h6v3"/></g><path d="M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>}</td></tr>)}</tbody></table>{viewMode==='board'&&<div className="po-v2-board">{Object.entries(stages).filter(([key])=>filter==='all'||filter===key).map(([key,label])=><section key={key} className="po-v2-lane"><header>{label}<span>{visible.filter(r=>displayStage(r)===key).length}</span></header>{visible.filter(r=>displayStage(r)===key).map(r=><button key={r.id} type="button" className="po-v2-job" disabled={syncing} onClick={()=>void openRequest(r.id)}><small>{r.request_number} · A{r.revision}</small><strong>{r.product}</strong><small>{r.customer}</small><span>{name(r.responsible_employee_id||r.designer_id)}</span>{r.stage==='internal_review'&&<span style={{color:'#be123c',fontWeight:600}}>{String(r.reviewer_id)===String(user.employeeId||'')&&String(r.designer_id)!==String(user.employeeId||'')?'Your approval required':'Waiting for approval'} · {name(r.reviewer_id,r.reviewer_name)}</span>}</button>)}</section>)}</div>}{!visible.length&&<p>No requests found.</p>}</div>
         {deleteTarget&&<div className="po-overlay"><div className="po-form po-delete-dialog" role="dialog" aria-modal="true" aria-label="Delete request"><h3>Delete request?</h3><p>{deleteTarget.row.request_number} · {deleteTarget.row.product}</p><label>Scope <select value={deleteTarget.scope} onChange={e=>setDeleteTarget({...deleteTarget,scope:e.target.value})}><option value="product">Selected product</option>{admin&&<option value="request">Entire customer request</option>}</select></label><p>Removed from active requests. Audit records and files retained.</p><div className="po-dialog-footer"><button disabled={busy} onClick={()=>setDeleteTarget(null)}>Cancel</button><button disabled={busy} className="po-primary" onClick={()=>void run(async()=>{const url=root+'/'+encodeURIComponent(deleteTarget.row.id)+'?scope='+encodeURIComponent(deleteTarget.scope);let r=await fetch(url,{method:'DELETE',headers:authHeaders()});if(r.status===409){const result=await r.clone().json().catch(()=>({}));if(result.code==='CONFIRM_APPROVED_DELETE'){if(!window.confirm('This selection contains approved artwork or samples. Remove from active requests? Existing files, audit history and linked records will be retained.'))return;r=await fetch(url+'&confirm=true',{method:'DELETE',headers:authHeaders()});}}if(!r.ok)throw Error((await r.json().catch(()=>({}))).message||'Delete failed');setDeleteTarget(null);setOpened(false);})}>Delete</button></div>{error&&<p className="po-error">{error}</p>}</div></div>}
         {handover&&item&&createPortal(<div className="handover-overlay" style={{position:"fixed",inset:0,zIndex:2147483647,display:"flex",alignItems:"center",justifyContent:"center",background:"rgba(15,23,42,.55)"}}><style>{`
 .handover-overlay { padding: 20px; box-sizing: border-box; color-scheme: light; }
@@ -429,8 +465,15 @@ export default function PreOrderManagement({
 .handover-dialog button.handover-primary:hover:not(:disabled) { background: #9f1239; }
 .handover-dialog button:disabled { opacity: .5; cursor: not-allowed; }
 .handover-dialog .handover-error { color: #be123c; margin: 12px 0; }
-`}</style><section className="handover-dialog" aria-labelledby="handover-title" role="dialog" aria-modal="true"><h3 id="handover-title">Continue or hand over job?</h3><p>Current responsible designer: {name(item.responsible_employee_id||item.designer_id)}</p><label>Handover to<select value={handoverTo} onChange={e=>{setHandoverTo(e.target.value);setHandoverPermission('')}}><option value="">Select employee</option>{employees.filter(e=>String(e.id)!==String(item.responsible_employee_id||item.designer_id)).map(e=><option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}</select></label><label>Reason<input value={handoverReason} onChange={e=>setHandoverReason(e.target.value)}/></label>{!admin&&<label>Have you received permission from this employee?<select value={handoverPermission} onChange={e=>setHandoverPermission(e.target.value)}><option value="">Select Yes or No</option><option value="yes">Yes</option><option value="no">No</option></select></label>}{handoverPermission==='no'&&<p className="handover-error">Obtain permission, select another employee or continue yourself.</p>}<div className="handover-footer"><button onClick={continueJob}>Continue myself</button><button onClick={()=>{setHandover(false);setOpened(false)}}>Keep pending</button><button className="handover-primary" disabled={busy||!handoverTo||!handoverReason.trim()||(!admin&&handoverPermission!=='yes')} onClick={()=>void run(async()=>{const r=await fetch(root+'/'+item.id+'/handover',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({employee_id:handoverTo,reason:handoverReason,permission:handoverPermission==='yes',revision:item.revision})});if(!r.ok)throw Error((await r.json()).message);setHandover(false);setOpened(false);})}>Confirm handover</button></div>{error&&<p className="handover-error">{error}</p>}</section></div>,document.body)}
-{opened&&item&&<div className="po-overlay po-detail-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)closeRequest()}}><section className="po-detail-modal po-executive" role="dialog" aria-modal="true" aria-label="Request workspace"><header className="po-detail-modal-head"><div><small className="po-executive-kicker">ARTWORK STUDIO / {item.request_number}</small><h3>{item.product} / {item.customer}</h3><small>{item.method} · A{item.revision} · Created by {item.created_by || 'Unknown'}</small></div><div className="po-executive-head-actions">{item.stage==='artwork_approved'&&<span className="po-executive-approved"><CheckCircle2 size={15}/> Approved</span>}<button type="button" autoFocus aria-label="Close workspace" disabled={busy} onClick={closeRequest}><X size={20}/></button></div></header><article>{error&&<p role="alert" className="po-error">{error}</p>}
+`}</style><section className="handover-dialog" aria-labelledby="handover-title" role="dialog" aria-modal="true"><h3 id="handover-title">Continue or hand over job?</h3><p>Current responsible designer: {name(item.responsible_employee_id||item.designer_id)}</p><label>Handover to<select value={handoverTo} onChange={e=>setHandoverTo(e.target.value)}><option value="">Select employee</option>{employees.filter(e=>String(e.id)!==String(item.responsible_employee_id||item.designer_id)).map(e=><option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}</select></label><label>Reason<input value={handoverReason} onChange={e=>setHandoverReason(e.target.value)}/></label><div className="handover-footer"><button onClick={continueJob}>Continue myself</button><button onClick={()=>{setHandover(false);setOpened(false)}}>Keep pending</button><button className="handover-primary" disabled={busy||!handoverTo||!handoverReason.trim()} onClick={()=>void run(async()=>{const r=await fetch(root+'/'+item.id+'/handover',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({employee_id:handoverTo,reason:handoverReason,revision:item.revision})});if(!r.ok)throw Error((await r.json()).message);setHandover(false);setOpened(false);})}>Confirm handover</button></div>{error&&<p className="handover-error">{error}</p>}</section></div>,document.body)}
+{opened&&item&&<div className="po-overlay po-detail-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)closeRequest()}}><section className="po-detail-modal po-executive" role="dialog" aria-modal="true" aria-label="Request workspace"><header className="po-detail-modal-head"><div className="po-artwork-header-info"><small className="po-executive-kicker">ARTWORK STUDIO</small><div className="po-artwork-header-grid">{[
+  ['Request number', item.request_number],
+  ['Product name', item.product],
+  ['Customer name', item.customer],
+  ['Method', item.method],
+  ['Revision', `A${item.revision}`],
+  ['Created by', item.created_by || 'Unknown']
+].map(([label, value], index) => <div className={`po-artwork-header-field${index === 0 || index === 4 ? ' po-artwork-header-accent' : ''}`} key={label}><small>{label}</small><strong title={String(value ?? '')}>{value}</strong></div>)}</div></div><div className="po-executive-head-actions">{item.stage==='artwork_approved'&&<span className="po-executive-approved"><CheckCircle2 size={15}/> Approved</span>}<button type="button" autoFocus aria-label="Close workspace" disabled={busy} onClick={closeRequest}><X size={20}/></button></div></header><article>{error&&<p role="alert" className="po-error">{error}</p>}
 
           {item ? (
 
@@ -475,7 +518,7 @@ export default function PreOrderManagement({
                   <div className="po-action-panel"><textarea
                     value={note}
                     onChange={e => setNote(e.target.value)}
-                    placeholder={item.stage==='customer_review'&&!actions.some(a=>a==='correct'||a==='received_correction')?'Comments (optional)':'Correction details / artwork note (required)'}
+                    placeholder={actions.every(a=>a==='correct'||a==='received_correction')?'Correction details (required)':'Comments (optional; required for correction)'}
                   />
 
                   <div className="po-action-buttons">{actions.map(a => (
@@ -483,7 +526,7 @@ export default function PreOrderManagement({
                     <button
                       key={a}
                       className={a==='correct'||a==='received_correction'?'po-action-secondary':'po-primary'}
-                      disabled={busy || (!note.trim() && !(item.stage==='customer_review'&&['sent','approve','received_approved'].includes(a)))}
+                      disabled={busy || (!note.trim() && !['submit','approve','sent','received_approved'].includes(a))}
                       onClick={() =>
 
                         void run(async () => {

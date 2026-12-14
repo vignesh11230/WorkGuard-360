@@ -43,7 +43,7 @@ const labels: Record<string, string> = {
   customer_reference: 'Customer reference',
   artwork_source: 'Source artwork',
   artwork_preview: 'Artwork preview',
-  approval_evidence: 'Customer approval evidence',
+  approval_evidence: 'Customer approval evidence (optional)',
 };
 
 const acceptedFiles: Record<string, string> = {

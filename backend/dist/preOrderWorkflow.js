@@ -50,16 +50,16 @@ router.use(preOrderFiles_1.default);
 const clean = (v) => typeof v === 'string' ? v.trim().slice(0, 4000) : '';
 // Deliver a general notification without making artwork availability depend on
 // the notification table's configuration. No draft content is included.
-async function notifyArtwork(c, employeeId, title, message) {
+async function notifyArtwork(c, employeeId, title, message, productId) {
     await c.query('SAVEPOINT artwork_notification');
     try {
         await c.query(`INSERT INTO public.notifications(user_id,title,message,notification_type)
      SELECT id,$2,$3,'pre_order' FROM public.app_users
-     WHERE employee_id::text=$1 AND role='employee' AND is_active=TRUE`, [String(employeeId), title, message]);
+     WHERE employee_id::text=$1 AND role='employee' AND is_active=TRUE`, [String(employeeId), title, `${message} [preorder:artwork:${String(productId)}]`]);
     }
     catch (error) {
         await c.query('ROLLBACK TO SAVEPOINT artwork_notification');
-        console.error('[Artwork notification] Delivery failed; task remains available in My Pre-Orders.', error);
+        console.error('[Artwork notification] Delivery failed; task remains available in Artwork & Sampling.', error);
     }
     await c.query('RELEASE SAVEPOINT artwork_notification');
 }
@@ -135,7 +135,7 @@ router.post('/', (req, res, next) => {
             const item = await client.query('INSERT INTO public.pre_order_products(request_id,product,method,designer_id,reviewer_id) VALUES($1,$2,$3,$4,$5) RETURNING id', [r.rows[0].id, clean(p.product), p.method, d, v]);
             await client.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,1,$2,$3,$4)', [item.rows[0].id, 'created', clean(instructions), req.user.username]);
             anchorId ||= item.rows[0].id;
-            await notifyArtwork(client, d, 'Artwork assigned', 'A new artwork task is available in My Pre-Orders.');
+            await notifyArtwork(client, d, 'Artwork assigned', 'A new artwork task is available in Artwork & Sampling.', item.rows[0].id);
         }
         for (const f of uploads) {
             if (!f.size)
@@ -182,7 +182,7 @@ router.post('/:id/handover', async (req, res) => {
             throw Error('Select active employee');
         await c.query('UPDATE public.pre_order_products SET responsible_employee_id=$1,updated_at=now() WHERE id=$2', [target, p.id]);
         await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)', [p.id, p.revision, 'job_handover', JSON.stringify({ from: owner, to: target, reason, permission_confirmed: req.body.permission === true, admin_override: u.role === 'admin' }), u.username]);
-        await notifyArtwork(c, target, 'Job handed over', 'Approved artwork is ready for your next action.');
+        await notifyArtwork(c, target, 'Job handed over', 'Approved artwork is ready for your next action.', p.id);
         await c.query('COMMIT');
         res.json({ ok: true });
     }
@@ -264,8 +264,8 @@ router.post('/:id/file-approved-artwork', async (req, res) => {
         if ((await c.query('SELECT 1 FROM public.pre_order_samples WHERE product_id=$1 AND artwork_revision=$2', [p.id, p.revision])).rowCount)
             throw Error('A sample already exists for this revision');
         const files = (await c.query(`SELECT f.id,f.file_type FROM public.pre_order_files f JOIN public.pre_order_products fp ON fp.id=f.product_id WHERE (fp.request_id=$1 AND f.file_type='customer_reference') OR (f.product_id=$2 AND f.revision=$3 AND f.file_type IN ('artwork_source','artwork_preview','approval_evidence')) ORDER BY f.id FOR SHARE OF f`, [p.request_id, p.id, p.revision])).rows;
-        if (!files.some(f => f.file_type === 'artwork_source') || !files.some(f => f.file_type === 'approval_evidence'))
-            throw Error('Approved artwork source and customer approval evidence required');
+        if (!files.some(f => f.file_type === 'artwork_source'))
+            throw Error('Approved artwork source required');
         const record = (await c.query('INSERT INTO public.pre_order_approved_records(product_id,artwork_revision,sample_required,filed_by) VALUES($1,$2,false,$3) RETURNING id', [p.id, p.revision, u.username])).rows[0];
         for (const f of files)
             await c.query('INSERT INTO public.pre_order_approved_files(approved_record_id,file_id) VALUES($1,$2)', [record.id, f.id]);
@@ -283,7 +283,7 @@ router.post('/:id/file-approved-artwork', async (req, res) => {
 });
 router.post('/:id/action', async (req, res) => {
     const action = clean(req.body.action), note = clean(req.body.note), user = req.user;
-    if (!/^\d+$/.test(req.params.id) || (!note && !['sent', 'received_approved', 'approve'].includes(action))) {
+    if (!/^\d+$/.test(req.params.id) || (!note && !['submit', 'sent', 'received_approved', 'approve'].includes(action))) {
         res.status(400).json({ message: 'Valid product and evidence or correction note required' });
         return;
     }
@@ -297,8 +297,8 @@ router.post('/:id/action', async (req, res) => {
         if (Number(req.body.revision) !== Number(p.revision) || req.body.stage !== p.stage)
             throw new Error('Request changed. Refresh and try again.');
         let next = '', rev = p.revision;
-        if (!note && !(p.stage === 'customer_review' && ['sent', 'received_approved', 'approve'].includes(action)))
-            throw Error('Note required');
+        if (!note && !['submit', 'approve', 'sent', 'received_approved'].includes(action))
+            throw Error('Correction note required');
         let combined = false;
         if (p.stage === 'artwork' && action === 'submit' && user.role !== 'admin' && String(user.employeeId || '') === String(p.designer_id))
             next = 'internal_review';
@@ -338,27 +338,25 @@ router.post('/:id/action', async (req, res) => {
             if (files.rows[0].n !== 1)
                 throw Error('Upload source artwork for this revision');
         }
-        if (next === 'artwork_approved' && p.stage === 'customer_review') {
-            const evidence = await c.query("SELECT 1 FROM public.pre_order_files WHERE product_id=$1 AND revision=$2 AND file_type='approval_evidence' AND created_at >= (SELECT max(created_at) FROM public.pre_order_events WHERE product_id=$1 AND revision=$2 AND action IN ('customer_review:sent','customer_review:received_approved'))", [p.id, p.revision]);
-            if (!evidence.rowCount)
-                throw Error('Upload customer approval evidence');
-        }
         await c.query('UPDATE public.pre_order_products SET stage=$1,revision=$2,updated_at=now() WHERE id=$3', [next, rev, p.id]);
-        await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)', [p.id, p.revision, `${p.stage}:${action}`, action === 'sent' ? `Via ${req.body.method}: ${note}` : (note || 'Customer approved'), user.username]);
+        await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)', [p.id, p.revision, `${p.stage}:${action}`, action === 'sent' ? `Via ${req.body.method}: ${note}` : (note || (action === 'submit' ? 'Artwork submitted for review' : p.stage === 'internal_review' && action === 'approve' ? 'Artwork internally approved' : 'Customer approved')), user.username]);
         if (combined)
             await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)', [p.id, p.revision, `customer_review:${next === 'artwork_approved' ? 'approve' : 'correct'}`, note || 'Customer approved', user.username]);
         // Notify only the next responsible employee after the validated stage transition.
         if (p.stage === 'artwork' && action === 'submit') {
-            await notifyArtwork(c, p.reviewer_id, 'Artwork ready for review', `Revision A${p.revision} has been submitted. Open My Pre-Orders to review the artwork.`);
+            await notifyArtwork(c, p.reviewer_id, 'Artwork ready for review', `Revision A${p.revision} has been submitted. Open Artwork & Sampling to review the artwork.`, p.id);
         }
         else if (p.stage === 'internal_review' && action === 'correct') {
-            await notifyArtwork(c, p.designer_id, 'Artwork correction required', `Revision A${rev} is ready for correction. Open My Pre-Orders for the reviewer notes.`);
+            await notifyArtwork(c, p.designer_id, 'Artwork correction required', `Revision A${rev} is ready for correction. Open Artwork & Sampling for the reviewer notes.`, p.id);
         }
         else if (p.stage === 'internal_review' && action === 'approve') {
-            await notifyArtwork(c, p.designer_id, 'Artwork internally approved', 'Artwork is ready for customer communication. Open My Pre-Orders.');
+            await notifyArtwork(c, p.designer_id, 'Artwork internally approved', 'Artwork is ready for customer communication. Open Artwork & Sampling.', p.id);
         }
         else if (p.stage === 'customer_review' && next === 'artwork') {
-            await notifyArtwork(c, p.designer_id, 'Customer artwork correction', `Revision A${rev} is ready for correction in My Pre-Orders.`);
+            await notifyArtwork(c, p.designer_id, 'Customer artwork correction', `Revision A${rev} is ready for correction in Artwork & Sampling.`, p.id);
+        }
+        else if (p.stage === 'customer_review' && next === 'artwork_approved') {
+            await notifyArtwork(c, p.responsible_employee_id || p.designer_id, 'Customer artwork approved', `Revision A${p.revision} is approved. Open Artwork & Sampling to choose the next step.`, p.id);
         }
         await c.query('COMMIT');
         res.json({ success: true });

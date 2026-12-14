@@ -2701,3 +2701,17 @@
 @media (prefers-reduced-motion: reduce) {
   .wgn-center.wgn-portal .wgn-panel { animation: none !important; }
 }
+/* Notification overlay stacking fix */
+.wg-topbar.wg-topbar-crystal:has(.wgn-panel) {
+  position: relative;
+  z-index: 10000 !important;
+}
+
+.wgn-center:has(.wgn-panel) {
+  position: relative;
+  z-index: 10001 !important;
+}
+
+.wg-topbar-crystal .wgn-center .wgn-panel {
+  z-index: 10002 !important;
+}

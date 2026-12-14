@@ -2,14 +2,12 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useId,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
-import { createPortal } from "react-dom";
 import { authHeaders } from "../utils/auth";
 import "./NotificationCenter.css";
 
@@ -34,6 +32,7 @@ type Notice = {
 type Filter =
   | "All"
   | "Production"
+  | "Pre-Order"
   | "HR"
   | "Unread"
   | "Priority";
@@ -60,11 +59,12 @@ type IconName =
   | "empty"
   | "alert";
 
-const API = "/api/notifications";
+const API = `http://${window.location.hostname}:4000/api/notifications`;
 
 const FILTERS: Filter[] = [
   "All",
   "Production",
+  "Pre-Order",
   "HR",
   "Unread",
   "Priority",
@@ -272,7 +272,16 @@ function relativeTime(value: string) {
   });
 }
 
+function isPreOrder(n: Notice) {
+  return n.source === "general" && n.notification_type === "pre_order";
+}
+
+function noticeCategory(n: Notice) {
+  return isPreOrder(n) ? "Pre-Order" : n.source === "production" ? "Production" : "HR";
+}
+
 function getNoticeIcon(n: Notice): IconName {
+  if (isPreOrder(n)) return "clipboard";
   if (n.source === "general") return "megaphone";
 
   if (n.live_status === "completed") return "checks";
@@ -297,6 +306,7 @@ function getTone(n: Notice) {
   if (n.live_status === "completed") return "success";
   if (priorityOf(n) === "urgent") return "urgent";
   if (priorityOf(n) === "high") return "high";
+  if (isPreOrder(n)) return "blue";
   if (n.source === "general") return "hr";
   return "blue";
 }
@@ -342,9 +352,10 @@ function getActionLabel(n: Notice) {
 // =====================================================
 
 export default function NotificationCenter({
-  onOpenProduction,
+  onOpenProduction, onOpenPreOrder,
 }: {
   onOpenProduction: (notice: Notice) => void;
+  onOpenPreOrder: (target: {kind: "artwork" | "sample"; id: string} | null) => void;
 }) {
   const [items, setItems] = useState<Notice[]>([]);
   const [count, setCount] = useState(0);
@@ -394,26 +405,18 @@ export default function NotificationCenter({
     return { width: 490, height: 790 };
   });
   const drag = useRef<{ x: number; y: number; width: number; height: number; maxWidth: number; maxHeight: number } | null>(null);
-  const [bounds, setBounds] = useState({ width: 490, height: 790, left: 14, top: 68 });
+  const [bounds, setBounds] = useState({ width: 490, height: 790 });
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!open) return;
     const measure = () => {
-      const rect = bell.current?.getBoundingClientRect();
+      const rect = root.current?.getBoundingClientRect();
       if (!rect) return;
-      const mobile = window.innerWidth <= 600;
-      const width = Math.max(1, window.innerWidth - 28);
-      const left = mobile ? 10 : Math.max(14, Math.min(rect.left, window.innerWidth - Math.min(360, width) - 14));
-      const top = Math.max(10, Math.min(rect.bottom + 16, window.innerHeight - 120));
-      setBounds({ left, top, width: Math.max(1, window.innerWidth - left - 14), height: Math.max(1, window.innerHeight - top - 14) });
+      setBounds({ width: Math.max(1, window.innerWidth - rect.left - 14), height: Math.max(1, window.innerHeight - rect.bottom - 29) });
     };
     measure();
     window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
+    return () => window.removeEventListener("resize", measure);
   }, [open]);
 
   useEffect(() => {
@@ -518,8 +521,7 @@ export default function NotificationCenter({
     const outside = (event: PointerEvent) => {
       if (
         event.target instanceof Node &&
-        !root.current?.contains(event.target) &&
-        !panel.current?.contains(event.target)
+        !root.current?.contains(event.target)
       ) {
         setOpen(false);
       }
@@ -614,8 +616,9 @@ export default function NotificationCenter({
       filter === "All" ||
       (filter === "Production" &&
         n.source === "production") ||
+      (filter === "Pre-Order" && isPreOrder(n)) ||
       (filter === "HR" &&
-        n.source === "general") ||
+        n.source === "general" && !isPreOrder(n)) ||
       (filter === "Unread" && !n.is_read) ||
       (filter === "Priority" && isPriority(n));
 
@@ -628,7 +631,7 @@ export default function NotificationCenter({
         n.priority,
         n.live_status,
         liveLabels[n.live_status || ""],
-        n.source === "general" ? "HR" : "Production",
+        noticeCategory(n),
       ]
         .filter(Boolean)
         .join(" ")
@@ -683,6 +686,11 @@ export default function NotificationCenter({
   function navigateToJob(n: Notice) {
     setOpen(false);
 
+    if (isPreOrder(n)) {
+      const match = n.message.match(/\s\[preorder:(artwork|sample):(\d{1,18})\]$/);
+      onOpenPreOrder(match ? {kind: match[1] === "sample" ? "sample" : "artwork", id: match[2]} : null);
+      return;
+    }
     onOpenProduction(
       n.live_status === "unavailable" ||
         n.notification_type === "job_taken"
@@ -736,8 +744,7 @@ export default function NotificationCenter({
         )}
       </button>
 
-      {open && createPortal(
-        <div className="wgn-center wgn-portal" style={{ left: bounds.left, top: bounds.top }}>
+      {open && (
         <section
           id={panelId}
           className="wgn-panel"
@@ -1033,9 +1040,7 @@ export default function NotificationCenter({
                               <div className="wgn-card-content">
                                 <div className="wgn-meta">
                                   <span className="wgn-category">
-                                    {n.source === "production"
-                                      ? "PRODUCTION"
-                                      : "HR"}
+                                    {noticeCategory(n).toUpperCase()}
                                   </span>
 
                                   {isPriority(n) && (
@@ -1072,7 +1077,7 @@ export default function NotificationCenter({
                                       : "",
                                   ].join(" ")}
                                 >
-                                  {n.message}
+                                  {n.message.replace(/\s\[preorder:(artwork|sample):\d{1,18}\]$/, "")}
                                 </p>
 
                                 <time
@@ -1171,7 +1176,7 @@ export default function NotificationCenter({
                             {/* ACTIONS */}
 
                             <div className="wgn-actions">
-                              {n.source === "production" && (
+                              {(n.source === "production" || isPreOrder(n)) && (
                                 <button
                                   type="button"
                                   className="wgn-primary-action"
@@ -1179,7 +1184,7 @@ export default function NotificationCenter({
                                     navigateToJob(n)
                                   }
                                 >
-                                  {getActionLabel(n)}
+                                  {isPreOrder(n) ? "Open pre-order" : getActionLabel(n)}
 
                                   <Icon
                                     name="arrow"
@@ -1304,8 +1309,6 @@ export default function NotificationCenter({
             }}
           />
         </section>
-        </div>,
-        document.body
       )}
     </div>
   );

@@ -316,3 +316,48 @@
 @media(max-width:900px){.preorder .ds-smart-fields{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}.preorder .ds-smart-fields .ds-spec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.preorder .ds-smart-fields .ds-exec-finish-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.preorder .ds-smart-body{display:block;overflow-y:auto}.preorder .ds-smart-fields,.preorder .ds-smart-form .ds-smart-preview{overflow:visible!important}.preorder .ds-smart-form .ds-smart-preview{border-left:0;border-top:1px solid #e2e8f0}.preorder .ds-smart-form>.ds-plan-footer{flex-wrap:wrap;padding:8px!important}.preorder .ds-smart-fields .ds-spec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.preorder .ds-smart-modal,.preorder .ds-smart-chip{animation:none!important}}
+
+/* Mandatory manual request number */
+
+.preorder .po-form .po-fields >
+label.po-customer-instructions {
+  grid-column: auto;
+  min-width: 0;
+}
+
+.preorder .po-form .po-fields >
+label.po-manual-request-number {
+  grid-column: auto;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+}
+
+.preorder .po-manual-request-number input {
+  width: 100%;
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .3px;
+  border-radius: 7px;
+}
+
+.preorder .po-manual-request-number small {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.preorder .po-manual-request-number input:focus {
+  border-color: #e11d48 !important;
+  box-shadow: 0 0 0 3px #ffe4e6;
+}
+
+@media (max-width: 700px) {
+  .preorder .po-form .po-fields >
+  label.po-customer-instructions,
+  .preorder .po-form .po-fields >
+  label.po-manual-request-number {
+    grid-column: 1 / -1;
+  }
+}
