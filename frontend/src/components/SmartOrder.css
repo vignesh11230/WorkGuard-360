@@ -261,3 +261,148 @@
 
 
 
+
+/* Step 1: department grouping inside existing order popup */
+.pi-root .wg-smart-order .wg-department-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;align-items:stretch;}
+.pi-root .wg-smart-order .wg-department-card{min-width:0;border:1px solid #d5e3f6;border-radius:7px;background:#fff;overflow:hidden;}
+.pi-root .wg-smart-order .wg-department-card>header{display:flex;justify-content:space-between;align-items:center;gap:4px;background:#eaf2fd;color:#193e70;padding:5px 7px;font-size:11px;}
+.pi-root .wg-smart-order .wg-department-items{display:grid;gap:3px;padding:4px;align-content:start;}
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item{min-width:0;margin:0;min-height:24px;padding:2px 4px;}
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item label{min-width:0;flex:1;}
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+@media(max-width:1100px){.pi-root .wg-smart-order .wg-department-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:550px){.pi-root .wg-smart-order .wg-department-grid{grid-template-columns:1fr;}}
+
+/* Step 1 correction: compact horizontal operation rows. */
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item{display:flex!important;align-items:center!important;min-height:22px!important;height:22px!important;padding:0 3px!important;gap:2px!important;box-sizing:border-box;}
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item label{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;flex:1 1 0!important;min-width:0!important;width:auto!important;height:20px!important;min-height:0!important;margin:0!important;padding:0 2px!important;gap:4px!important;line-height:1.1!important;font-size:11px!important;}
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item input[type=checkbox]{position:static!important;width:13px!important;height:13px!important;min-height:0!important;min-width:13px!important;margin:0!important;padding:0!important;flex:none!important;}
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item label span{display:block!important;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item>button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 19px!important;width:19px!important;height:19px!important;min-height:0!important;min-width:0!important;margin:0!important;padding:0!important;line-height:1!important;}
+.pi-root .wg-smart-order .wg-department-items{gap:2px!important;padding:3px!important;grid-auto-rows:22px;}
+.pi-root .wg-smart-order .wg-department-card>header{padding:3px 6px!important;min-height:20px;box-sizing:border-box;}
+@media(min-width:1101px){
+.pi-root .pi-modal-backdrop:has(>.wg-smart-order){padding:8px!important;}
+.pi-root .pi-modal.wg-smart-order{padding:8px!important;max-height:calc(100dvh - 16px)!important;}
+.pi-root .wg-smart-order form{gap:5px!important;}
+.pi-root .wg-smart-order .wg-order-top{gap:6px!important;}
+.pi-root .wg-smart-order .wg-order-info,.pi-root .wg-smart-order .wg-order-quantity,.pi-root .wg-smart-order .wg-order-workflow{padding:5px!important;}
+.pi-root .wg-smart-order .wg-department-grid{gap:4px!important;grid-template-columns:repeat(4,minmax(0,1fr));}
+.pi-root .wg-smart-order .wg-order-top input:not([type=checkbox]),.pi-root .wg-smart-order .wg-order-top select{height:24px!important;min-height:24px!important;padding:2px 5px!important;}
+.pi-root .wg-smart-order .wg-direct-line{gap:2px!important;}
+.pi-root .wg-smart-order .wg-direct-line label{gap:1px!important;}
+.pi-root .wg-smart-order .wg-fixed-lines.wg-single-line{height:auto!important;overflow:visible!important;}
+.pi-root .wg-smart-order .wg-variant-head button{min-height:24px!important;height:24px!important;}
+.pi-root .wg-smart-order .pi-panel-head{margin-bottom:4px!important;padding:4px 8px!important;}
+.pi-root .wg-smart-order .pi-modal-actions{position:static!important;padding:4px!important;}
+}
+
+/* Auto-height department cards: balanced multicolumn flow. */
+.pi-root .wg-smart-order .wg-department-grid {
+  display: block !important;
+  column-count: 4;
+  column-gap: 5px;
+  column-fill: balance;
+  height: auto !important;
+  min-height: 0 !important;
+}
+.pi-root .wg-smart-order .wg-department-grid > .wg-department-card {
+  display: inline-block !important;
+  vertical-align: top;
+  width: 100%;
+  box-sizing: border-box;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 0 5px !important;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+@media (max-width: 1100px) {
+  .pi-root .wg-smart-order .wg-department-grid { column-count: 2; }
+}
+@media (max-width: 550px) {
+  .pi-root .wg-smart-order .wg-department-grid { column-count: 1; }
+}
+
+/* Step 4: four compact method cards on desktop */
+@media(min-width:901px){.pi-root .wg-smart-order .wg-order-quantity .wg-variant-groups{grid-template-columns:repeat(4,minmax(0,1fr));}}
+
+/* Separate method and product-line tabs within the existing toolbar. */
+.pi-root .wg-smart-order .pi-catalog-head > h4 { flex: 0 0 auto; }
+.pi-root .wg-smart-order .wg-workflow-controls { flex: 1 1 auto; justify-content: flex-end !important; }
+.pi-root .wg-smart-order .wg-workflow-method-tabs { margin-inline: auto; flex: 0 0 auto; }
+.pi-root .wg-smart-order .wg-workflow-line-tabs { margin-left: 16px; flex: 0 1 auto; }
+.pi-root .wg-smart-order .wg-workflow-method-tabs:empty, .pi-root .wg-smart-order .wg-workflow-line-tabs:empty { display: none; }
+
+/* Department visual hierarchy: preserve existing compact dimensions. */
+.pi-root .wg-smart-order .wg-department-card > header {
+  background: #23476e !important;
+  color: #ffffff !important;
+}
+.pi-root .wg-smart-order .wg-department-card > header strong { color: #ffffff !important; font-weight: 600; }
+.pi-root .wg-smart-order .wg-department-card > header small { color: #dbeafe !important; font-weight: 500; }
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item { background: #ffffff !important; border-color: #e2e8f0 !important; box-shadow: inset 3px 0 #e2e8f0; }
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item:has(input:checked) { background: #eff6ff !important; border-color: #bfdbfe !important; box-shadow: inset 3px 0 #2563eb; }
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item:hover { background: #f1f5f9 !important; }
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item:has(input:checked):hover { background: #eff6ff !important; }
+.pi-root .wg-smart-order .wg-department-items .pi-catalog-item label { padding-left: 5px !important; }
+/* Compact product-line switcher */
+
+.pi-root .wg-smart-order .wg-variant-groups {
+  align-items: start !important;
+}
+
+.pi-root .wg-smart-order .wg-variant-group {
+  min-height: 0 !important;
+  height: auto !important;
+  align-content: start !important;
+}
+
+.pi-root .wg-smart-order .wg-compact-line-selector {
+  display: flex;
+  align-items: center;
+  margin: 2px 0;
+  min-width: 0;
+}
+
+.pi-root .wg-smart-order
+.wg-compact-line-selector select {
+  width: 100%;
+  height: 25px !important;
+  min-height: 25px !important;
+  padding: 2px 5px !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  color: #174caa !important;
+  background: #eaf2ff !important;
+  border: 1px solid #b8cdee;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.pi-root .wg-smart-order
+.wg-fixed-lines.wg-multiple-lines {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.pi-root .wg-smart-order .wg-order-top {
+  align-items: start !important;
+}
+
+.pi-root .wg-smart-order .wg-direct-line {
+  animation: wgLineSwitch 0.16s ease-out;
+}
+
+@keyframes wgLineSwitch {
+  from {
+    opacity: 0.65;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

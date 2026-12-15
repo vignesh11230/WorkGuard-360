@@ -41,8 +41,8 @@ function registerFields(body: any): Record<string, string | null> {
   }
   if (fields.print_method) {
     fields.print_method = fields.print_method.toUpperCase();
-    if (!["OP", "DP", "WL"].includes(fields.print_method))
-      throw new Error("Print method must be OP, DP or WL.");
+    if (!["OP", "MOP", "DP", "WL"].includes(fields.print_method))
+      throw new Error("Print method must be OP, MOP, DP or WL.");
   }
   if (body?.order_date !== undefined) {
     const date = body.order_date;
@@ -70,6 +70,7 @@ async function validRegisterOwner(client: PoolClient, owner: string | null | und
 }
 
 type Step = {
+  applicable_methods: string[];
   id: string;
   step_code: string;
   name: string;
@@ -322,7 +323,14 @@ async function canActOnTask(
 }
 
 
-const verificationTask = (t: any) => ["PLATE_VERIFICATION", "FIRST_PRINT_VERIFICATION"].includes(t.step_code);
+const verificationTask = (t: any) =>
+  [
+    "PLATE_VERIFICATION",
+    "MASTER_VERIFICATION",
+    "DIGITAL_SETUP_VERIFICATION",
+    "WL_SETUP_VERIFICATION",
+    "FIRST_PRINT_VERIFICATION"
+  ].includes(t.step_code);
 async function saveVerification(c: PoolClient, req: Request, task: any) {
   const v = req.body?.verification;
   if (!task.requires_approval || !task.approver_user_id || !Array.isArray(v?.checks) || v.checks.length !== 6 || !v.checks.every((x: unknown) => x === true) || !asText(req.body?.note,2000)) return false;
@@ -380,7 +388,7 @@ async function unlockAndFinish(
            ON p.id = d.prerequisite_task_id
           AND p.order_id = d.order_id AND p.design_id = d.design_id
          WHERE d.task_id = t.id AND d.order_id = t.order_id AND d.design_id = t.design_id
-           AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))
+           AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','MASTER_VERIFICATION','DIGITAL_SETUP_VERIFICATION','WL_SETUP_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))
        ) RETURNING t.*`,
     [orderId, designId]
   );
@@ -500,7 +508,18 @@ router.get("/template", requireRole("admin", "employee"), async (_req, res) => {
 // Template edits are serialized with order creation. Archived steps remain
 // in the dependency graph so omitted steps can still be traversed.
 router.get("/approvers", requireRole("admin"), async (_req,res)=>{try{const r=await pool.query(`SELECT u.id,u.role,CASE WHEN u.role='admin' THEN u.username ELSE concat_ws(' ',e.first_name,e.last_name) END AS name FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active')) ORDER BY name`);return res.json({approvers:r.rows});}catch(e){return errorResponse(res,e);}});
+// Conversion-critical operations must remain available to legacy order creation.
+const protectedTemplateStep = (step: {step_code:string; name:string; is_required:boolean}) =>
+  step.is_required || ["MASTER_BLOCK","PLATE_VERIFICATION","FIRST_PRINT_VERIFICATION","PRINT_FOLLOWUP","PRICING_FINAL","PURCHASE_DETAILS","PURCHASE","BOARD_TO_PRINT"].includes(step.step_code) || step.name.trim().toLowerCase()==="plate";
+
+const operationMethods = ["OP", "MOP", "DP", "WL"];
+function validOperationMethods(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && value.every(v => typeof v === "string" && operationMethods.includes(v)) && new Set(value).size === value.length;
+}
+
 router.post("/template/steps", requireRole("admin"), async (req, res) => {
+  const methods = req.body?.applicable_methods ?? operationMethods;
+  if (!validOperationMethods(methods)) return fail(res,400,"Select valid production methods.");
   const name = asText(req.body?.name, 200);
   const department = req.body?.department_id;
   const parents = req.body?.prerequisite_ids ?? [];
@@ -517,10 +536,46 @@ router.post("/template/steps", requireRole("admin"), async (req, res) => {
     if (!d.rowCount || valid.rowCount !== unique.length) { await client.query("ROLLBACK"); return fail(res,400,"Invalid department or prerequisite."); }
     const approver = req.body?.requires_approval===true ? req.body?.approver_user_id : null;
     if(req.body?.requires_approval===true){if(typeof approver!=="string"||!uuid.test(approver)){await client.query("ROLLBACK");return fail(res,400,"Select an approver.");}const u=await client.query(`SELECT u.id FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.id=$1 AND u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active'))`,[approver]);if(!u.rowCount){await client.query("ROLLBACK");return fail(res,400,"Approver is inactive.");}}
-    const step = await client.query(`INSERT INTO public.workflow_template_steps (template_id,step_code,name,department_id,is_required,requires_approval,approver_user_id,display_order) VALUES ($1,$2,$3,$4,false,$5,$6,(SELECT COALESCE(MAX(display_order),0)+1 FROM public.workflow_template_steps WHERE template_id=$1)) RETURNING *`, [id,`CUSTOM_${randomUUID()}`,name,department,req.body?.requires_approval===true,approver]);
+    const step = await client.query(`INSERT INTO public.workflow_template_steps (template_id,step_code,name,department_id,is_required,requires_approval,approver_user_id,applicable_methods,display_order) VALUES ($1,$2,$3,$4,false,$5,$6,$7,(SELECT COALESCE(MAX(display_order),0)+1 FROM public.workflow_template_steps WHERE template_id=$1)) RETURNING *`, [id,`CUSTOM_${randomUUID()}`,name,department,req.body?.requires_approval===true,approver,methods]);
     for (const parent of unique) await client.query(`INSERT INTO public.workflow_step_dependencies (template_id,step_id,prerequisite_step_id) VALUES ($1,$2,$3)`,[id,step.rows[0].id,parent]);
     await client.query("COMMIT"); return res.status(201).json({success:true,step:step.rows[0]});
   } catch(error) { await client.query("ROLLBACK"); return errorResponse(res,error); } finally { client.release(); }
+});
+router.patch("/template/steps/:id", requireRole("admin"), async (req,res) => {
+  const id=String(req.params.id), body=req.body ?? {};
+  const name=asText(body.name,200), department=body.department_id, parents=body.prerequisite_ids;
+  if(!uuid.test(id)||!name||typeof body.name!=="string"||body.name.trim().length>200||typeof department!=="string"||!uuid.test(department)||!Array.isArray(parents)||parents.some((p:unknown)=>typeof p!=="string"||!uuid.test(p))||typeof body.requires_approval!=="boolean") return fail(res,400,"Invalid operation details.");
+  const unique=[...new Set<string>(parents)];
+  if(unique.includes(id)) return fail(res,400,"An operation cannot depend on itself.");
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const t=await client.query(`SELECT id FROM public.workflow_templates WHERE code='COMPANY_PRODUCTION' ORDER BY version DESC LIMIT 1 FOR UPDATE`);
+    const templateId=t.rows[0]?.id;
+    const found=await client.query(`SELECT * FROM public.workflow_template_steps WHERE id=$1 AND template_id=$2 AND NOT is_archived`,[id,templateId??null]);
+    const reject=async(code:number,message:string)=>{await client.query("ROLLBACK");return fail(res,code,message);};
+    if(!found.rowCount) return await reject(404,"Operation not found.");
+    const methods = body.applicable_methods ?? found.rows[0].applicable_methods;
+    if(!validOperationMethods(methods)) return await reject(400,"Select valid production methods.");
+    if(protectedTemplateStep(found.rows[0])) return await reject(409,"This operation is protected by the existing production workflow.");
+    if(name.toLowerCase()==="plate") return await reject(400,"Plate is reserved for the existing offset workflow.");
+    const d=await client.query(`SELECT id FROM public.workflow_departments WHERE id=$1 AND is_active`,[department]);
+    const valid=await client.query(`SELECT id FROM public.workflow_template_steps WHERE template_id=$1 AND NOT is_archived AND id=ANY($2::uuid[])`,[templateId,unique]);
+    if(!d.rowCount||valid.rowCount!==unique.length) return await reject(400,"Invalid department or prerequisite.");
+    const approver=body.requires_approval?body.approver_user_id:null;
+    if(body.requires_approval){
+      if(typeof approver!=="string"||!uuid.test(approver)) return await reject(400,"Select an approver.");
+      const u=await client.query(`SELECT u.id FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.id=$1 AND u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active'))`,[approver]);
+      if(!u.rowCount) return await reject(400,"Approver is inactive.");
+    }
+    // Preserve archived prerequisite links: legacy order creation traverses them.
+    await client.query(`DELETE FROM public.workflow_step_dependencies d USING public.workflow_template_steps p WHERE d.template_id=$1 AND d.step_id=$2 AND p.id=d.prerequisite_step_id AND NOT p.is_archived`,[templateId,id]);
+    for(const parent of unique) await client.query(`INSERT INTO public.workflow_step_dependencies (template_id,step_id,prerequisite_step_id) VALUES ($1,$2,$3)`,[templateId,id,parent]);
+    const cycle=await client.query(`WITH RECURSIVE reach(node) AS (SELECT prerequisite_step_id FROM public.workflow_step_dependencies WHERE template_id=$1 AND step_id=$2 UNION SELECT d.prerequisite_step_id FROM public.workflow_step_dependencies d JOIN reach r ON d.step_id=r.node WHERE d.template_id=$1) SELECT 1 FROM reach WHERE node=$2 LIMIT 1`,[templateId,id]);
+    if(cycle.rowCount) return await reject(409,"These prerequisites create a circular dependency.");
+    const updated=await client.query(`UPDATE public.workflow_template_steps SET name=$3,department_id=$4,requires_approval=$5,approver_user_id=$6,applicable_methods=$7 WHERE id=$1 AND template_id=$2 RETURNING *`,[id,templateId,name,department,body.requires_approval,approver,methods]);
+    await client.query("COMMIT"); return res.json({success:true,step:updated.rows[0]});
+  } catch(error){await client.query("ROLLBACK");return errorResponse(res,error);} finally{client.release();}
 });
 router.delete("/template/steps/:id", requireRole("admin"), async (req,res) => {
   const id=String(req.params.id);
@@ -529,6 +584,10 @@ router.delete("/template/steps/:id", requireRole("admin"), async (req,res) => {
   try {
     await client.query("BEGIN");
     const t=await client.query(`SELECT id FROM public.workflow_templates WHERE code='COMPANY_PRODUCTION' ORDER BY version DESC LIMIT 1 FOR UPDATE`);
+    const existing=await client.query(`SELECT * FROM public.workflow_template_steps WHERE id=$1 AND template_id=$2 AND NOT is_archived`,[id,t.rows[0]?.id??null]);
+    if(existing.rowCount && protectedTemplateStep(existing.rows[0])) {await client.query("ROLLBACK");return fail(res,409,"This operation is protected by the existing production workflow.");}
+    const children=await client.query(`SELECT 1 FROM public.workflow_step_dependencies d JOIN public.workflow_template_steps s ON s.id=d.step_id WHERE d.template_id=$1 AND d.prerequisite_step_id=$2 AND NOT s.is_archived LIMIT 1`,[t.rows[0]?.id??null,id]);
+    if(children.rowCount){await client.query("ROLLBACK");return fail(res,409,"Remove this operation from dependent operations before archiving.");}
     const result=await client.query(`UPDATE public.workflow_template_steps SET is_archived=true WHERE id=$1 AND template_id=$2 AND NOT is_archived`,[id,t.rows[0]?.id ?? null]);
     if (!result.rowCount) { await client.query("ROLLBACK"); return fail(res,404,"Operation not found."); }
     await client.query("COMMIT"); return res.json({success:true});
@@ -726,16 +785,16 @@ router.post(
       const method = asText(item?.print_method ?? req.body?.print_method, 10).toUpperCase() || null;
       const date = item?.delivery_date ?? deliveryDate;
       const designUnit = asText(item?.unit, 40) || unit;
-      if (!name || (qty !== null && (!Number.isFinite(qty) || qty <= 0)) || !Array.isArray(codes) || !codes.length || codes.length > 100 || codes.some((c: unknown) => typeof c !== "string") || (method && !["OP", "DP", "WL"].includes(method)) || designUnit !== unit || (date !== null && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date))) return fail(res, 400, "Invalid design details, operations, date or unit.");
+      if (!name || (qty !== null && (!Number.isFinite(qty) || qty <= 0)) || !Array.isArray(codes) || !codes.length || codes.length > 100 || codes.some((c: unknown) => typeof c !== "string") || (method && !["OP", "MOP", "DP", "WL"].includes(method)) || designUnit !== unit || (date !== null && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date))) return fail(res, 400, "Invalid design details, operations, date or unit.");
       designs.push({ name, description: asText(item?.description, 2000) || null, quantity: qty, unit: designUnit, printMethod: method, deliveryDate: date, selected: codes });
     }
     product = product || designs[0].name;
     // Order quantity is independent of optional design and print allocations.
     const rawAllocations = req.body?.print_allocations ?? {};
-    if (typeof rawAllocations !== "object" || Array.isArray(rawAllocations) || Object.keys(rawAllocations).some(k => !["OP", "DP", "WL"].includes(k)))
+    if (typeof rawAllocations !== "object" || Array.isArray(rawAllocations) || Object.keys(rawAllocations).some(k => !["OP", "MOP", "DP", "WL"].includes(k)))
       return fail(res, 400, "Invalid print allocations.");
     const printAllocations: Record<string, number | null> = {};
-    for (const key of ["OP", "DP", "WL"]) {
+    for (const key of ["OP", "MOP", "DP", "WL"]) {
       const raw = rawAllocations[key];
       const value = raw == null || raw === "" ? null : (typeof raw === "number" || typeof raw === "string" ? Number(raw) : NaN);
       if (value !== null && (!Number.isFinite(value) || value < 0)) return fail(res, 400, "Invalid print allocation quantity.");
@@ -908,14 +967,25 @@ router.post(
         else { for (const step of plateSteps) requested.delete(step.step_code); requested.delete("PLATE_VERIFICATION"); }
       }
       if (master) {
-        const requiredCodes = ["FIRST_PRINT_VERIFICATION", "PRINT_FOLLOWUP", ...(master.print_method === "OP" ? ["PLATE_VERIFICATION"] : [])];
+        const masterRequiredByMethod: Record<string, string[]> = {
+          OP: [plateCode, "PLATE_VERIFICATION", "FIRST_PRINT_VERIFICATION", "PRINT_FOLLOWUP"],
+          MOP: ["MASTER_SETUP", "MASTER_VERIFICATION", "FIRST_PRINT_VERIFICATION", "MINI_OFFSET_PRINTING"],
+          DP: ["DIGITAL_SETUP", "DIGITAL_SETUP_VERIFICATION", "FIRST_PRINT_VERIFICATION", "CUSTOM_8a6eb5b9-0acd-4a1b-99a3-a298a9648f01"],
+          WL: ["WL_SETUP", "WL_SETUP_VERIFICATION", "FIRST_PRINT_VERIFICATION", "LABEL_PRINTING"]
+        };
+        const requiredCodes = masterRequiredByMethod[master.print_method];
+        if (!requiredCodes) {
+          await client.query("ROLLBACK");
+          return fail(res, 400, "Unsupported printing method.");
+        }
+        const verificationCodes = new Set(["PLATE_VERIFICATION", "MASTER_VERIFICATION", "DIGITAL_SETUP_VERIFICATION", "WL_SETUP_VERIFICATION", "FIRST_PRINT_VERIFICATION"]);
         for (const code of requiredCodes) {
           const step = steps.find(x => x.step_code === code && !x.is_archived);
-          if (!step || (code !== "PRINT_FOLLOWUP" && (!step.requires_approval || !step.approver_user_id))) {
+          if (!step || (verificationCodes.has(code) && (!step.requires_approval || !step.approver_user_id))) {
             await client.query("ROLLBACK");
             return fail(res, 409, `Configure active production operation ${code} with an approver where required before conversion.`);
           }
-          if (code !== "PRINT_FOLLOWUP" && !(await client.query(`SELECT 1 FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.id=$1 AND u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active'))`, [step.approver_user_id])).rowCount) {
+          if (verificationCodes.has(code) && !(await client.query(`SELECT 1 FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.id=$1 AND u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active'))`, [step.approver_user_id])).rowCount) {
             await client.query("ROLLBACK"); return fail(res,409,`Inactive approver for ${code}.`);
           }
           requested.add(code);
@@ -936,7 +1006,55 @@ router.post(
           "Unknown operation selected."
         );
       }
+      if (!master) {
+  const requiredByMethod: Record<string, string[]> = {
+    OP: [
+      "CUSTOM_0ee938b4-079f-4177-b089-ef5a18561d4f",
+      "PLATE_VERIFICATION",
+      "FIRST_PRINT_VERIFICATION",
+      "PRINT_FOLLOWUP"
+    ],
+    MOP: [
+      "MASTER_SETUP",
+      "MASTER_VERIFICATION",
+      "FIRST_PRINT_VERIFICATION",
+      "MINI_OFFSET_PRINTING"
+    ],
+    DP: [
+      "DIGITAL_SETUP",
+      "DIGITAL_SETUP_VERIFICATION",
+      "FIRST_PRINT_VERIFICATION",
+      "CUSTOM_8a6eb5b9-0acd-4a1b-99a3-a298a9648f01"
+    ],
+    WL: [
+      "WL_SETUP",
+      "WL_SETUP_VERIFICATION",
+      "FIRST_PRINT_VERIFICATION",
+      "LABEL_PRINTING"
+    ]
+  };
 
+  const required =
+    requiredByMethod[design.printMethod || ""] || [];
+
+  const missing = required.filter(code =>
+    !requested.has(code) ||
+    !steps.some(step =>
+      step.step_code === code &&
+      !step.is_archived
+    )
+  );
+
+  if (missing.length) {
+    await client.query("ROLLBACK");
+
+    return fail(
+      res,
+      400,
+      `${design.name}: Missing mandatory operations: ${missing.join(", ")}`
+    );
+  }
+}
       const included = steps.filter(
         (step) => requested.has(step.step_code)
       );
@@ -959,6 +1077,19 @@ router.post(
       );
 
       const edges = edgeResult.rows as Edge[];
+
+      // Step 5C.1: enforce method applicability for direct production.
+      if (!master && design.printMethod) {
+        const method = design.printMethod;
+        const incompatible = included.find(step =>
+          !Array.isArray(step.applicable_methods) ||
+          !step.applicable_methods.includes(method)
+        );
+        if (incompatible) {
+          await client.query("ROLLBACK");
+          return fail(res, 400, `${incompatible.name} is not applicable to ${method} for ${design.name}.`);
+        }
+      }
 
       const includedIds = new Set(
         included.map((step) => step.id)
@@ -1020,6 +1151,30 @@ router.post(
         );
       }
 
+      // Direct bulk orders must include active prerequisites. Approved-master
+      // conversion retains its existing inherited/optional-step rules.
+      if (!master) {
+        for (const step of included) {
+          const visited = new Set<string>();
+          const missing = (id: string): Step | undefined => {
+            if (visited.has(id)) return undefined;
+            visited.add(id);
+            for (const parentId of parents.get(id) ?? []) {
+              const parent = byId.get(parentId)!;
+              if (!parent.is_archived && !includedIds.has(parentId)) return parent;
+              const nested = missing(parentId);
+              if (nested) return nested;
+            }
+            return undefined;
+          };
+          const prerequisite = missing(step.id);
+          if (prerequisite) {
+            await client.query("ROLLBACK");
+            return fail(res, 400, `${step.name} requires ${prerequisite.name}. Refresh the workflow and select its prerequisites.`);
+          }
+        }
+      }
+
       // Build effective dependencies.
       //
       // When a step is skipped, traverse backwards until
@@ -1060,26 +1215,54 @@ router.post(
       }
 
       if (master) {
-        const first = included.find(x => x.step_code === "FIRST_PRINT_VERIFICATION")!;
-        const printing = included.find(x => x.step_code === "PRINT_FOLLOWUP")!;
-        effective.add(`${printing.id}:${first.id}`);
-        const findStep = (code: string) => included.find(x => x.step_code === code)!;
-        const depend = (child: string, parent: string) => effective.add(`${findStep(child).id}:${findStep(parent).id}`);
-        if (included.some(x => x.step_code === "PRICING_INITIAL")) depend("PRICING_FINAL", "PRICING_INITIAL");
+        const findStep = (code: string) => included.find(x => x.step_code === code);
+        const depend = (child: string, parent: string) => {
+          const childStep = findStep(child);
+          const parentStep = findStep(parent);
+          if (childStep && parentStep) effective.add(`${childStep.id}:${parentStep.id}`);
+        };
+        const methodOperations: Record<string, { setup: string; verification: string; printing: string }> = {
+          OP: { setup: plateCode, verification: "PLATE_VERIFICATION", printing: "PRINT_FOLLOWUP" },
+          MOP: { setup: "MASTER_SETUP", verification: "MASTER_VERIFICATION", printing: "MINI_OFFSET_PRINTING" },
+          DP: { setup: "DIGITAL_SETUP", verification: "DIGITAL_SETUP_VERIFICATION", printing: "CUSTOM_8a6eb5b9-0acd-4a1b-99a3-a298a9648f01" },
+          WL: { setup: "WL_SETUP", verification: "WL_SETUP_VERIFICATION", printing: "LABEL_PRINTING" }
+        };
+        const method = methodOperations[master.print_method];
+        if (!method) {
+          await client.query("ROLLBACK");
+          return fail(res, 400, "Unsupported printing method.");
+        }
+        depend("PRICING_FINAL", "PRICING_INITIAL");
         depend("PURCHASE_DETAILS", "PRICING_FINAL");
         depend("PURCHASE", "PURCHASE_DETAILS");
+        depend(method.setup, "PURCHASE_DETAILS");
+        depend(method.verification, method.setup);
         depend("FIRST_PRINT_VERIFICATION", "PURCHASE");
-        if (included.some(x => x.step_code === "BOARD_TO_PRINT")) {
+        depend("FIRST_PRINT_VERIFICATION", method.verification);
+        if (findStep("BOARD_TO_PRINT")) {
           depend("BOARD_TO_PRINT", "PURCHASE");
           depend("FIRST_PRINT_VERIFICATION", "BOARD_TO_PRINT");
         }
-        if (included.some(x => x.step_code === "COLOR_APPROVAL")) depend("COLOR_APPROVAL", "PRINT_FOLLOWUP");
-        if (master.print_method === "OP") {
-          const plate = included.find(x => x.step_code === "PLATE_VERIFICATION")!;
-          effective.add(`${first.id}:${plate.id}`);
-          depend(plateCode, "PURCHASE");
-          depend("PLATE_VERIFICATION", plateCode);
-          depend("BOARD_TO_PRINT", "PLATE_VERIFICATION");
+        depend(method.printing, "FIRST_PRINT_VERIFICATION");
+        if (findStep("COLOR_APPROVAL")) {
+          depend("COLOR_APPROVAL", "FIRST_PRINT_VERIFICATION");
+          depend(method.printing, "COLOR_APPROVAL");
+        }
+      }
+
+      // Conditional prerequisites apply to all order sources.
+      // They never auto-select an operation and never modify existing orders.
+      {
+        const conditional = await client.query(
+          `SELECT step_id, prerequisite_step_id
+           FROM public.workflow_conditional_dependencies
+           WHERE template_id = $1`,
+          [template.id]
+        );
+        for (const edge of conditional.rows as Edge[]) {
+          if (includedIds.has(edge.step_id) && includedIds.has(edge.prerequisite_step_id)) {
+            effective.add(`${edge.step_id}:${edge.prerequisite_step_id}`);
+          }
         }
       }
 
@@ -1499,7 +1682,7 @@ router.patch(
          JOIN public.production_order_tasks p
            ON p.id = d.prerequisite_task_id
          WHERE d.task_id = $1
-           AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))
+           AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','MASTER_VERIFICATION','DIGITAL_SETUP_VERIFICATION','WL_SETUP_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))
          LIMIT 1`,
         [task.id]
       );
@@ -1579,7 +1762,7 @@ router.patch("/orders/:id/tasks/batch", async (req, res) => {
     for (const task of tasks) {
       if (!(await canActOnTask(client,req,task)) || (action === "complete" && req.user!.role !== "admin" && task.assignment_mode !== "department" && task.assigned_employee_id !== req.user!.employeeId)) return await reject(403,"A selected task is not authorized.");
       if (action === "start" ? task.status !== "ready" : !["in_progress","needs_correction"].includes(task.status)) return await reject(409,"A selected task is no longer eligible.");
-      const blocked = await client.query(`SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id=d.prerequisite_task_id WHERE d.task_id=$1 AND (p.status NOT IN ('completed','skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed')) LIMIT 1`,[task.id]);
+      const blocked = await client.query(`SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id=d.prerequisite_task_id WHERE d.task_id=$1 AND (p.status NOT IN ('completed','skipped') OR (p.step_code IN ('PLATE_VERIFICATION','MASTER_VERIFICATION','DIGITAL_SETUP_VERIFICATION','WL_SETUP_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed')) LIMIT 1`,[task.id]);
       if (blocked.rowCount) return await reject(409,"A selected task has unfinished prerequisites.");
     }
     if(action === "complete" && tasks.some(verificationTask)) return await reject(400,"Verification must be submitted individually with evidence.");
@@ -1648,7 +1831,7 @@ router.patch(
         );
       }
 
-      if ((await client.query(`SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id=d.prerequisite_task_id WHERE d.task_id=$1 AND (p.status NOT IN ('completed','skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed')) LIMIT 1`,[task.id])).rowCount) {
+      if ((await client.query(`SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id=d.prerequisite_task_id WHERE d.task_id=$1 AND (p.status NOT IN ('completed','skipped') OR (p.step_code IN ('PLATE_VERIFICATION','MASTER_VERIFICATION','DIGITAL_SETUP_VERIFICATION','WL_SETUP_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed')) LIMIT 1`,[task.id])).rowCount) {
         await client.query("ROLLBACK"); return fail(res,409,"Previous operations are not completed.");
       }
       if (verificationTask(task) && !(await saveVerification(client,req,task))) { await client.query("ROLLBACK"); return fail(res,400,"Complete all six checks, add remarks and attach valid evidence (maximum 400 KB)."); }
@@ -2190,7 +2373,7 @@ async function recoverReadyNotifications() {
         const order = await client.query(`SELECT id FROM public.production_orders WHERE id = $1 AND status = 'active' FOR UPDATE`, [candidate.id]);
         let inserted = 0;
         if (order.rowCount) {
-          const tasks = await client.query(`SELECT t.* FROM public.production_order_tasks t WHERE t.order_id = $1 AND t.status = 'ready' AND NOT EXISTS (SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id = d.prerequisite_task_id WHERE d.task_id = t.id AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))) ORDER BY t.id FOR UPDATE OF t`, [candidate.id]);
+          const tasks = await client.query(`SELECT t.* FROM public.production_order_tasks t WHERE t.order_id = $1 AND t.status = 'ready' AND NOT EXISTS (SELECT 1 FROM public.production_task_dependencies d JOIN public.production_order_tasks p ON p.id = d.prerequisite_task_id WHERE d.task_id = t.id AND (p.status NOT IN ('completed', 'skipped') OR (p.step_code IN ('PLATE_VERIFICATION','MASTER_VERIFICATION','DIGITAL_SETUP_VERIFICATION','WL_SETUP_VERIFICATION','FIRST_PRINT_VERIFICATION') AND p.status <> 'completed'))) ORDER BY t.id FOR UPDATE OF t`, [candidate.id]);
           for (const task of tasks.rows) {
             inserted += await notifyReady(client, task, `${task.id}:ready`);
           }
