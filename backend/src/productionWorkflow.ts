@@ -471,7 +471,7 @@ router.get("/template", requireRole("admin", "employee"), async (_req, res) => {
 
     const template = templateResult.rows[0];
 
-    const [steps, dependencies] = await Promise.all([
+    const [steps, dependencies, conditionalDependencies] = await Promise.all([
       pool.query(
         `SELECT
            s.*,
@@ -492,13 +492,17 @@ router.get("/template", requireRole("admin", "employee"), async (_req, res) => {
          WHERE template_id = $1`,
         [template.id]
       ),
+      pool.query(`SELECT step_id, prerequisite_step_id FROM public.workflow_conditional_dependencies WHERE template_id=$1`, [template.id]),
     ]);
 
     return res.json({
       success: true,
       template,
       steps: steps.rows,
+      required_by_method: Object.fromEntries(operationMethods.map(method => [method, effectiveRequiredCodes(steps.rows, method)])),
+      inherited_master_codes: inheritedMasterCodes,
       dependencies: dependencies.rows,
+      conditional_dependencies: conditionalDependencies.rows,
     });
   } catch (error) {
     return errorResponse(res, error);
@@ -509,20 +513,86 @@ router.get("/template", requireRole("admin", "employee"), async (_req, res) => {
 // in the dependency graph so omitted steps can still be traversed.
 router.get("/approvers", requireRole("admin"), async (_req,res)=>{try{const r=await pool.query(`SELECT u.id,u.role,CASE WHEN u.role='admin' THEN u.username ELSE concat_ws(' ',e.first_name,e.last_name) END AS name FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active')) ORDER BY name`);return res.json({approvers:r.rows});}catch(e){return errorResponse(res,e);}});
 // Conversion-critical operations must remain available to legacy order creation.
-const protectedTemplateStep = (step: {step_code:string; name:string; is_required:boolean}) =>
-  step.is_required || ["MASTER_BLOCK","PLATE_VERIFICATION","FIRST_PRINT_VERIFICATION","PRINT_FOLLOWUP","PRICING_FINAL","PURCHASE_DETAILS","PURCHASE","BOARD_TO_PRINT"].includes(step.step_code) || step.name.trim().toLowerCase()==="plate";
+const systemCriticalOperationCodes = new Set(["MASTER_BLOCK", "PLATE_VERIFICATION", "FIRST_PRINT_VERIFICATION", "PRINT_FOLLOWUP", "PRICING_FINAL", "PURCHASE_DETAILS", "PURCHASE", "BOARD_TO_PRINT", "MASTER_SETUP", "MASTER_VERIFICATION", "MINI_OFFSET_PRINTING", "DIGITAL_SETUP", "DIGITAL_SETUP_VERIFICATION", "CUSTOM_8a6eb5b9-0acd-4a1b-99a3-a298a9648f01", "WL_SETUP", "WL_SETUP_VERIFICATION", "LABEL_PRINTING", "CUSTOM_0ee938b4-079f-4177-b089-ef5a18561d4f"]);
+const protectedTemplateEdit = (step: {step_code:string; name:string}) => systemCriticalOperationCodes.has(step.step_code) || step.name.trim().toLowerCase()==="plate";
+const protectedTemplateStep = (step: {step_code:string; name:string; is_required:boolean}) => step.is_required || protectedTemplateEdit(step);
 
+const requiredByMethod: Record<string, string[]> = {
+    OP: [
+      "CUSTOM_0ee938b4-079f-4177-b089-ef5a18561d4f",
+      "PLATE_VERIFICATION",
+      "FIRST_PRINT_VERIFICATION",
+      "PRINT_FOLLOWUP"
+    ],
+    MOP: [
+      "MASTER_SETUP",
+      "MASTER_VERIFICATION",
+      "FIRST_PRINT_VERIFICATION",
+      "MINI_OFFSET_PRINTING"
+    ],
+    DP: [
+      "DIGITAL_SETUP",
+      "DIGITAL_SETUP_VERIFICATION",
+      "FIRST_PRINT_VERIFICATION",
+      "CUSTOM_8a6eb5b9-0acd-4a1b-99a3-a298a9648f01"
+    ],
+    WL: [
+      "WL_SETUP",
+      "WL_SETUP_VERIFICATION",
+      "FIRST_PRINT_VERIFICATION",
+      "LABEL_PRINTING"
+    ]
+  };
+
+const inheritedMasterCodes = ["ARTWORK", "DIGITAL", "SAMPLE", "SAMPLE_DELIVERY", "SAMPLE_APPROVAL", "CUSTOMER_PO"];
 const operationMethods = ["OP", "MOP", "DP", "WL"];
+// Ordinary mandatory operations are configured in the database. The legacy
+// method safety floor remains until conversion rules can safely be migrated.
+function effectiveRequiredCodes(steps: Pick<Step, "step_code" | "is_required" | "is_archived" | "applicable_methods">[], method: string): string[] {
+  return [...new Set([...(requiredByMethod[method] || []), ...steps.filter(step => !step.is_archived && step.is_required && step.applicable_methods?.includes(method)).map(step => step.step_code)])];
+}
 function validOperationMethods(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.every(v => typeof v === "string" && operationMethods.includes(v)) && new Set(value).size === value.length;
 }
 
+function validConditionalParents(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(v => typeof v === "string" && uuid.test(v));
+}
+
+// Validate active edges touching the changed operation, leaving unrelated legacy
+// configuration untouched. Called inside the template mutation transaction.
+async function operationMethodIssue(client: PoolClient, templateId: string, stepId: string): Promise<string | null> {
+  const result = await client.query(`
+    WITH edges AS (
+      SELECT step_id, prerequisite_step_id, false AS conditional FROM public.workflow_step_dependencies WHERE template_id=$1
+      UNION ALL
+      SELECT step_id, prerequisite_step_id, true AS conditional FROM public.workflow_conditional_dependencies WHERE template_id=$1
+    )
+    SELECT c.name AS child_name, p.name AS parent_name, c.applicable_methods AS child_methods,
+           p.applicable_methods AS parent_methods, e.conditional
+    FROM edges e
+    JOIN public.workflow_template_steps c ON c.id=e.step_id AND c.template_id=$1
+    JOIN public.workflow_template_steps p ON p.id=e.prerequisite_step_id AND p.template_id=$1
+    WHERE NOT c.is_archived AND NOT p.is_archived AND (c.id=$2 OR p.id=$2)`, [templateId, stepId]);
+  for (const edge of result.rows) {
+    const child = edge.child_methods, parent = edge.parent_methods;
+    if (!validOperationMethods(child) || !validOperationMethods(parent)) return `Invalid production methods: ${edge.child_name} / ${edge.parent_name}.`;
+    const compatible = edge.conditional ? child.some(m => parent.includes(m)) : child.every(m => parent.includes(m));
+    if (!compatible) return `${edge.child_name}: ${edge.parent_name} has incompatible production methods for ${edge.conditional ? "If selected" : "Always"}.`;
+  }
+  return null;
+}
+
 router.post("/template/steps", requireRole("admin"), async (req, res) => {
+  const isRequired = req.body?.is_required ?? false;
+  if (typeof isRequired !== "boolean") return fail(res,400,"Invalid mandatory operation setting.");
   const methods = req.body?.applicable_methods ?? operationMethods;
   if (!validOperationMethods(methods)) return fail(res,400,"Select valid production methods.");
   const name = asText(req.body?.name, 200);
   const department = req.body?.department_id;
   const parents = req.body?.prerequisite_ids ?? [];
+  const conditional = req.body?.conditional_prerequisite_ids ?? [];
+  if (!validConditionalParents(conditional)) return fail(res,400,"Invalid conditional prerequisites.");
   if (!name || typeof department !== "string" || !uuid.test(department) || !Array.isArray(parents) || parents.some((id: unknown) => typeof id !== "string" || !uuid.test(id))) return fail(res, 400, "Invalid operation details.");
   const client = await pool.connect();
   try {
@@ -532,20 +602,31 @@ router.post("/template/steps", requireRole("admin"), async (req, res) => {
     const id = t.rows[0].id;
     const d = await client.query(`SELECT id FROM public.workflow_departments WHERE id=$1 AND is_active`, [department]);
     const unique = [...new Set<string>(parents)];
-    const valid = await client.query(`SELECT id FROM public.workflow_template_steps WHERE template_id=$1 AND NOT is_archived AND id=ANY($2::uuid[])`, [id,unique]);
-    if (!d.rowCount || valid.rowCount !== unique.length) { await client.query("ROLLBACK"); return fail(res,400,"Invalid department or prerequisite."); }
+    const optional = [...new Set<string>(conditional)];
+    if(optional.some(p=>unique.includes(p))) { await client.query("ROLLBACK"); return fail(res,400,"Choose only one dependency type per operation."); }
+    const allParents = [...unique,...optional];
+    const valid = await client.query(`SELECT id FROM public.workflow_template_steps WHERE template_id=$1 AND NOT is_archived AND id=ANY($2::uuid[])`, [id,allParents]);
+    if (!d.rowCount || valid.rowCount !== allParents.length) { await client.query("ROLLBACK"); return fail(res,400,"Invalid department or prerequisite."); }
     const approver = req.body?.requires_approval===true ? req.body?.approver_user_id : null;
     if(req.body?.requires_approval===true){if(typeof approver!=="string"||!uuid.test(approver)){await client.query("ROLLBACK");return fail(res,400,"Select an approver.");}const u=await client.query(`SELECT u.id FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.id=$1 AND u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active'))`,[approver]);if(!u.rowCount){await client.query("ROLLBACK");return fail(res,400,"Approver is inactive.");}}
-    const step = await client.query(`INSERT INTO public.workflow_template_steps (template_id,step_code,name,department_id,is_required,requires_approval,approver_user_id,applicable_methods,display_order) VALUES ($1,$2,$3,$4,false,$5,$6,$7,(SELECT COALESCE(MAX(display_order),0)+1 FROM public.workflow_template_steps WHERE template_id=$1)) RETURNING *`, [id,`CUSTOM_${randomUUID()}`,name,department,req.body?.requires_approval===true,approver,methods]);
+    const step = await client.query(`INSERT INTO public.workflow_template_steps (template_id,step_code,name,department_id,is_required,requires_approval,approver_user_id,applicable_methods,display_order) VALUES ($1,$2,$3,$4,$8,$5,$6,$7,(SELECT COALESCE(MAX(display_order),0)+1 FROM public.workflow_template_steps WHERE template_id=$1)) RETURNING *`, [id,`CUSTOM_${randomUUID()}`,name,department,req.body?.requires_approval===true,approver,methods,isRequired]);
     for (const parent of unique) await client.query(`INSERT INTO public.workflow_step_dependencies (template_id,step_id,prerequisite_step_id) VALUES ($1,$2,$3)`,[id,step.rows[0].id,parent]);
+    for(const parent of optional) await client.query(`INSERT INTO public.workflow_conditional_dependencies (template_id,step_id,prerequisite_step_id) VALUES ($1,$2,$3)`,[id,step.rows[0].id,parent]);
+    const methodIssue = await operationMethodIssue(client,id,step.rows[0].id);
+    if(methodIssue){await client.query("ROLLBACK");return fail(res,409,methodIssue);}
     await client.query("COMMIT"); return res.status(201).json({success:true,step:step.rows[0]});
   } catch(error) { await client.query("ROLLBACK"); return errorResponse(res,error); } finally { client.release(); }
 });
 router.patch("/template/steps/:id", requireRole("admin"), async (req,res) => {
   const id=String(req.params.id), body=req.body ?? {};
+  if(body.is_required !== undefined && typeof body.is_required !== "boolean") return fail(res,400,"Invalid mandatory operation setting.");
   const name=asText(body.name,200), department=body.department_id, parents=body.prerequisite_ids;
   if(!uuid.test(id)||!name||typeof body.name!=="string"||body.name.trim().length>200||typeof department!=="string"||!uuid.test(department)||!Array.isArray(parents)||parents.some((p:unknown)=>typeof p!=="string"||!uuid.test(p))||typeof body.requires_approval!=="boolean") return fail(res,400,"Invalid operation details.");
   const unique=[...new Set<string>(parents)];
+  const conditional=body.conditional_prerequisite_ids;
+  if(conditional!==undefined && !validConditionalParents(conditional)) return fail(res,400,"Invalid conditional prerequisites.");
+  const optional=conditional===undefined?undefined:[...new Set<string>(conditional)];
+  if(optional?.some(p=>p===id||unique.includes(p))) return fail(res,400,"Invalid or duplicate dependency type.");
   if(unique.includes(id)) return fail(res,400,"An operation cannot depend on itself.");
   const client=await pool.connect();
   try {
@@ -557,11 +638,11 @@ router.patch("/template/steps/:id", requireRole("admin"), async (req,res) => {
     if(!found.rowCount) return await reject(404,"Operation not found.");
     const methods = body.applicable_methods ?? found.rows[0].applicable_methods;
     if(!validOperationMethods(methods)) return await reject(400,"Select valid production methods.");
-    if(protectedTemplateStep(found.rows[0])) return await reject(409,"This operation is protected by the existing production workflow.");
+    if(protectedTemplateEdit(found.rows[0])) return await reject(409,"This operation is protected by the existing production workflow.");
     if(name.toLowerCase()==="plate") return await reject(400,"Plate is reserved for the existing offset workflow.");
     const d=await client.query(`SELECT id FROM public.workflow_departments WHERE id=$1 AND is_active`,[department]);
-    const valid=await client.query(`SELECT id FROM public.workflow_template_steps WHERE template_id=$1 AND NOT is_archived AND id=ANY($2::uuid[])`,[templateId,unique]);
-    if(!d.rowCount||valid.rowCount!==unique.length) return await reject(400,"Invalid department or prerequisite.");
+    const valid=await client.query(`SELECT id FROM public.workflow_template_steps WHERE template_id=$1 AND NOT is_archived AND id=ANY($2::uuid[])`,[templateId,[...unique,...(optional??[])]]);
+    if(!d.rowCount||valid.rowCount!==unique.length+(optional?.length??0)) return await reject(400,"Invalid department or prerequisite.");
     const approver=body.requires_approval?body.approver_user_id:null;
     if(body.requires_approval){
       if(typeof approver!=="string"||!uuid.test(approver)) return await reject(400,"Select an approver.");
@@ -571,27 +652,63 @@ router.patch("/template/steps/:id", requireRole("admin"), async (req,res) => {
     // Preserve archived prerequisite links: legacy order creation traverses them.
     await client.query(`DELETE FROM public.workflow_step_dependencies d USING public.workflow_template_steps p WHERE d.template_id=$1 AND d.step_id=$2 AND p.id=d.prerequisite_step_id AND NOT p.is_archived`,[templateId,id]);
     for(const parent of unique) await client.query(`INSERT INTO public.workflow_step_dependencies (template_id,step_id,prerequisite_step_id) VALUES ($1,$2,$3)`,[templateId,id,parent]);
-    const cycle=await client.query(`WITH RECURSIVE reach(node) AS (SELECT prerequisite_step_id FROM public.workflow_step_dependencies WHERE template_id=$1 AND step_id=$2 UNION SELECT d.prerequisite_step_id FROM public.workflow_step_dependencies d JOIN reach r ON d.step_id=r.node WHERE d.template_id=$1) SELECT 1 FROM reach WHERE node=$2 LIMIT 1`,[templateId,id]);
+    if(optional!==undefined){
+      await client.query(`DELETE FROM public.workflow_conditional_dependencies d USING public.workflow_template_steps p WHERE d.template_id=$1 AND d.step_id=$2 AND p.id=d.prerequisite_step_id AND NOT p.is_archived`,[templateId,id]);
+      for(const parent of optional) await client.query(`INSERT INTO public.workflow_conditional_dependencies (template_id,step_id,prerequisite_step_id) VALUES ($1,$2,$3)`,[templateId,id,parent]);
+    }
+    const overlap=await client.query(`SELECT 1 FROM public.workflow_step_dependencies h JOIN public.workflow_conditional_dependencies c USING(template_id,step_id,prerequisite_step_id) WHERE h.template_id=$1 AND h.step_id=$2 LIMIT 1`,[templateId,id]);
+    if(overlap.rowCount) return await reject(400,"Choose only one dependency type per operation.");
+    const cycle=await client.query(`WITH RECURSIVE edges AS (SELECT step_id,prerequisite_step_id FROM public.workflow_step_dependencies WHERE template_id=$1 UNION SELECT step_id,prerequisite_step_id FROM public.workflow_conditional_dependencies WHERE template_id=$1), reach(node) AS (SELECT prerequisite_step_id FROM edges WHERE step_id=$2 UNION SELECT d.prerequisite_step_id FROM edges d JOIN reach r ON d.step_id=r.node) SELECT 1 FROM reach WHERE node=$2 LIMIT 1`,[templateId,id]);
     if(cycle.rowCount) return await reject(409,"These prerequisites create a circular dependency.");
-    const updated=await client.query(`UPDATE public.workflow_template_steps SET name=$3,department_id=$4,requires_approval=$5,approver_user_id=$6,applicable_methods=$7 WHERE id=$1 AND template_id=$2 RETURNING *`,[id,templateId,name,department,body.requires_approval,approver,methods]);
+    const updated=await client.query(`UPDATE public.workflow_template_steps SET name=$3,department_id=$4,requires_approval=$5,approver_user_id=$6,applicable_methods=$7,is_required=$8 WHERE id=$1 AND template_id=$2 RETURNING *`,[id,templateId,name,department,body.requires_approval,approver,methods,body.is_required ?? found.rows[0].is_required]);
+    const methodIssue = await operationMethodIssue(client,templateId,id);
+    if(methodIssue) return await reject(409,methodIssue);
     await client.query("COMMIT"); return res.json({success:true,step:updated.rows[0]});
   } catch(error){await client.query("ROLLBACK");return errorResponse(res,error);} finally{client.release();}
 });
-router.delete("/template/steps/:id", requireRole("admin"), async (req,res) => {
+// Archived operations are retained for historical tasks and legacy graph traversal.
+router.get("/template/archived", requireRole("admin"), async (_req,res)=>{
+  try {
+    const r=await pool.query(`SELECT s.*,d.name AS department_name FROM public.workflow_template_steps s LEFT JOIN public.workflow_departments d ON d.id=s.department_id WHERE s.template_id=(SELECT id FROM public.workflow_templates WHERE code='COMPANY_PRODUCTION' ORDER BY version DESC LIMIT 1) AND s.is_archived ORDER BY s.name`);
+    return res.json({steps:r.rows});
+  } catch(error){return errorResponse(res,error);}
+});
+async function changeOperationAvailability(req: Request,res: Response,active:boolean){
   const id=String(req.params.id);
-  if (!uuid.test(id)) return fail(res,400,"Invalid operation ID.");
+  if(!uuid.test(id)) return fail(res,400,"Invalid operation ID.");
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
     const t=await client.query(`SELECT id FROM public.workflow_templates WHERE code='COMPANY_PRODUCTION' ORDER BY version DESC LIMIT 1 FOR UPDATE`);
-    const existing=await client.query(`SELECT * FROM public.workflow_template_steps WHERE id=$1 AND template_id=$2 AND NOT is_archived`,[id,t.rows[0]?.id??null]);
-    if(existing.rowCount && protectedTemplateStep(existing.rows[0])) {await client.query("ROLLBACK");return fail(res,409,"This operation is protected by the existing production workflow.");}
-    const children=await client.query(`SELECT 1 FROM public.workflow_step_dependencies d JOIN public.workflow_template_steps s ON s.id=d.step_id WHERE d.template_id=$1 AND d.prerequisite_step_id=$2 AND NOT s.is_archived LIMIT 1`,[t.rows[0]?.id??null,id]);
-    if(children.rowCount){await client.query("ROLLBACK");return fail(res,409,"Remove this operation from dependent operations before archiving.");}
-    const result=await client.query(`UPDATE public.workflow_template_steps SET is_archived=true WHERE id=$1 AND template_id=$2 AND NOT is_archived`,[id,t.rows[0]?.id ?? null]);
-    if (!result.rowCount) { await client.query("ROLLBACK"); return fail(res,404,"Operation not found."); }
-    await client.query("COMMIT"); return res.json({success:true});
-  } catch(error) { await client.query("ROLLBACK"); return errorResponse(res,error); } finally { client.release(); }
+    const templateId=t.rows[0]?.id;
+    const reject=async(code:number,message:string)=>{await client.query("ROLLBACK");return fail(res,code,message);};
+    const found=await client.query(`SELECT * FROM public.workflow_template_steps WHERE id=$1 AND template_id=$2`,[id,templateId??null]);
+    if(!found.rowCount) return await reject(404,"Operation not found.");
+    const step=found.rows[0];
+    if(protectedTemplateStep(step)) return await reject(409,"This operation is protected by the existing production workflow.");
+    if(step.is_archived===!active){await client.query("COMMIT");return res.json({success:true});}
+    if(!active){
+      const children=await client.query(`SELECT s.name FROM public.workflow_step_dependencies d JOIN public.workflow_template_steps s ON s.id=d.step_id WHERE d.template_id=$1 AND d.prerequisite_step_id=$2 AND NOT s.is_archived LIMIT 1`,[templateId,id]);
+      if(children.rowCount) return await reject(409,`Required by ${children.rows[0].name}. Change that dependency before deactivation.`);
+    } else {
+      const dept=await client.query(`SELECT 1 FROM public.workflow_departments WHERE id=$1 AND is_active`,[step.department_id]);
+      if(!dept.rowCount||!validOperationMethods(step.applicable_methods)) return await reject(409,"Operation department or methods are no longer valid.");
+      const parents=await client.query(`SELECT p.name FROM public.workflow_step_dependencies d JOIN public.workflow_template_steps p ON p.id=d.prerequisite_step_id WHERE d.template_id=$1 AND d.step_id=$2 AND p.is_archived LIMIT 1`,[templateId,id]);
+      if(parents.rowCount) return await reject(409,`Reactivate prerequisite ${parents.rows[0].name} first.`);
+      if(step.requires_approval && !(await client.query(`SELECT 1 FROM public.app_users u LEFT JOIN public.employees e ON e.id=u.employee_id WHERE u.id=$1 AND u.is_active AND (u.role='admin' OR (u.role='employee' AND e.employment_status='active'))`,[step.approver_user_id])).rowCount) return await reject(409,"Operation approver is inactive or missing.");
+      const cycle=await client.query(`WITH RECURSIVE edges AS (SELECT step_id,prerequisite_step_id FROM public.workflow_step_dependencies WHERE template_id=$1 UNION SELECT step_id,prerequisite_step_id FROM public.workflow_conditional_dependencies WHERE template_id=$1), reach(node) AS (SELECT prerequisite_step_id FROM edges WHERE step_id=$2 UNION SELECT d.prerequisite_step_id FROM edges d JOIN reach r ON d.step_id=r.node) SELECT 1 FROM reach WHERE node=$2 LIMIT 1`,[templateId,id]);
+      if(cycle.rowCount) return await reject(409,"These prerequisites create a circular dependency.");
+    }
+    await client.query(`UPDATE public.workflow_template_steps SET is_archived=$3 WHERE id=$1 AND template_id=$2`,[id,templateId,!active]);
+    if(active){const methodIssue=await operationMethodIssue(client,templateId,id);if(methodIssue)return await reject(409,methodIssue);}
+    await client.query("COMMIT");return res.json({success:true});
+  } catch(error){await client.query("ROLLBACK");return errorResponse(res,error);} finally{client.release();}
+}
+// Preserve the legacy DELETE contract: removal is archival, never physical deletion.
+router.delete("/template/steps/:id", requireRole("admin"), (req,res)=>changeOperationAvailability(req,res,false));
+router.patch("/template/steps/:id/availability", requireRole("admin"), (req,res)=>{
+  if(typeof req.body?.active!=="boolean") return fail(res,400,"Invalid availability setting.");
+  return changeOperationAvailability(req,res,req.body.active);
 });
 
 // =====================================================
@@ -953,7 +1070,7 @@ router.post(
       const createdDesigns = [];
       for (const [index, design] of designs.entries()) {
       const requested = new Set<string>(design.selected);
-      const inheritedCodes = new Set(["ARTWORK", "DIGITAL", "SAMPLE", "SAMPLE_DELIVERY", "SAMPLE_APPROVAL", "CUSTOMER_PO"]);
+      const inheritedCodes = new Set(inheritedMasterCodes);
       const plateSteps = steps.filter(x => !x.is_archived && (x.step_code === "MASTER_BLOCK" || x.name.trim().toLowerCase() === "plate"));
       if (master?.print_method === "OP" && plateSteps.length !== 1) {
         await client.query("ROLLBACK");
@@ -961,19 +1078,17 @@ router.post(
       }
       const plateCode = plateSteps[0]?.step_code ?? "";
       if (master) {
+        for (const code of effectiveRequiredCodes(steps, master.print_method)) {
+          if (!inheritedCodes.has(code) && !(master.print_method === "OP" && code === "CUSTOM_0ee938b4-079f-4177-b089-ef5a18561d4f")) requested.add(code);
+        }
         for (const code of inheritedCodes) requested.delete(code);
         for (const code of ["PRICING_FINAL", "PURCHASE_DETAILS", "PURCHASE", ...(master.print_method === "OP" ? ["BOARD_TO_PRINT"] : [])]) requested.add(code);
         if (master.print_method === "OP") requested.add(plateCode);
         else { for (const step of plateSteps) requested.delete(step.step_code); requested.delete("PLATE_VERIFICATION"); }
       }
       if (master) {
-        const masterRequiredByMethod: Record<string, string[]> = {
-          OP: [plateCode, "PLATE_VERIFICATION", "FIRST_PRINT_VERIFICATION", "PRINT_FOLLOWUP"],
-          MOP: ["MASTER_SETUP", "MASTER_VERIFICATION", "FIRST_PRINT_VERIFICATION", "MINI_OFFSET_PRINTING"],
-          DP: ["DIGITAL_SETUP", "DIGITAL_SETUP_VERIFICATION", "FIRST_PRINT_VERIFICATION", "CUSTOM_8a6eb5b9-0acd-4a1b-99a3-a298a9648f01"],
-          WL: ["WL_SETUP", "WL_SETUP_VERIFICATION", "FIRST_PRINT_VERIFICATION", "LABEL_PRINTING"]
-        };
-        const requiredCodes = masterRequiredByMethod[master.print_method];
+        const baseRequired = requiredByMethod[master.print_method];
+        const requiredCodes = baseRequired?.map(code => master.print_method === "OP" && code === "CUSTOM_0ee938b4-079f-4177-b089-ef5a18561d4f" ? plateCode : code);
         if (!requiredCodes) {
           await client.query("ROLLBACK");
           return fail(res, 400, "Unsupported printing method.");
@@ -1007,35 +1122,10 @@ router.post(
         );
       }
       if (!master) {
-  const requiredByMethod: Record<string, string[]> = {
-    OP: [
-      "CUSTOM_0ee938b4-079f-4177-b089-ef5a18561d4f",
-      "PLATE_VERIFICATION",
-      "FIRST_PRINT_VERIFICATION",
-      "PRINT_FOLLOWUP"
-    ],
-    MOP: [
-      "MASTER_SETUP",
-      "MASTER_VERIFICATION",
-      "FIRST_PRINT_VERIFICATION",
-      "MINI_OFFSET_PRINTING"
-    ],
-    DP: [
-      "DIGITAL_SETUP",
-      "DIGITAL_SETUP_VERIFICATION",
-      "FIRST_PRINT_VERIFICATION",
-      "CUSTOM_8a6eb5b9-0acd-4a1b-99a3-a298a9648f01"
-    ],
-    WL: [
-      "WL_SETUP",
-      "WL_SETUP_VERIFICATION",
-      "FIRST_PRINT_VERIFICATION",
-      "LABEL_PRINTING"
-    ]
-  };
+
 
   const required =
-    requiredByMethod[design.printMethod || ""] || [];
+    effectiveRequiredCodes(steps, design.printMethod || "");
 
   const missing = required.filter(code =>
     !requested.has(code) ||
@@ -1056,7 +1146,7 @@ router.post(
   }
 }
       const included = steps.filter(
-        (step) => requested.has(step.step_code)
+        (step) => !step.is_archived && requested.has(step.step_code)
       );
 
       if (!included.length) {
