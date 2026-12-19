@@ -406,3 +406,36 @@
     transform: translateY(0);
   }
 }
+/* OM 2.7.1 — scoped operation configuration presentation */
+.wg-op-dialog.wg-om-master,.wg-op-dialog.wg-om-editor,.wg-op-dialog.wg-om-inactive{display:flex;flex-direction:column;gap:10px;padding:0;overflow:hidden;max-height:calc(100dvh - 40px);color:#172b4d;color-scheme:light;background:#fff}
+.wg-op-dialog.wg-om-master{width:min(1240px,94vw)}
+.wg-op-dialog.wg-om-editor{width:min(760px,94vw)}
+.wg-op-dialog.wg-om-inactive{width:min(700px,94vw)}
+.wg-op-dialog:is(.wg-om-master,.wg-om-editor,.wg-om-inactive)>header{margin:0;padding:14px 20px;flex:none}
+.wg-op-dialog:is(.wg-om-master,.wg-om-editor)>footer{margin:0;padding:10px 20px;flex:none}
+.wg-om-master>small,.wg-om-master>.pi-warning{margin:0 20px}
+.wg-om-filters{display:flex;flex-wrap:wrap;align-items:end;gap:8px;padding:0 20px;flex:none}
+.wg-om-filters label{flex:1 1 140px}
+.wg-om-table{overflow:auto;min-height:0;margin:0 20px;flex:1 1 auto}
+.wg-om-table table{min-width:780px;color:#334155!important;-webkit-text-fill-color:#334155!important}
+.wg-om-table :is(td,th,td div){color:#334155!important;-webkit-text-fill-color:#334155!important;opacity:1}
+.wg-om-table td strong{color:#172b4d!important;-webkit-text-fill-color:#172b4d!important;font-weight:700;opacity:1}
+.wg-om-table td div{font-size:11px;color:#475569!important;-webkit-text-fill-color:#475569!important}
+.wg-om-table th{position:sticky;top:0;background:#f1f5f9;z-index:1}
+.wg-om-table td{padding:6px!important;vertical-align:middle}
+.wg-om-table td:last-child{white-space:nowrap}
+.wg-om-table button{padding:5px 9px;font-size:12px;color:#172b4d!important;-webkit-text-fill-color:#172b4d!important}
+.wg-om-editor-body,.wg-om-inactive-body{overflow:auto;min-height:0;padding:0 20px 12px;display:grid;gap:10px}
+.wg-om-editor-body .wg-op-grid{grid-template-columns:1fr}
+.wg-om-editor-body .wg-op-approval{padding:8px 12px}
+.wg-om-editor-body fieldset{min-width:0;margin:0}
+.wg-om-editor-body input:not([type=checkbox]),.wg-om-editor-body select,.wg-om-filters input,.wg-om-filters select{height:34px}
+.wg-om-editor-body small{margin-top:2px}
+.wg-om-inactive-body span{color:#172b4d!important;-webkit-text-fill-color:#172b4d!important}
+
+/* OM 2.7.2 — inactive dialog button contrast and alignment only */
+.wg-op-dialog.wg-om-inactive > header {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.wg-op-dialog.wg-om-inactive > header > button {width:auto!important;min-width:68px;height:34px!important;flex:0 0 auto;padding:0 12px!important;font-size:13px!important;line-height:1.2!important;color:#fff!important;-webkit-text-fill-color:#fff!important;background:#294969!important;border:1px solid #68819b!important;border-radius:7px;white-space:nowrap;}
+.wg-op-dialog.wg-om-inactive .wg-om-inactive-body button {width:112px!important;min-width:112px;height:34px!important;flex:0 0 112px;padding:0 10px!important;font-size:12px!important;line-height:1.2!important;color:#173654!important;-webkit-text-fill-color:#173654!important;background:#fff!important;border:1px solid #b7c7d9!important;border-radius:7px;white-space:nowrap;opacity:1!important;}
+.wg-op-dialog.wg-om-inactive .wg-om-inactive-body button:not(:disabled):hover {background:#e8f0fa!important;}
+.wg-op-dialog.wg-om-inactive .wg-om-inactive-body button:disabled {background:#f1f5f9!important;color:#64748b!important;-webkit-text-fill-color:#64748b!important;border-color:#d7dfe8!important;cursor:not-allowed;opacity:1!important;}
