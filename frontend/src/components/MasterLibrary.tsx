@@ -200,10 +200,6 @@ export default function MasterLibrary() {
 
           <div>
             <h3>Order Library</h3>
-            <p>
-              Approved artwork, master samples
-              and production references
-            </p>
           </div>
         </div>
 

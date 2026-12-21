@@ -2,9 +2,9 @@ import {
   useState,
   useRef,
   type FormEvent,
-  type PointerEvent,
 } from "react";
 import "./Login.css";
+import loginBackground from "../assets/nlp-login-background.webp";
 import companyLogo from "../assets/new-line-printers.png";
 
 export interface LoggedInUser {
@@ -29,39 +29,16 @@ type IconName =
   | "spark"
   | "lock"
   | "eye"
-  | "eyeOff";
+  | "eyeOff" | "planning" | "dispatch" | "reports" | "layers";
 
 const API_URL = "/api/auth/login";
 
-const modules = [
-  {
-    icon: "people" as const,
-    position: "top",
-    title: "People management",
-    description: "Your people, connected in one workspace.",
-  },
-  {
-    icon: "production" as const,
-    position: "right",
-    title: "Production intelligence",
-    description: "Connect every stage of your operations.",
-  },
-  {
-    icon: "clock" as const,
-    position: "bottom",
-    title: "Attendance intelligence",
-    description: "Your time, attendance and daily progress.",
-  },
-  {
-    icon: "spark" as const,
-    position: "left",
-    title: "Workplace excellence",
-    description: "Build a more organized and efficient workplace.",
-  },
-];
-
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, React.ReactNode> = {
+    planning: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6M17 2v6M3 10h18m-13 5 3 3 5-5"/></>,
+    dispatch: <><path d="M2 4h13v13H2zM15 9h4l3 4v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></>,
+    reports: <><path d="M3 21h18M5 18v-5h3v5m3 0V9h3v9m3 0V4h3v14M3 9l6-5 5 1 6-4"/></>,
+    layers: <><path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></>,
     shield: (
       <>
         <path d="M12 3 21 7v5c0 5-9 10-9 10S3 17 3 12V7z" />
@@ -132,75 +109,6 @@ function Icon({ name }: { name: IconName }) {
   );
 }
 
-function CrystalShield() {
-  return (
-    <svg viewBox="0 0 160 174" aria-hidden="true">
-      <defs>
-        <linearGradient
-          id="wgShieldBlue"
-          x1="0"
-          y1="0"
-          x2="1"
-          y2="1"
-        >
-          <stop offset="0" stopColor="#c4eaff" />
-          <stop offset=".35" stopColor="#459aff" />
-          <stop offset="1" stopColor="#1238cf" />
-        </linearGradient>
-
-        <linearGradient
-          id="wgShieldGlass"
-          x1="0"
-          y1="0"
-          x2="1"
-          y2="1"
-        >
-          <stop
-            offset="0"
-            stopColor="#ffffff"
-            stopOpacity=".6"
-          />
-
-          <stop
-            offset="1"
-            stopColor="#ffffff"
-            stopOpacity=".03"
-          />
-        </linearGradient>
-      </defs>
-
-      <path
-        d="M80 8 145 34 137 98Q125 139 80 165 35 139 23 98L15 34Z"
-        fill="#8aacee"
-        transform="translate(0 5)"
-      />
-
-      <path
-        d="M80 8 145 34 137 98Q125 139 80 165 35 139 23 98L15 34Z"
-        fill="url(#wgShieldBlue)"
-        stroke="white"
-        strokeWidth="3"
-      />
-
-      <path
-        d="M80 23 129 44 123 95Q111 126 80 148 49 126 37 95L31 44Z"
-        fill="url(#wgShieldGlass)"
-        stroke="#c9e8ff"
-        strokeWidth="1.5"
-      />
-
-      <path
-        d="m51 83 19 19 39-46"
-        fill="none"
-        stroke="white"
-        strokeWidth="9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function Login({ onLogin }: LoginProps) {
   const [role, setRole] =
     useState<LoginRole>("employee");
@@ -208,7 +116,9 @@ function Login({ onLogin }: LoginProps) {
   const [screen, setScreen] =
     useState<Screen>("login");
 
+  const [credentialsUnlocked, setCredentialsUnlocked] = useState(false);
   const [username, setUsername] = useState("");
+  const [rememberUsername, setRememberUsername] = useState(false);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -219,8 +129,6 @@ function Login({ onLogin }: LoginProps) {
   const [capsLock, setCapsLock] =
     useState(false);
 
-  const [selectedModule, setSelectedModule] =
-    useState<number | null>(null);
 
   const requestLock = useRef(false);
 
@@ -235,66 +143,6 @@ function Login({ onLogin }: LoginProps) {
     setError("");
     setShowPassword(false);
     setCapsLock(false);
-  }
-
-  function trackPointer(
-    event: PointerEvent<HTMLElement>,
-    tilt = 0
-  ) {
-    if (event.pointerType !== "mouse") return;
-
-    if (
-      window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches
-    ) {
-      return;
-    }
-
-    const element = event.currentTarget;
-    const rect = element.getBoundingClientRect();
-
-    const x =
-      (event.clientX - rect.left) / rect.width;
-
-    const y =
-      (event.clientY - rect.top) / rect.height;
-
-    element.style.setProperty(
-      "--pointer-x",
-      `${x * 100}%`
-    );
-
-    element.style.setProperty(
-      "--pointer-y",
-      `${y * 100}%`
-    );
-
-    if (tilt) {
-      element.style.setProperty(
-        "--rotate-x",
-        `${(0.5 - y) * tilt}deg`
-      );
-
-      element.style.setProperty(
-        "--rotate-y",
-        `${(x - 0.5) * tilt}deg`
-      );
-    }
-  }
-
-  function resetPointer(
-    event: PointerEvent<HTMLElement>
-  ) {
-    event.currentTarget.style.setProperty(
-      "--rotate-x",
-      "0deg"
-    );
-
-    event.currentTarget.style.setProperty(
-      "--rotate-y",
-      "0deg"
-    );
   }
 
   async function handleSubmit(
@@ -343,6 +191,10 @@ function Login({ onLogin }: LoginProps) {
         );
       }
 
+      try {
+        if (rememberUsername) localStorage.setItem("wgn.rememberedUsername", username.trim());
+        else localStorage.removeItem("wgn.rememberedUsername");
+      } catch { /* storage may be unavailable */ }
       onLogin(
         data.token,
         data.user as LoggedInUser
@@ -361,162 +213,25 @@ function Login({ onLogin }: LoginProps) {
 
   const isAdmin = role === "admin";
 
-  const activeModule =
-    selectedModule === null
-      ? null
-      : modules[selectedModule];
-
   return (
-    <main
-      className={`wgn-page ${
-        isAdmin ? "wgn-admin" : "wgn-employee"
-      }`}
-      onPointerMove={(event) =>
-        trackPointer(event)
-      }
-    >
-      {/* Background */}
-
-      <div
-        className="wgn-background"
-        aria-hidden="true"
-      >
-        <div className="wgn-aura wgn-aura-one" />
-
-        <div className="wgn-aura wgn-aura-two" />
-
-        <div className="wgn-grid-pattern" />
-      </div>
-
-      {/* WorkGuard Header */}
-
-      <header className="wgn-header">
-        <div className="wgn-brand">
-          <div className="wgn-brand-logo">
-            <Icon name="shield" />
-          </div>
-
-          <div>
-            <div className="wgn-brand-name">
-              WorkGuard <span>360</span>
-            </div>
-
-            <small>
-              ENTERPRISE OPERATING SYSTEM
-            </small>
-          </div>
-        </div>
-
-        <div className="wgn-portal-status">
-          <span />
-          IDENTITY PORTAL
-        </div>
-      </header>
-
-      {/* Main Login Layout */}
-
+    <main className="wgn-page" style={{ backgroundImage: `url(${loginBackground})` }}>
       <div className="wgn-layout">
-        <section className="wgn-experience">
-
-          {/* Company Branding */}
-
-  {/* Company Branding */}
-
-<div className="wgn-company-brand">
-  <img
-    src={companyLogo}
-    alt="New Line Printers"
-    className="wgn-company-logo"
-    draggable={false}
-    loading="eager"
-  />
-</div>
-
-          {/* Interactive Crystal Shield */}
-
-          <div
-            className="wgn-scene"
-            onPointerMove={(event) =>
-              trackPointer(event, 18)
-            }
-            onPointerLeave={resetPointer}
-          >
-            <div className="wgn-orbit wgn-orbit-outer" />
-
-            <div className="wgn-orbit wgn-orbit-middle" />
-
-            <div className="wgn-orbit wgn-orbit-inner" />
-
-            <div className="wgn-orbit wgn-orbit-core" />
-
-            <div className="wgn-platform" />
-
-            <div className="wgn-shield">
-              <CrystalShield />
-            </div>
-
-            {modules.map((module, index) => (
-              <button
-                type="button"
-                key={module.icon}
-                className={`wgn-satellite wgn-${module.position} ${
-                  selectedModule === index
-                    ? "selected"
-                    : ""
-                }`}
-                aria-label={module.title}
-                aria-pressed={
-                  selectedModule === index
-                }
-                title={module.title}
-                onClick={() =>
-                  setSelectedModule(index)
-                }
-              >
-                <Icon name={module.icon} />
-              </button>
-            ))}
-          </div>
-
-          {/* Module Information */}
-
-          <div
-            className="wgn-module-info"
-            aria-live="polite"
-          >
-            <div className="wgn-module-icon">
-              <Icon
-                name={
-                  activeModule?.icon || "spark"
-                }
-              />
-            </div>
-
-            <div>
-              <strong>
-                {activeModule?.title ||
-                  "One intelligent workspace"}
-              </strong>
-
-              <p>
-                {activeModule?.description ||
-                  "Select an orbital icon to explore."}
-              </p>
-            </div>
+        <section className="wgn-experience wgn-brand-motion">
+          <div className="wgn-brand-lockup">
+            <img src={companyLogo} alt="New Line Printers — Packaging Solution for Home Textiles" className="wgn-company-logo wgn-brand-base" />
+            <img src={companyLogo} alt="" aria-hidden="true" className="wgn-brand-layer wgn-brand-words" />
+            <img src={companyLogo} alt="" aria-hidden="true" className="wgn-brand-layer wgn-brand-emblem" />
+            <img src={companyLogo} alt="" aria-hidden="true" className="wgn-brand-layer wgn-brand-tagline" />
+            <svg className="nlp-spark-v2" viewBox="0 0 780 260" aria-hidden="true">
+              {([['spark-tail', 12], ['spark-mid', 9], ['spark-head', 5]] as const).map(([name, width]) => (
+                <path key={name} className={name} strokeWidth={width} pathLength={1000}
+                  d="M 25 220 C -45 180, 15 125, 150 125 S 300 145, 300 80 C 300 -30, 480 -30, 480 80 S 650 115, 750 145 C 850 210, 630 275, 390 265 S 80 250, 25 220 C 0 195, 420 300, 765 234" />
+              ))}
+              <circle className="spark-stop" cx="765" cy="234" r="3.5" fill="#df000b" />
+            </svg>
           </div>
         </section>
-
-        {/* Crystal Login Card */}
-
-        <section
-          className="wgn-card"
-          onPointerMove={(event) =>
-            trackPointer(event)
-          }
-          onPointerLeave={resetPointer}
-        >
-          {/* Role Selection */}
-
+        <section className="wgn-card">
           <div
             className={`wgn-role-switch ${
               isAdmin ? "admin" : ""
@@ -556,74 +271,8 @@ function Login({ onLogin }: LoginProps) {
             </button>
           </div>
 
-          {/* Identity Symbol */}
-
-         <div className="wgn-nlp-symbol">
-  <svg
-    viewBox="0 0 240 240"
-    role="img"
-    aria-label="New Line Printers"
-  >
-    <circle
-      cx="120"
-      cy="120"
-      r="116"
-      fill="#ED101B"
-    />
-
-    <path
-      d="M59 151 V72
-         Q59 57 75 57
-         H133
-         Q149 57 149 72
-         V151"
-      fill="none"
-      stroke="#FFFFFF"
-      strokeWidth="14"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-
-    <path
-      d="M104 88 V163
-         Q104 181 122 181
-         H184"
-      fill="none"
-      stroke="#FFFFFF"
-      strokeWidth="14"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-</div>
-
           {screen === "login" ? (
             <>
-              {/* Login Heading */}
-
-              <div
-                className="wgn-heading"
-                key={role}
-              >
-                <div className="wgn-access-label">
-                  {isAdmin
-                    ? "ADMINISTRATOR ACCESS"
-                    : "EMPLOYEE ACCESS"}
-                </div>
-
-                <h2>
-                  {isAdmin
-                    ? "Command center."
-                    : "Welcome back."}
-                </h2>
-
-                <p>
-                  {isAdmin
-                    ? "Manage your connected enterprise."
-                    : "Your personal workspace awaits."}
-                </p>
-              </div>
-
               {/* Login Form */}
 
               <form
@@ -643,8 +292,16 @@ function Login({ onLogin }: LoginProps) {
                     name="username"
                     type="text"
                     value={username}
-                    placeholder=" "
+                    placeholder="Enter username"
                     autoComplete="username"
+                    readOnly={!credentialsUnlocked}
+                    onFocus={(event) => {
+                      event.currentTarget.removeAttribute("readonly");
+                      if (!credentialsUnlocked && !username) {
+                        try { const saved = localStorage.getItem("wgn.rememberedUsername"); if (saved) { setUsername(saved); setRememberUsername(true); } } catch { /* storage unavailable */ }
+                      }
+                      setCredentialsUnlocked(true);
+                    }}
                     disabled={loading}
                     required
                     onChange={(event) => {
@@ -677,8 +334,13 @@ function Login({ onLogin }: LoginProps) {
                         : "password"
                     }
                     value={password}
-                    placeholder=" "
+                    placeholder="Enter password"
                     autoComplete="current-password"
+                    readOnly={!credentialsUnlocked}
+                    onFocus={(event) => {
+                      event.currentTarget.removeAttribute("readonly");
+                      setCredentialsUnlocked(true);
+                    }}
                     disabled={loading}
                     required
                     onChange={(event) => {
@@ -751,21 +413,10 @@ function Login({ onLogin }: LoginProps) {
                 {/* Login Links */}
 
                 <div className="wgn-links">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() =>
-                      changeRole(
-                        isAdmin
-                          ? "employee"
-                          : "admin"
-                      )
-                    }
-                  >
-                    {isAdmin
-                      ? "Login as Employee"
-                      : "Login as Admin"}
-                  </button>
+                  <label className="wgn-remember" title="Remember username only; passwords are managed by your browser">
+                    <input type="checkbox" checked={rememberUsername} onChange={e => setRememberUsername(e.target.checked)} disabled={loading}/>
+                    Remember me
+                  </label>
 
                   <button
                     type="button"
@@ -805,9 +456,7 @@ function Login({ onLogin }: LoginProps) {
                   <span>
                     {loading
                       ? "Verifying identity..."
-                      : isAdmin
-                        ? "Enter admin console"
-                        : "Enter workspace"}
+                      : "Sign In"}
                   </span>
 
                   {loading ? (
@@ -879,10 +528,7 @@ function Login({ onLogin }: LoginProps) {
           </div>
         </section>
       </div>
-
-      {/* Bottom footer permanently removed */}
     </main>
   );
 }
-
 export default Login;
