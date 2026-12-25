@@ -1375,3 +1375,69 @@ summary::-webkit-details-marker {
     animation: none;
   }
 }
+/* Sample process confirmation — compact, scoped to client delivery only. */
+.preorder .ds-workbench .ds-command-delivery .ds-process-checklist {
+ grid-column:1/-1; min-width:0; margin:3px 0 0; padding:9px 10px 8px;
+ border:1px solid #dce7f4; border-radius:8px; background:#f8fbff;
+}
+.preorder .ds-process-checklist legend {
+ display:flex; align-items:center; gap:5px; padding:0 4px;
+ color:#193f75; font-size:12px; font-weight:750;
+}
+.preorder .ds-process-checklist legend span { color:#2764cf; }
+.preorder .ds-process-progress-head {
+ display:flex; align-items:center; justify-content:space-between; gap:6px;
+ color:#52647a; font-size:11px;
+}
+.preorder .ds-process-progress-head strong {
+ flex-shrink:0; color:#1d4e89; white-space:nowrap; font-size:11px;
+}
+.preorder .ds-process-progress {
+ height:4px; background:#e1e9f3; border-radius:5px; overflow:hidden; margin:7px 0;
+}
+.preorder .ds-process-progress > span {
+ display:block; height:100%; background:#16834d; border-radius:5px; transition:width .16s ease-out;
+}
+.preorder .ds-process-items {
+ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px;
+}
+.preorder .ds-workbench .ds-command-delivery .ds-process-item {
+ display:flex; align-items:flex-start; gap:7px; padding:6px; margin:0;
+ border:1px solid #dce5ef; border-radius:6px; background:#fff; cursor:pointer;
+ min-width:0; min-height:34px;
+}
+.preorder .ds-workbench .ds-command-delivery .ds-process-item.is-confirmed {
+ background:#edf8f1; border-color:#a8d7bb;
+}
+.preorder .ds-workbench .ds-command-delivery .ds-process-item input[type="checkbox"] {
+ appearance:auto!important; accent-color:#15803d; width:16px!important; height:16px!important;
+ min-width:16px!important; min-height:16px!important; max-width:16px!important;
+ padding:0!important; margin:1px 0 0!important; flex:0 0 16px;
+}
+.preorder .ds-process-item > span {
+ min-width:0; display:grid; gap:3px; color:#15304e; overflow-wrap:anywhere; line-height:1.3;
+}
+.preorder .ds-process-item strong { font-size:11px; font-weight:650; }
+.preorder .ds-process-item small { color:#53697d; font-size:10px; white-space:pre-wrap; }
+.preorder .ds-process-item input:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+.preorder .ds-process-checklist .ds-process-ready,
+.preorder .ds-process-checklist .ds-process-pending {
+ margin:7px 0 0; font-size:11px; line-height:1.4;
+}
+.preorder .ds-process-ready { color:#157044; font-weight:650; }
+.preorder .ds-process-pending { color:#996515; }
+.preorder .ds-workbench .ds-process-confirmation {
+ grid-column:1/-1; display:flex; align-items:center; gap:8px; padding:8px; color:#12713d;
+ border:1px solid #b6dec5; background:#effaf2; border-radius:7px;
+}
+.preorder .ds-process-confirmation span { display:grid; gap:2px; min-width:0; }
+.preorder .ds-process-confirmation strong { font-size:12px; }
+.preorder .ds-process-confirmation small { color:#416853; font-size:11px; overflow-wrap:anywhere; }
+@media(max-width:480px) {
+ .preorder .ds-process-items { grid-template-columns:1fr; }
+ .preorder .ds-process-progress-head { flex-wrap:wrap; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .preorder .ds-process-progress > span { transition:none; }
+}
+

@@ -527,3 +527,60 @@
 .attendance-calendar-section .calendar-legend .legend-absent::before {
   background: #b54a35 !important;
 }
+/* Selected-date attendance export: isolated from monthly analytics. */
+.attendance-calendar-section .wg-daily-report-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.attendance-calendar-section .wg-daily-report-heading p {
+  margin-bottom: 0;
+}
+.attendance-calendar-section .wg-daily-report-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.attendance-calendar-section .wg-daily-report-actions button {
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 150ms, transform 150ms;
+}
+.attendance-calendar-section .wg-daily-report-excel {
+  background: linear-gradient(145deg, #159b59, #087c40) !important;
+}
+.attendance-calendar-section .wg-daily-report-pdf {
+  background: linear-gradient(145deg, #ef4858, #c51e32) !important;
+}
+.attendance-calendar-section .wg-daily-report-actions button:not(:disabled):hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+.attendance-calendar-section .wg-daily-report-actions button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+.attendance-calendar-section .wg-daily-report-actions button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .attendance-calendar-section .wg-daily-report-actions {
+    width: 100%;
+  }
+  .attendance-calendar-section .wg-daily-report-actions button {
+    flex: 1 1 auto;
+  }
+}

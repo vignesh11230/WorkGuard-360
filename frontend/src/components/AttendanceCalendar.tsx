@@ -16,6 +16,7 @@ import * as XLSX from "xlsx";
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import companyLogo from "../assets/new-line-printers.png";
 const API_URL = "/api/attendance";
 
 type AttendanceStatus = "present" | "absent" | "leave" | "half_day";
@@ -135,6 +136,139 @@ const STATUS_LABELS: Record<AttendanceStatus, string> = {
   half_day: "Half Day",
 };
 
+
+// Daily exports use the same saved attendance and completed-break rules as the calendar.
+type DailyEmployee = Pick<Employee, "id" | "employee_code" | "first_name" | "last_name">;
+type DailyReportStatus = AttendanceStatus | "not_recorded";
+
+interface DailyReportRow {
+  code: string;
+  name: string;
+  status: DailyReportStatus;
+  checkIn: string;
+  checkOut: string;
+  grossMinutes: number | null;
+  breakMinutes: number | null;
+  netMinutes: number | null;
+  timingNote: string;
+  notes: string;
+}
+
+function dailyTime(value: string | null): string {
+  if (!value) return "-";
+  const time = new Date(value);
+  if (!Number.isFinite(time.getTime())) return "-";
+  return time.toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function dailyDuration(minutes: number | null): string {
+  return minutes === null
+    ? "-"
+    : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function buildDailyReport(
+  date: string,
+  roster: DailyEmployee[],
+  attendance: AttendanceRecord[],
+  breaks: AttendanceBreak[]
+) {
+  const rows: DailyReportRow[] = roster.map((employee) => {
+    const record = attendance.find(
+      (item) => item.employee_id === employee.id &&
+        String(item.attendance_date).slice(0, 10) === date
+    );
+    const base = {
+      code: employee.employee_code,
+      name: `${employee.first_name} ${employee.last_name ?? ""}`.trim(),
+      notes: record?.notes ?? "",
+    };
+    if (!record) {
+      return {
+        ...base, status: "not_recorded" as const, checkIn: "-", checkOut: "-",
+        grossMinutes: null, breakMinutes: null, netMinutes: null,
+        timingNote: "Attendance not recorded",
+      };
+    }
+
+    const checkIn = dailyTime(record.check_in);
+    const checkOut = dailyTime(record.check_out);
+    if (record.status === "absent" || record.status === "leave") {
+      return {
+        ...base, status: record.status, checkIn, checkOut,
+        grossMinutes: null, breakMinutes: null, netMinutes: null, timingNote: "",
+      };
+    }
+
+    const employeeBreaks = breaks.filter(
+      (item) => item.employee_id === employee.id &&
+        item.attendance_id === record.id &&
+        String(item.attendance_date).slice(0, 10) === date
+    );
+    let breakMinutes = 0;
+    let incompleteBreak = false;
+    for (const item of employeeBreaks) {
+      if (!item.break_start || !item.break_end) {
+        incompleteBreak = true;
+        continue;
+      }
+      const start = new Date(item.break_start).getTime();
+      const end = new Date(item.break_end).getTime();
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+        incompleteBreak = true;
+        continue;
+      }
+      breakMinutes += Math.floor((end - start) / 60000);
+    }
+
+    const start = record.check_in ? new Date(record.check_in).getTime() : NaN;
+    const end = record.check_out ? new Date(record.check_out).getTime() : NaN;
+    const grossMinutes = Number.isFinite(start) && Number.isFinite(end) && end >= start
+      ? Math.floor((end - start) / 60000)
+      : null;
+    const netMinutes = grossMinutes === null || incompleteBreak || breakMinutes > grossMinutes
+      ? null
+      : grossMinutes - breakMinutes;
+    const notes: string[] = [];
+    if (!record.check_in) notes.push("Check-in not recorded");
+    else if (!record.check_out) notes.push("Check-out not recorded");
+    else if (grossMinutes === null) notes.push("Invalid working times");
+    if (incompleteBreak) notes.push("Incomplete or invalid break");
+    if (grossMinutes !== null && breakMinutes > grossMinutes) {
+      notes.push("Break time exceeds total time");
+    }
+    return {
+      ...base,
+      status: record.status,
+      checkIn,
+      checkOut,
+      grossMinutes,
+      breakMinutes,
+      netMinutes,
+      timingNote: notes.join("; "),
+    };
+  });
+  const counts: Record<DailyReportStatus, number> = {
+    present: 0, absent: 0, leave: 0, half_day: 0, not_recorded: 0,
+  };
+  rows.forEach((row) => { counts[row.status]++; });
+  return { rows, counts };
+}
+
+function dailyStatusLabel(status: DailyReportStatus): string {
+  return status === "not_recorded" ? "Not recorded" : STATUS_LABELS[status];
+}
+
+function dailyRemarks(row: DailyReportRow): string {
+  return [row.notes, row.timingNote].filter(Boolean).join(" | ") || "-";
+}
+
+
 function localDateString(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -219,6 +353,9 @@ function AttendanceCalendar({ employees, user }: AttendanceCalendarProps) {
   const [selfAttendanceLoading, setSelfAttendanceLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [dailyExportBusy, setDailyExportBusy] = useState<"excel" | "pdf" | "">("");
+  const [dailyExportError, setDailyExportError] = useState("");
+  const dailyExportLock = useRef(false);
 
   const effectiveView = isAdmin ? view : "individual";
   const effectiveSelectedEmployee = isAdmin
@@ -562,6 +699,246 @@ useEffect(() => {
       };
     });
   }, [employees, records]);
+
+  // Export a fresh snapshot of only the selected day; monthly export functions are unchanged.
+  async function exportDailyAttendance(format: "excel" | "pdf") {
+    if (!isAdmin || dailyExportLock.current) return;
+    const date = selectedDate;
+    const roster = effectiveView === "all"
+      ? employees
+      : employees.filter((employee) => employee.id === effectiveSelectedEmployee);
+    if (!roster.length) {
+      setDailyExportError("Select an employee before exporting.");
+      return;
+    }
+
+    const scope = effectiveView === "all"
+      ? "All employees"
+      : `${roster[0].first_name} ${roster[0].last_name ?? ""}`.trim();
+    const dateQuery = encodeURIComponent(date);
+    const dateLabel = new Date(`${date}T12:00:00+05:30`).toLocaleDateString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    dailyExportLock.current = true;
+    setDailyExportBusy(format);
+    setDailyExportError("");
+
+    try {
+      const attendanceResponse = await fetch(`${API_URL}?date=${dateQuery}`, {
+        headers: authHeaders(),
+        cache: "no-store",
+      });
+      const attendanceData: { success?: boolean; attendance?: AttendanceRecord[]; message?: string } =
+        await attendanceResponse.json();
+      if (!attendanceResponse.ok || attendanceData.success !== true || !Array.isArray(attendanceData.attendance)) {
+        throw new Error(attendanceData.message || "Unable to load daily attendance.");
+      }
+
+      const breakResponse = await fetch(`${API_URL}/breaks?date=${dateQuery}`, {
+        headers: authHeaders(),
+        cache: "no-store",
+      });
+      const breakData: { success?: boolean; breaks?: AttendanceBreak[]; message?: string } =
+        await breakResponse.json();
+      if (!breakResponse.ok || breakData.success !== true || !Array.isArray(breakData.breaks)) {
+        throw new Error(breakData.message || "Unable to load daily break records.");
+      }
+
+      const { rows, counts } = buildDailyReport(date, roster, attendanceData.attendance, breakData.breaks);
+      const summary = [
+        ["Total employees", rows.length],
+        ["Present", counts.present],
+        ["Absent", counts.absent],
+        ["Leave", counts.leave],
+        ["Half day", counts.half_day],
+        ["Not recorded", counts.not_recorded],
+      ] as const;
+      const filename = `WorkGuard360_Daily_Attendance_${date}${effectiveView === "individual" ? "_" + roster[0].employee_code.replace(/[^a-zA-Z0-9_-]/g, "_") : ""}`;
+      const durationNote = "Durations are hours:minutes. Only completed recorded breaks are deducted; incomplete records are flagged.";
+
+      if (format === "excel") {
+        const details = [
+          ["Date", "Employee code", "Employee name", "Status", "Check-in", "Check-out",
+            "Total working time", "Completed break time", "Net working time", "Remarks"],
+          ...rows.map((row) => [
+            date, row.code, row.name, dailyStatusLabel(row.status), row.checkIn, row.checkOut,
+            row.grossMinutes === null ? "-" : row.grossMinutes / 1440,
+            row.breakMinutes === null ? "-" : row.breakMinutes / 1440,
+            row.netMinutes === null ? "-" : row.netMinutes / 1440,
+            dailyRemarks(row),
+          ]),
+        ];
+        const detailSheet = XLSX.utils.aoa_to_sheet(details);
+        detailSheet["!cols"] = [14, 18, 28, 17, 14, 14, 21, 23, 21, 50].map((wch) => ({ wch }));
+        detailSheet["!autofilter"] = { ref: `A1:J${details.length}` };
+        for (let r = 1; r < details.length; r++) {
+          for (const c of [6, 7, 8]) {
+            const cell = detailSheet[XLSX.utils.encode_cell({ r, c })];
+            if (cell?.t === "n") cell.z = "[h]:mm";
+          }
+        }
+        const summarySheet = XLSX.utils.aoa_to_sheet([
+          ["NEW LINE PRINTERS - DAILY ATTENDANCE"],
+          ["Date", date],
+          ["Scope", scope],
+          [],
+          ["Status", "Employees"],
+          ...summary.map(([label, value]) => [label, value]),
+          [],
+          [durationNote],
+        ]);
+        summarySheet["!cols"] = [{ wch: 43 }, { wch: 30 }];
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, detailSheet, "Daily Attendance");
+        XLSX.utils.book_append_sheet(workbook, summarySheet, "Daily Summary");
+        XLSX.writeFile(workbook, filename + ".xlsx");
+      } else {
+        // Use the same original company logo asset as the WorkGuard360 login screen.
+        const logoResponse = await fetch(companyLogo);
+        if (!logoResponse.ok) throw new Error("Unable to load the official company logo.");
+        const logoBytes = new Uint8Array(await logoResponse.arrayBuffer());
+
+        const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const margin = 12;
+        const contentWidth = pageWidth - margin * 2;
+        const navy: [number, number, number] = [26, 43, 66];
+        const muted: [number, number, number] = [90, 105, 125];
+        const brandRed: [number, number, number] = [223, 0, 11];
+        type Tone = { fill: [number, number, number]; ink: [number, number, number] };
+        const tones: Record<DailyReportStatus | "total", Tone> = {
+          total: { fill: [237, 244, 252], ink: [31, 76, 133] },
+          present: { fill: [231, 247, 239], ink: [13, 111, 65] },
+          absent: { fill: [253, 235, 236], ink: [184, 35, 53] },
+          leave: { fill: [255, 247, 226], ink: [154, 104, 11] },
+          half_day: { fill: [232, 240, 255], ink: [43, 87, 181] },
+          not_recorded: { fill: [241, 244, 248], ink: [83, 97, 116] },
+        };
+        const summaryKeys: Array<DailyReportStatus | "total"> =
+          ["total", "present", "absent", "leave", "half_day", "not_recorded"];
+
+        // Header: full official emblem, company name and tagline are already in the asset.
+        const logo = doc.getImageProperties(logoBytes);
+        const logoWidth = 79;
+        doc.addImage(logoBytes, "PNG", margin, 7, logoWidth, logoWidth * logo.height / logo.width);
+        doc.setTextColor(...navy);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(18);
+        doc.text("DAILY ATTENDANCE REPORT", pageWidth - margin, 14, { align: "right" });
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...muted);
+        doc.setFontSize(10);
+        doc.text(`Report date: ${dateLabel}`, pageWidth - margin, 22, { align: "right" });
+        doc.setFontSize(9);
+        const scopeLines: string[] = doc.splitTextToSize(`Scope: ${scope}`, 140);
+        doc.text(scopeLines, pageWidth - margin, 28, { align: "right", lineHeightFactor: 1.12 });
+        doc.setDrawColor(...brandRed);
+        doc.setLineWidth(0.65);
+        doc.line(margin, 37, pageWidth - margin, 37);
+
+        // Summary cards use the same actual counts included in the Excel report.
+        const cardGap = 3;
+        const cardWidth = (contentWidth - cardGap * (summary.length - 1)) / summary.length;
+        summary.forEach(([label, value], index) => {
+          const x = margin + index * (cardWidth + cardGap);
+          const tone = tones[summaryKeys[index]];
+          doc.setFillColor(...tone.fill);
+          doc.roundedRect(x, 42, cardWidth, 20, 2, 2, "F");
+          doc.setTextColor(...tone.ink);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9);
+          doc.text(label, x + 4, 48.7);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(18);
+          doc.text(String(value), x + 4, 57.5);
+        });
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...navy);
+        doc.setFontSize(11);
+        doc.text("Employee Attendance Details", margin, 70);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...muted);
+        doc.setFontSize(8);
+        doc.text(durationNote, margin, 75);
+
+        autoTable(doc, {
+          startY: 79,
+          head: [["Code", "Employee", "Status", "Check-in", "Check-out",
+            "Total time", "Break time", "Net time", "Remarks"]],
+          body: rows.map((row) => [
+            row.code, row.name, dailyStatusLabel(row.status), row.checkIn, row.checkOut,
+            dailyDuration(row.grossMinutes), dailyDuration(row.breakMinutes),
+            dailyDuration(row.netMinutes), dailyRemarks(row),
+          ]),
+          theme: "striped",
+          headStyles: { fillColor: navy, textColor: 255, fontStyle: "bold" },
+          alternateRowStyles: { fillColor: [246, 248, 252] },
+          styles: { fontSize: 8, cellPadding: 2.5, overflow: "linebreak", valign: "middle", textColor: navy },
+          columnStyles: {
+            0: { cellWidth: 23 }, 1: { cellWidth: 36 }, 2: { cellWidth: 26 },
+            3: { cellWidth: 22, halign: "center" }, 4: { cellWidth: 22, halign: "center" },
+            5: { cellWidth: 20, halign: "center" }, 6: { cellWidth: 20, halign: "center" },
+            7: { cellWidth: 20, halign: "center" }, 8: { cellWidth: "auto" },
+          },
+          margin: { top: 24, left: margin, right: margin, bottom: 15 },
+          didParseCell: (data) => {
+            if (data.section !== "body") return;
+            if (data.column.index === 2) {
+              const row = rows[data.row.index];
+              if (row) {
+                const tone = tones[row.status];
+                data.cell.styles.fillColor = tone.fill;
+                data.cell.styles.textColor = tone.ink;
+                data.cell.styles.fontStyle = "bold";
+              }
+            }
+            if (data.column.index === 7) data.cell.styles.fontStyle = "bold";
+          },
+          didDrawPage: (data) => {
+            if (data.pageNumber > 1) {
+              const smallLogoWidth = 43;
+              doc.addImage(logoBytes, "PNG", margin, 4, smallLogoWidth, smallLogoWidth * logo.height / logo.width);
+              doc.setFont("helvetica", "bold");
+              doc.setTextColor(...navy);
+              doc.setFontSize(10);
+              doc.text("DAILY ATTENDANCE REPORT", pageWidth - margin, 10, { align: "right" });
+              doc.setFont("helvetica", "normal");
+              doc.setTextColor(...muted);
+              doc.setFontSize(8);
+              doc.text(dateLabel, pageWidth - margin, 15, { align: "right" });
+              doc.setDrawColor(...brandRed);
+              doc.setLineWidth(0.45);
+              doc.line(margin, 20, pageWidth - margin, 20);
+            }
+          },
+        });
+
+        // Footer on each page, including continuation pages.
+        const totalPages = doc.getNumberOfPages();
+        for (let page = 1; page <= totalPages; page++) {
+          doc.setPage(page);
+          doc.setDrawColor(220, 226, 234);
+          doc.setLineWidth(0.25);
+          doc.line(margin, pageHeight - 11, pageWidth - margin, pageHeight - 11);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          doc.setTextColor(...muted);
+          doc.text("WorkGuard360 | Attendance Management", margin, pageHeight - 6);
+          doc.text(`Page ${page} of ${totalPages}`, pageWidth - margin, pageHeight - 6, { align: "right" });
+        }
+        doc.save(filename + ".pdf");
+      }
+    } catch (err) {
+      setDailyExportError(err instanceof Error ? err.message : "Unable to export daily attendance.");
+    } finally {
+      setDailyExportBusy("");
+      dailyExportLock.current = false;
+    }
+  }
 
   // Excel export function.
   function exportAttendanceExcel() {
@@ -1703,7 +2080,7 @@ useEffect(() => {
 
       {/* Selected date attendance editor (admin only) */}
       {isAdmin && <div className="selected-date-attendance">
-        <div className="selected-date-heading">
+        <div className="selected-date-heading wg-daily-report-heading">
           <div>
             <h3>{selectedDateLabel}</h3>
 
@@ -1713,7 +2090,26 @@ useEffect(() => {
                 : "Individual employee attendance"}
             </p>
           </div>
+          <div className="wg-daily-report-actions" aria-label="Export selected date attendance">
+            <button
+              type="button"
+              className="wg-daily-report-excel"
+              disabled={Boolean(dailyExportBusy) || loading || Boolean(savingId) || visibleEmployees.length === 0}
+              onClick={() => void exportDailyAttendance("excel")}
+            >
+              {dailyExportBusy === "excel" ? "Exporting..." : "↓ Daily Excel"}
+            </button>
+            <button
+              type="button"
+              className="wg-daily-report-pdf"
+              disabled={Boolean(dailyExportBusy) || loading || Boolean(savingId) || visibleEmployees.length === 0}
+              onClick={() => void exportDailyAttendance("pdf")}
+            >
+              {dailyExportBusy === "pdf" ? "Exporting..." : "↓ Daily PDF"}
+            </button>
+          </div>
         </div>
+        {dailyExportError && <p className="error-message" role="alert">{dailyExportError}</p>}
 
         {error && <p className="error-message">{error}</p>}
         {success && <p className="success-message">{success}</p>}

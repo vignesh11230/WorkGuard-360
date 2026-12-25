@@ -6,7 +6,7 @@ import type { PoolClient } from 'pg';
 import { pool } from './db';
 import multer from 'multer';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { unlink } from 'node:fs/promises';
 const router = Router(); // mount after authenticateToken
@@ -34,6 +34,73 @@ async function notifySample(c: PoolClient, employeeId: unknown, title: string, m
  await c.query('RELEASE SAVEPOINT sample_notification');
 }
 const fail=(message:string):never=>{throw new Error(message);};
+// DS process confirmation: derive requirements only from the saved sample plan.
+// A plan fingerprint prevents a stale workspace from confirming changed specifications.
+type SampleProcessRequirement = { id:string; label:string; detail?:string };
+const sampleProcessNames = new Set([
+ 'Varnish','Lamination','UV finish','Foil','Emboss','Cutting','Hole punching',
+ 'Scoring','Folding','Pasting','Die cutting'
+]);
+function sampleProcessChecklist(s: {
+ id:unknown; sample_revision:unknown; artwork_revision:unknown; sample_method:unknown;
+ material_details:unknown; finishing_details:unknown; requested_quantity:unknown;
+}) {
+ const method=String(s.sample_method??'');
+ const finishing=String(s.finishing_details??'');
+ const fingerprint=createHash('sha256').update(JSON.stringify([
+  String(s.id),String(s.sample_revision),String(s.artwork_revision),method,
+  String(s.material_details??''),finishing,String(s.requested_quantity)
+ ])).digest('hex');
+ const marker=`[[sample-process-v1:${fingerprint}]]`;
+ const steps:Array<{label:string;detail?:string}>=[];
+ const additional:string[]=[];
+ const seen=new Set<string>();
+ for(const raw of finishing.split('; ')) {
+  const part=raw.trim();
+  if(!part||part.toLowerCase()==='none'||seen.has(part))continue;
+  seen.add(part);
+  const [name,...rest]=part.split(' — ');
+  const detail=rest.join(' — ').trim();
+  // Washcare printing method is a specification, not a selected finishing operation.
+  if(name==='Washcare printing')continue;
+  if(name==='Die cutting'){
+   if(detail&&detail!=='Not required')steps.push({label:detail,detail:'Die cutting'});
+   continue;
+  }
+  if(sampleProcessNames.has(name)) steps.push({label:name,...(detail?{detail}:{})});
+  else additional.push(part);
+ }
+ if(additional.length)steps.push({label:'Additional finishing instructions completed',detail:additional.join('; ')});
+ const requirements:SampleProcessRequirement[]=steps.map((step,index)=>({
+  id:createHash('sha256').update(`${fingerprint}:selected-finishing-v2:${index}`).digest('hex'),...step
+ }));
+ return {requirements,marker};
+}
+function validateSampleProcessConfirmation(checklist:ReturnType<typeof sampleProcessChecklist>, submitted:unknown, note:string) {
+ const required=checklist.requirements;
+ // No planned finishing operation means no checklist and no extra delivery restriction.
+ if(required.length===0){
+  if(submitted!==undefined&&(!Array.isArray(submitted)||submitted.length!==0))fail('The sample plan changed. Reopen the sample before delivery.');
+  return '';
+ }
+ if(!Array.isArray(submitted)||submitted.length!==required.length||
+    submitted.some(v=>typeof v!=='string')||
+    new Set(submitted).size!==required.length||
+    required.some(step=>!submitted.includes(step.id))) {
+  fail('Confirm every required process before recording client delivery. If the plan changed, reopen the sample.');
+ }
+ const labels=required.map(step=>step.label+(step.detail&&step.label!=='Additional finishing instructions completed'?' — '+step.detail.slice(0,100):''));
+ const eventNote=`Process checklist confirmed: ${labels.join('; ')}.${note?' Note: '+note:''} ${checklist.marker}`;
+ if(eventNote.length>4000)fail('The note is too long to save with the process checklist. Please shorten it.');
+ return eventNote;
+}
+function savedSampleProcessConfirmation(events:Array<{action?:string;note?:string|null;actor?:string;created_at?:unknown}>, marker:string) {
+ const event=events.find(e=>['submit','deliver'].includes(e.action||'')&&
+  typeof e.note==='string'&&e.note.startsWith('Process checklist confirmed:')&&e.note.includes(marker));
+ return event?{actor:event.actor||'',created_at:event.created_at}:null;
+}
+
+
 router.get('/sample-eligible-products',async(req,res)=>{try{const r=await pool.query(`SELECT p.id::text AS id,p.request_id::text AS request_id,p.product,p.stage,r.customer,coalesce(p.responsible_employee_id,p.designer_id)::text AS owner_id FROM public.pre_order_products p JOIN public.pre_order_requests r ON r.id=p.request_id LEFT JOIN LATERAL (SELECT s.* FROM public.pre_order_samples s WHERE s.product_id=p.id ORDER BY s.sample_revision DESC LIMIT 1) s ON true WHERE p.stage='artwork_approved' AND p.sample_required IS TRUE AND p.sample_decision_revision=p.revision AND NOT EXISTS (SELECT 1 FROM public.pre_order_events e WHERE e.product_id=p.id AND e.action='request_deleted') AND NOT EXISTS (SELECT 1 FROM public.pre_order_samples multi WHERE multi.product_id=p.id AND multi.physical_product_no>1) AND (s.id IS NULL OR s.status IN ('needs_correction','artwork_correction') OR EXISTS (SELECT 1 FROM public.pre_order_sample_events e WHERE e.sample_id=s.id AND e.action='sample_deleted')) AND ($1::boolean OR coalesce(p.responsible_employee_id,p.designer_id)::text=$2) ORDER BY r.customer,p.product`,[admin(req.user!),emp(req.user!)]);res.json(r.rows);}catch(e){console.error(e);res.status(500).json({message:'Unable to load eligible products'});}});
 router.get('/samples',async(req,res)=>{
  const u=req.user!;
@@ -45,8 +112,12 @@ router.get('/samples/:sid',async(req,res)=>{
  const s=(await pool.query('SELECT * FROM public.pre_order_samples WHERE id=$1',[req.params.sid])).rows[0];
  if(!s||!access(s,req.user!)){res.sendStatus(404);return;}
  const [checks,events,files]=await Promise.all([pool.query('SELECT * FROM public.pre_order_sample_checks WHERE sample_id=$1',[s.id]),pool.query('SELECT * FROM public.pre_order_sample_events WHERE sample_id=$1 ORDER BY id DESC',[s.id]),pool.query('SELECT id,file_type,original_name,file_size,uploaded_by,created_at FROM public.pre_order_sample_files WHERE sample_id=$1 ORDER BY id DESC',[s.id])]);
- res.json({sample:s,checks:checks.rows[0]||null,events:events.rows,files:files.rows});
+ const processChecklist=sampleProcessChecklist(s);
+ res.json({sample:s,checks:checks.rows[0]||null,events:events.rows,files:files.rows,
+  process_requirements:processChecklist.requirements,
+  process_confirmation:savedSampleProcessConfirmation(events.rows,processChecklist.marker)});
 });
+
 async function createSample(c: PoolClient, productId: string, b: any, u: any, physicalNo = 1, physicalName?: string, page = "") {
  const a=text(b.assigned_employee_id),q=null,method=text(b.sample_method);
  for(const key of ['material_details','finishing_details']){if(b[key]!==undefined&&(typeof b[key]!=='string'||b[key].length>4000))fail('Invalid or oversized '+key);}
@@ -143,15 +214,22 @@ router.post('/samples/:sid/action',async(req,res)=>{
 &&!(s.status==='approved'&&action==='file')))fail('Permission, current status, approved revision and note required');
  const has=async(type:string)=>!!(await c.query('SELECT 1 FROM public.pre_order_sample_files WHERE sample_id=$1 AND file_type=$2',[s.id,type])).rowCount;
  let next='';
+ let processConfirmationNote='';
  if(s.status==='planning'&&action==='start'&&emp(u)===s.assigned_employee_id)next='preparation';
  if(['planning','preparation','quality_check'].includes(s.status)&&action==='submit'&&emp(u)===s.assigned_employee_id){if (
   !qty(b.prepared_quantity) ||
   b.prepared_quantity < s.requested_quantity
 ) {
   fail('Prepared quantity must be at least the requested quantity');
-}await c.query('UPDATE public.pre_order_samples SET prepared_quantity=$2 WHERE id=$1',[s.id,b.prepared_quantity]);next='ready_for_delivery';}
+}
+ // Preparation is recorded independently; the mandatory confirmation belongs to client delivery.
+ await c.query('UPDATE public.pre_order_samples SET prepared_quantity=$2 WHERE id=$1',[s.id,b.prepared_quantity]);next='ready_for_delivery';}
 
- if(s.status==='ready_for_delivery'&&emp(u)===s.assigned_employee_id&&action==='deliver'){if(!qty(b.delivered_quantity)||b.delivered_quantity>s.prepared_quantity||!text(b.delivered_to)||!/^\d{4}-\d{2}-\d{2}$/.test(text(b.delivery_date)))fail('Valid delivery details required');await c.query('UPDATE public.pre_order_samples SET delivered_quantity=$2,delivered_to=$3,delivery_date=$4 WHERE id=$1',[s.id,b.delivered_quantity,text(b.delivered_to),b.delivery_date]);next='customer_review';}
+ if(s.status==='ready_for_delivery'&&emp(u)===s.assigned_employee_id&&action==='deliver'){if(!qty(b.delivered_quantity)||b.delivered_quantity>s.prepared_quantity||!text(b.delivered_to)||!/^\d{4}-\d{2}-\d{2}$/.test(text(b.delivery_date)))fail('Valid delivery details required');
+ // Confirm planned finishing at client delivery only; no finishing means normal delivery.
+ // Validate the exact current plan while holding the row lock; record confirmation and delivery atomically.
+ processConfirmationNote=validateSampleProcessConfirmation(sampleProcessChecklist(s),b.process_checks,note);
+ await c.query('UPDATE public.pre_order_samples SET delivered_quantity=$2,delivered_to=$3,delivery_date=$4 WHERE id=$1',[s.id,b.delivered_quantity,text(b.delivered_to),b.delivery_date]);next='customer_review';}
  if(s.status==='customer_review'&&emp(u)===s.assigned_employee_id){if(action==='approve'){
   next='approved';
 }if(action==='correct')next='needs_correction';if(action==='artwork_correct'){next='artwork_correction';await c.query("UPDATE public.pre_order_products SET stage='artwork',revision=revision+1,updated_at=now() WHERE id=$1",[p.id]);await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)',[p.id,p.revision,'sample:artwork_correction',note,u.username]);}if(next)await c.query('UPDATE public.pre_order_samples SET approval_note=$2 WHERE id=$1',[s.id,note]);}
@@ -174,7 +252,7 @@ router.post('/samples/:sid/action',async(req,res)=>{
   next = 'filed';
 }
  if(!next)fail('Action not permitted');
- await c.query('UPDATE public.pre_order_samples SET status=$2,updated_at=now() WHERE id=$1',[s.id,next]);await c.query('INSERT INTO public.pre_order_sample_events(sample_id,action,note,actor) VALUES($1,$2,$3,$4)',[s.id,action,action==='file' ? `Physical sample retained: ${b.retained ? 'Yes' : 'No'}. ${note}` : (note || (action==='submit'?'Preparation completed':action==='deliver'?'Delivery recorded':action==='approve'?'Customer approved':'Correction requested')),u.username]);
+ await c.query('UPDATE public.pre_order_samples SET status=$2,updated_at=now() WHERE id=$1',[s.id,next]);await c.query('INSERT INTO public.pre_order_sample_events(sample_id,action,note,actor) VALUES($1,$2,$3,$4)',[s.id,action,action==='file' ? `Physical sample retained: ${b.retained ? 'Yes' : 'No'}. ${note}` : (processConfirmationNote || note || (action==='submit'?'Preparation completed':action==='deliver'?'Delivery recorded':action==='approve'?'Customer approved':'Correction requested')),u.username]);
  const notificationTitles: Record<string,string> = {
   ready_for_delivery:'Sample ready for delivery', customer_review:'Customer sample approval pending',
   needs_correction:'Sample correction required', artwork_correction:'Artwork correction required',

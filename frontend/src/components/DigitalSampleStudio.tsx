@@ -50,9 +50,12 @@ type Sample = {
   master_sample_reference: string;
 };
 
+type SampleProcessRequirement = { id: string; label: string; detail?: string };
 type Detail = {
   sample: Sample;
   checks: Record<string, boolean> | null;
+  process_requirements?: SampleProcessRequirement[];
+  process_confirmation?: { actor: string; created_at: string } | null;
   events: {
     id: string;
     action: string;
@@ -196,6 +199,10 @@ export default function DigitalSampleStudio({
   const materialSummary = [spec.category, spec.material, spec.size === 'Custom size' ? spec.custom.trim() : spec.size, spec.category === 'Board' && spec.gsm ? `${spec.gsm} GSM` : ''].filter(Boolean).join(' · ');
   const finishingSummary = Object.keys(finishOptions).filter(k => spec.finishes[k]).map(k => [k, spec.types[k] === 'Custom' ? spec.foil.trim() : spec.types[k]].filter(Boolean).join(' — ')).concat(plan.sample_method === 'Digital printing' && spec.dieMethod ? [`Die cutting — ${spec.dieMethod}`] : [], spec.category === 'Washcare' && spec.washcareMethod ? [`Washcare printing — ${spec.washcareMethod}`] : [], spec.notes.trim() ? [spec.notes.trim()] : []).join('; ');
   const [fields, G] = useState<Record<string, string>>({});
+  const [processChecks,setProcessChecks]=useState<string[]>([]);
+  // Never carry confirmations from a different sample or employee.
+  // A same-sample photo refresh keeps only matching server-generated checklist IDs.
+  useEffect(()=>{setProcessChecks([]);},[selected,user.employeeId,user.role]);
   const [customerDecision, setCustomerDecision] = useState<'approve' | 'correct' | 'artwork_correct' | ''>('');
   const [retained, T] = useState<boolean | null>(null);
   const [batchRetention,setBatchRetention]=useState<Record<string,boolean>>({});
@@ -298,6 +305,10 @@ export default function DigitalSampleStudio({
   };
 
   const s = detail?.sample;
+  const processRequirementsAvailable=Array.isArray(detail?.process_requirements);
+  const processRequirements=processRequirementsAvailable?(detail?.process_requirements??[]):[];
+  const confirmedProcessCount=processRequirements.filter(step=>processChecks.includes(step.id)).length;
+  const processChecklistReady=processRequirementsAvailable&&confirmedProcessCount===processRequirements.length;
   const filingSiblings = s?.status==='approved' ? rows.filter(r=>String(r.id)!==String(s.id)&&String(r.product_id)===String(s.product_id)&&r.artwork_revision===s.artwork_revision&&r.status==='approved'&&String(r.assigned_employee_id)===String(user.employeeId||'')) : [];
   const batchItems = filingSiblings.filter(r=>typeof batchRetention[r.id]==='boolean');
   const fileTogether=()=>{if(!s||retained===null||!batchItems.length||busy)return;void run(()=>api('/samples/batch-file',{items:[{id:String(s.id),retained,note:fields.note||''},...batchItems.map(r=>({id:String(r.id),retained:batchRetention[r.id],note:''}))]}));};
@@ -366,6 +377,10 @@ export default function DigitalSampleStudio({
 
   const act = (action: string) => {
     if (!s) return;
+    if (action==='deliver'&&!processChecklistReady) {
+      E(processRequirementsAvailable?'Confirm every selected process before recording client delivery.':'Process checklist unavailable. Reopen this sample after updating the backend.');
+      return;
+    }
 
     void run(() =>
       api(`/samples/${s.id}/action`, {
@@ -374,6 +389,9 @@ export default function DigitalSampleStudio({
         status: s.status,
         prepared_quantity: Number(fields.prepared_quantity ?? (s.status === 'quality_check' ? s.prepared_quantity : '')),
         delivered_quantity: Number(fields.delivered_quantity),
+        ...(action==='deliver'
+          ? {process_checks:processRequirements.filter(step=>processChecks.includes(step.id)).map(step=>step.id)}
+          : {}),
         retained
       })
     );
@@ -394,13 +412,46 @@ export default function DigitalSampleStudio({
         !(s?.status === 'approved' && a === 'file') &&
         !fields.note?.trim()
       ) ||
-      (a === 'file' && retained === null)
+      (a === 'file' && retained === null) ||
+      (a==='deliver'&&!processChecklistReady)
     }
     onClick={() => act(a)}
   >
     {title}
   </button>
 );
+  const processChecklist = () => (
+    <fieldset className="ds-process-checklist">
+      <legend><CircleCheck size={15}/> Pre-delivery process confirmation <span>*</span></legend>
+      {!processRequirementsAvailable ? (
+        <p className="ds-process-pending" role="status">Checklist unavailable. Update the backend and reopen this sample.</p>
+      ) : (
+        <>
+          <div className="ds-process-progress-head">
+            <span>Confirm only the operations selected in the sample plan.</span>
+            <strong aria-live="polite">{confirmedProcessCount}/{processRequirements.length} confirmed</strong>
+          </div>
+          <div className="ds-process-progress" role="progressbar" aria-label="Process confirmation progress"
+            aria-valuemin={0} aria-valuemax={processRequirements.length} aria-valuenow={confirmedProcessCount}>
+            <span style={{width:`${confirmedProcessCount/processRequirements.length*100}%`}}/>
+          </div>
+          <div className="ds-process-items">
+            {processRequirements.map(step=>(
+              <label key={step.id} className={`ds-process-item ${processChecks.includes(step.id)?'is-confirmed':''}`}>
+                <input type="checkbox" checked={processChecks.includes(step.id)} disabled={busy}
+                  onChange={e=>{const checked=e.target.checked;setProcessChecks(old=>checked?[...old.filter(id=>id!==step.id),step.id]:old.filter(id=>id!==step.id));}}/>
+                <span><strong>{step.label}</strong>{step.detail&&<small>{step.detail}</small>}</span>
+              </label>
+            ))}
+          </div>
+          <p className={processChecklistReady?'ds-process-ready':'ds-process-pending'} role="status">
+            {processChecklistReady?'All required processes confirmed. Ready to record client delivery.':'Confirm every applicable process before client delivery.'}
+          </p>
+        </>
+      )}
+    </fieldset>
+  );
+
   const upload = (type: string, title: string) =>
     s && (
       <PreOrderUpload
@@ -986,8 +1037,6 @@ export default function DigitalSampleStudio({
                           'note',
                           'Preparation note (optional)'
                         )}
-
-                        
                       </section>
                     )}
 
@@ -996,7 +1045,8 @@ export default function DigitalSampleStudio({
                   {mine(s.assigned_employee_id) &&
                     s.status === 'ready_for_delivery' && (
                       <section className="ds-command-prep ds-command-delivery">
-                        <h4>Delivery details</h4>
+                        <h4>Client delivery</h4>
+                        {(!processRequirementsAvailable||processRequirements.length>0)&&processChecklist()}
                         <div className="ds-workbench-upload">{upload(
                           'delivery_evidence',
                           'Delivery evidence (optional)'
@@ -1127,6 +1177,12 @@ export default function DigitalSampleStudio({
                             </div>;
                           }) : <p>{s.finishing_details || 'Not recorded'}</p>}
                           </div>
+                          {detail.process_confirmation && !['planning','preparation','quality_check','ready_for_delivery'].includes(s.status) && (
+                            <div className="ds-process-confirmation">
+                              <CircleCheck size={16}/>
+                              <span><strong>Process confirmation recorded</strong><small>{detail.process_confirmation.actor} · {new Date(detail.process_confirmation.created_at).toLocaleString('en-IN')}</small></span>
+                            </div>
+                          )}
                           <button type="button" className="ds-history-trigger" aria-expanded={historyOpen} aria-controls="ds-history-panel" onClick={() => setHistoryOpen(v => !v)}><History size={18}/><span>Activity history <small>{detail.events.length} events</small></span><ChevronRight size={17}/></button>
                         </section>
                       </>;
@@ -1161,7 +1217,7 @@ export default function DigitalSampleStudio({
                 <div><small>NEXT ACTION</small><strong>{label(displayStage(s.status))}</strong></div>
                 <div className="ds-executive-actions">
                   {['planning','preparation','quality_check'].includes(s.status) && button('submit','Complete preparation')}
-                  {s.status === 'ready_for_delivery' && button('deliver','Record delivery')}
+                  {s.status === 'ready_for_delivery' && button('deliver','Record client delivery')}
                   {s.status === 'customer_review' && (customerDecision ? button(customerDecision, customerDecision === 'approve' ? 'Approve sample' : customerDecision === 'correct' ? 'Request sample correction' : 'Request artwork correction') : <button type="button" className="po-primary" disabled>Select customer decision</button>)}
                   {s.status === 'approved' && (batchItems.length ? <button type="button" className="po-primary" disabled={busy||retained===null} onClick={fileTogether}>File {batchItems.length+1} products together</button> : button('file','File master sample'))}
                 </div>
@@ -1175,7 +1231,7 @@ export default function DigitalSampleStudio({
                       {detail.events.map(e => (
                         <div className="ds-event" key={e.id}>
                           <b>{label(e.action)}</b>
-                          {e.note && <p>{e.note}</p>}
+                          {e.note && <p>{e.note.replace(/\s*\[\[sample-process-v1:[a-f0-9]{64}\]\]/g,'')}</p>}
                           <small>{e.actor} · {new Date(e.created_at).toLocaleString('en-IN')}</small>
                         </div>
                       ))}
