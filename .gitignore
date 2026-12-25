@@ -1,1 +1,25 @@
+# Actual credentials and local-only configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Dependencies and generated builds
+node_modules/
+dist/
+dist-ssr/
+
+# Local WorkGuard360 documents and artwork uploads
 /backend/uploads/
+/backend/storage/
+
+# Local downloads and extracted backup copies (never commit these)
+/WorkGuard360-Latest/
+/*.zip
+*.backup
+*.dump
+*.log
+
+# Local editor / OS files
+.DS_Store
+Thumbs.db
