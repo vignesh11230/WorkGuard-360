@@ -147,7 +147,8 @@ router.get(
   async (_req: Request, res: Response) => {
     try {
       const result = await pool.query(
-        `SELECT id, employee_id, username, role, is_active, created_at
+        `SELECT id, employee_id, username, role, is_active, created_at, xmin::text AS wg_read_version,
+           EXISTS (SELECT 1 FROM public.wg_read_legacy_versions b WHERE b.scope='account' AND b.record_key=app_users.id::text AND b.version=app_users.xmin::text) AS wg_read_legacy
          FROM public.app_users
          WHERE role = 'employee'
          ORDER BY created_at DESC`

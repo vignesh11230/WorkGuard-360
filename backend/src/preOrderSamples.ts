@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import type { PoolClient } from 'pg';
 import { pool } from './db';
+import { recordSamplePlanAlteration } from './jobInstructions';
 import multer from 'multer';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -23,10 +24,17 @@ const access=(s:any,u:any)=>admin(u)||String(s.assigned_employee_id)===emp(u);
 async function notifySample(c: PoolClient, employeeId: unknown, title: string, message: string, target: string, admins = false) {
  await c.query('SAVEPOINT sample_notification');
  try {
+  const [kind, recordId] = target.split(':');
+  const context = (await c.query(kind==='sample'
+   ? `SELECT r.customer,p.product FROM public.pre_order_samples s JOIN public.pre_order_products p ON p.id=s.product_id
+      JOIN public.pre_order_requests r ON r.id=p.request_id WHERE s.id=$1`
+   : `SELECT r.customer,p.product FROM public.pre_order_products p
+      JOIN public.pre_order_requests r ON r.id=p.request_id WHERE p.id=$1`, [recordId])).rows[0];
+  const label = context ? [context.customer,context.product].filter(Boolean).join(' · ') : '';
   await c.query(`INSERT INTO public.notifications(user_id,title,message,notification_type)
    SELECT id,$2,$3,'pre_order' FROM public.app_users
    WHERE is_active=TRUE AND ((role='employee' AND employee_id::text=$1) OR ($4::boolean AND role='admin'))`,
-   [String(employeeId ?? ''),title,`${message} [preorder:${target}]`,admins]);
+   [String(employeeId ?? ''),title,`${label ? label + ': ' : ''}${message} [preorder:${target}]`,admins]);
  } catch (error) {
   await c.query('ROLLBACK TO SAVEPOINT sample_notification');
   console.error('[Sample notification] Delivery failed; sample workflow remains available.',error);
@@ -111,9 +119,27 @@ router.get('/samples/:sid',async(req,res)=>{
  if(!id(req.params.sid)){res.sendStatus(400);return;}
  const s=(await pool.query('SELECT * FROM public.pre_order_samples WHERE id=$1',[req.params.sid])).rows[0];
  if(!s||!access(s,req.user!)){res.sendStatus(404);return;}
- const [checks,events,files]=await Promise.all([pool.query('SELECT * FROM public.pre_order_sample_checks WHERE sample_id=$1',[s.id]),pool.query('SELECT * FROM public.pre_order_sample_events WHERE sample_id=$1 ORDER BY id DESC',[s.id]),pool.query('SELECT id,file_type,original_name,file_size,uploaded_by,created_at FROM public.pre_order_sample_files WHERE sample_id=$1 ORDER BY id DESC',[s.id])]);
+ // Current events stay unchanged for preparation/delivery confirmation.
+ // The display-only history additionally retains earlier decisions for the same
+ // physical product, but never exposes another employee's restricted sample.
+ const u=req.user!;
+ const [checks,events,files,history]=await Promise.all([
+  pool.query('SELECT * FROM public.pre_order_sample_checks WHERE sample_id=$1',[s.id]),
+  pool.query('SELECT * FROM public.pre_order_sample_events WHERE sample_id=$1 ORDER BY id DESC',[s.id]),
+  pool.query('SELECT id,file_type,original_name,file_size,uploaded_by,created_at FROM public.pre_order_sample_files WHERE sample_id=$1 ORDER BY id DESC',[s.id]),
+  pool.query(`SELECT e.id,e.action,e.note,e.actor,e.created_at,h.sample_revision
+   FROM public.pre_order_sample_events e
+   JOIN public.pre_order_samples h ON h.id=e.sample_id
+   WHERE h.id=$1 OR (
+    h.product_id=$2 AND h.physical_product_no=$3 AND h.sample_revision<$4
+    AND ($5::boolean OR h.assigned_employee_id::text=$6)
+    AND e.action IN ('approve','correct','artwork_correct')
+    AND NOT EXISTS (SELECT 1 FROM public.pre_order_sample_events removed
+                    WHERE removed.sample_id=h.id AND removed.action='sample_deleted')
+   ) ORDER BY e.id DESC`,[s.id,s.product_id,s.physical_product_no,s.sample_revision,admin(u),emp(u)])
+ ]);
  const processChecklist=sampleProcessChecklist(s);
- res.json({sample:s,checks:checks.rows[0]||null,events:events.rows,files:files.rows,
+ res.json({sample:s,checks:checks.rows[0]||null,events:events.rows,files:files.rows,history_events:history.rows,
   process_requirements:processChecklist.requirements,
   process_confirmation:savedSampleProcessConfirmation(events.rows,processChecklist.marker)});
 });
@@ -256,9 +282,9 @@ router.post('/samples/:sid/action',async(req,res)=>{
  const notificationTitles: Record<string,string> = {
   ready_for_delivery:'Sample ready for delivery', customer_review:'Customer sample approval pending',
   needs_correction:'Sample correction required', artwork_correction:'Artwork correction required',
-  approved:'Master filing required', filed:'Master sample filed'
+  approved:'Customer sample approved', filed:'Master sample filed'
  };
- if(notificationTitles[next]) await notifySample(c,next==='artwork_correction'?(p.responsible_employee_id||p.designer_id):s.assigned_employee_id,notificationTitles[next],`Sample S${s.sample_revision} · ${String(s.physical_product_name||p.product||'Product')}. Open Artwork & Sampling.`,next==='artwork_correction'?`artwork:${p.id}`:`sample:${s.id}`,next==='filed');
+ if(notificationTitles[next]) await notifySample(c,next==='artwork_correction'?(p.responsible_employee_id||p.designer_id):s.assigned_employee_id,notificationTitles[next],`Sample S${s.sample_revision} · ${String(s.physical_product_name||p.product||'Product')}. Open Artwork & Sampling.${next==='approved'?' Master filing required.':''}`,next==='artwork_correction'?`artwork:${p.id}`:`sample:${s.id}`,['filed','customer_review','approved'].includes(next));
  await c.query('COMMIT');res.json({success:true,status:next});
  }catch(e){await c.query('ROLLBACK');res.status(400).json({message:e instanceof Error?e.message:'Action failed'});}finally{c.release();}
 });
@@ -304,13 +330,16 @@ router.patch('/samples/:sid',async(req,res)=>{
   await retireSample(c,s,req.user!.username,'Superseded by edited plan; previous status: '+s.status);
   const created=await c.query(`INSERT INTO public.pre_order_samples(product_id,artwork_revision,sample_revision,sample_method,requested_quantity,assigned_employee_id,quality_employee_id,target_date,material_details,finishing_details,created_by,physical_product_no,physical_product_name,artwork_page_reference) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,[s.product_id,s.artwork_revision,Number(s.sample_revision)+1,method,b.requested_quantity,a,q,b.target_date,b.material_details,b.finishing_details,req.user!.username,s.physical_product_no,s.physical_product_name??p.product,s.artwork_page_reference]);
   await c.query('INSERT INTO public.pre_order_sample_events(sample_id,action,note,actor) VALUES($1,$2,$3,$4)',[created.rows[0].id,'created','Replanned from sample '+s.id+'; assignment reason: '+text(b.assignment_reason),req.user!.username]);
-  await notifySample(c,a,'Sample preparation required','A revised sample plan is ready. Open Digital samples.',`sample:${created.rows[0].id}`);
-  await c.query('COMMIT');res.json({success:true,id:created.rows[0].id});return;
+  const alteration=await recordSamplePlanAlteration(c,req.user!,created.rows[0].id,s,b);
+  if(!alteration)await notifySample(c,a,'Sample preparation required','A revised sample plan is ready. Open Digital samples.',`sample:${created.rows[0].id}`);
+
+  await c.query('COMMIT');res.json({success:true,id:created.rows[0].id,...(alteration?{instruction_notified:alteration.notified}:{})});return;
  }
  await c.query('UPDATE public.pre_order_samples SET sample_method=$2,requested_quantity=$3,assigned_employee_id=$4,quality_employee_id=$5,target_date=$6,material_details=$7,finishing_details=$8,updated_at=now() WHERE id=$1',[s.id,method,b.requested_quantity,a,q,b.target_date,b.material_details,b.finishing_details]);
  await c.query('INSERT INTO public.pre_order_sample_events(sample_id,action,note,actor) VALUES($1,$2,$3,$4)',[s.id,'plan_edited',JSON.stringify({assignment_reason:text(b.assignment_reason),previous:{method:s.sample_method,quantity:s.requested_quantity,assigned:s.assigned_employee_id,quality:s.quality_employee_id,date:s.target_date,material:s.material_details,finishing:s.finishing_details}}),req.user!.username]);
- if(a!==String(s.assigned_employee_id)) await notifySample(c,a,'Sample assigned','A sample plan has been assigned to you. Open Digital samples.',`sample:${s.id}`);
- await c.query('COMMIT');res.json({success:true});
+ const alteration=await recordSamplePlanAlteration(c,req.user!,s.id,s,b);
+ if(!alteration&&a!==String(s.assigned_employee_id)) await notifySample(c,a,'Sample assigned','A sample plan has been assigned to you. Open Digital samples.',`sample:${s.id}`);
+ await c.query('COMMIT');res.json({success:true,...(alteration?{instruction_notified:alteration.notified}:{})});
  }catch(e){await c.query('ROLLBACK');res.status(400).json({message:e instanceof Error?e.message:'Edit failed'});}finally{c.release();}
 });
 router.delete('/samples/:sid',async(req,res)=>{

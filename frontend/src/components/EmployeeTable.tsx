@@ -1,3 +1,4 @@
+import { useReadIndex, fields } from "../utils/readUnread";
 import { useMemo, useState } from "react";
 import type { Employee, EmploymentStatus } from "../types/employee";
 import "./EmployeeTable.css";
@@ -17,6 +18,7 @@ const STATUS_LABELS: Record<EmploymentStatus, string> = {
 };
 
 function EmployeeTable({ employees, onEdit, onDelete, onStatusChange }: EmployeeTableProps) {
+  const reads=useReadIndex("employee",employees,e=>e.id,e=>fields(e,["id","employee_code","first_name","last_name","department","designation","employment_status","email","updated_at"]));
   const [pendingDelete, setPendingDelete] = useState<Employee | null>(null);
   const [confirmation, setConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -68,14 +70,14 @@ function EmployeeTable({ employees, onEdit, onDelete, onStatusChange }: Employee
             {sortedEmployees.map((employee) => {
               const name = `${employee.first_name} ${employee.last_name ?? ""}`.trim();
               const initials = `${employee.first_name?.charAt(0) ?? ""}${employee.last_name?.charAt(0) ?? ""}`.toUpperCase();
-              return <tr key={employee.id}>
+              return <tr key={employee.id} {...reads.passive(employee)}>
                 <td><div className="wg-directory-person"><span className="wg-directory-avatar" aria-hidden="true">{initials || "?"}</span><div className="wg-directory-identity"><strong>{name}</strong><span title={employee.email ?? ""}>{employee.email || "No email provided"}</span></div></div></td>
                 <td><span className="wg-directory-code">{employee.employee_code}</span></td>
                 <td>{employee.department || "—"}</td>
                 <td>{employee.job_title || "—"}</td>
                 <td><span className={`wg-directory-status wg-directory-status--${employee.employment_status}`}><span className="wg-directory-dot" />{STATUS_LABELS[employee.employment_status]}</span></td>
                 <td><select className="wg-directory-status-select" value={employee.employment_status} onChange={(event) => void onStatusChange(employee.id, event.target.value as EmploymentStatus)} aria-label={`Change status for ${name}`}><option value="active">Active</option><option value="on_leave">On leave</option><option value="inactive">Inactive</option></select></td>
-                <td><div className="wg-directory-actions"><button type="button" className="wg-directory-edit" onClick={() => onEdit(employee)} aria-label={`Edit ${name}`}>Edit</button><button type="button" className="wg-directory-delete" onClick={() => { setPendingDelete(employee); setConfirmation(""); setDeleteError(""); }} aria-label={`Permanently delete ${name}`}>Delete</button></div></td>
+                <td><div className="wg-directory-actions"><button type="button" className="wg-directory-edit" onClick={() => {reads.markRead(employee);onEdit(employee);}} aria-label={`Edit ${name}`}>Edit</button><button type="button" className="wg-directory-delete" onClick={() => { setPendingDelete(employee); setConfirmation(""); setDeleteError(""); }} aria-label={`Permanently delete ${name}`}>Delete</button></div></td>
               </tr>;
             })}
           </tbody>

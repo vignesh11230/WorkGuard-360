@@ -1,3 +1,4 @@
+import { useReadIndex, fields } from "../utils/readUnread";
 import { useEffect, useState, useRef } from 'react';
 import { authHeaders } from '../utils/auth';
 import './SmartChecklist.css';
@@ -59,6 +60,8 @@ export default function EmployeeResponsibilities({
   const [items, I] = useState<Item[]>([]);
   const [drafts, D] = useState<Record<string, string>>({});
   const [date, DateSet] = useState(today);
+  const [itemsDate,setItemsDate]=useState(date);
+  const reads=useReadIndex("responsibility",itemsDate===date?items:[],x=>x.id+":"+itemsDate,x=>fields(x,["id","title","input_type","completed","quantity","wg_read_version"]));
   const [version, V] = useState(0);
   const [busy, B] = useState(false);
   const [error, X] = useState('');
@@ -111,6 +114,7 @@ export default function EmployeeResponsibilities({
       .then(d => {
         if (live) {
           I(d.items);
+          setItemsDate(date);
 
           D(
             Object.fromEntries(
@@ -160,6 +164,7 @@ export default function EmployeeResponsibilities({
     });
 
   function open(item: Item | null) {
+    if(item)reads.markRead(item);
     Target(employee);
     Edit(item);
     N(item?.title || '');
@@ -232,6 +237,7 @@ export default function EmployeeResponsibilities({
           {!loading && visible.map(({x, index}) => (
             <div
               key={x.id}
+              {...reads.passive(x)}
               className={
                 'sc-row ' + (x.completed ? 'sc-done' : '')
               }

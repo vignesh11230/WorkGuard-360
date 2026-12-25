@@ -101,6 +101,11 @@ router.get("/", async (req: Request, res: Response) => {
           WHEN e.id IS NULL
             THEN 'unavailable'
 
+          WHEN t.approver_user_id = $1::uuid
+            AND t.status = 'awaiting_approval'
+            AND o.status = 'active'
+            THEN 'awaiting_approval'
+
           WHEN t.assigned_employee_id = e.id
             AND (
               t.department_id IS NULL
@@ -147,6 +152,7 @@ router.get("/", async (req: Request, res: Response) => {
     return res.status(200).json({
       success: true,
       notifications: result.rows,
+      server_time: new Date().toISOString(),
     });
   } catch (error) {
     console.error("Get notifications error:", error);

@@ -13,13 +13,16 @@ router.use(preOrderFiles);
 const clean = (v: unknown) => typeof v === 'string' ? v.trim().slice(0, 4000) : '';
 // Deliver a general notification without making artwork availability depend on
 // the notification table's configuration. No draft content is included.
-async function notifyArtwork(c: PoolClient, employeeId: string, title: string, message: string, productId: unknown) {
+async function notifyArtwork(c: PoolClient, employeeId: string, title: string, message: string, productId: unknown, admins = false) {
  await c.query('SAVEPOINT artwork_notification');
  try {
+   const context = (await c.query(`SELECT r.customer, p.product FROM public.pre_order_products p
+     JOIN public.pre_order_requests r ON r.id=p.request_id WHERE p.id=$1`, [productId])).rows[0];
+   const label = context ? [context.customer,context.product].filter(Boolean).join(' · ') : '';
    await c.query(`INSERT INTO public.notifications(user_id,title,message,notification_type)
      SELECT id,$2,$3,'pre_order' FROM public.app_users
-     WHERE employee_id::text=$1 AND role='employee' AND is_active=TRUE`,
-     [String(employeeId),title,`${message} [preorder:artwork:${String(productId)}]`]);
+     WHERE is_active=TRUE AND ((employee_id::text=$1 AND role='employee') OR ($4::boolean AND role='admin'))`,
+     [String(employeeId),title,`${label ? label + ": " : ""}${message} [preorder:artwork:${String(productId)}]`,admins]);
  } catch (error) {
    await c.query('ROLLBACK TO SAVEPOINT artwork_notification');
    console.error('[Artwork notification] Delivery failed; task remains available in Artwork & Sampling.',error);
@@ -32,7 +35,7 @@ router.get('/employees', async (_req,res) => {
 });
 router.get('/shared-references', async(req,res)=>{
  try {
- const result=await pool.query(`SELECT p.id,p.product,r.customer,r.reference,r.instructions,r.created_at,
+ const result=await pool.query(`SELECT p.id,p.product,r.customer,r.reference,r.instructions,r.created_at,p.updated_at AS read_changed_at,
  (SELECT e.actor FROM public.pre_order_events e WHERE e.product_id=p.id AND e.action='created' ORDER BY e.id LIMIT 1) AS created_by
  FROM public.pre_order_products p JOIN public.pre_order_requests r ON r.id=p.request_id
  WHERE p.designer_id=$1 AND p.reviewer_id=$1 AND p.stage='artwork' AND NOT EXISTS(SELECT 1 FROM public.pre_order_events e WHERE e.product_id=p.id AND e.action='request_deleted') ORDER BY r.created_at DESC`,[req.user!.employeeId||null]);
@@ -170,7 +173,7 @@ router.post('/:id/action',async(req,res)=>{
  await c.query('UPDATE public.pre_order_products SET stage=$1,revision=$2,updated_at=now() WHERE id=$3',[next,rev,p.id]);
  await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)',[p.id,p.revision,`${p.stage}:${action}`,action==='sent'?`Via ${req.body.method}: ${note}`:(note||(action==='submit'?'Artwork submitted for review':p.stage==='internal_review'&&action==='approve'?'Artwork internally approved':'Customer approved')),user.username]);
  if(combined)await c.query('INSERT INTO public.pre_order_events(product_id,revision,action,note,actor) VALUES($1,$2,$3,$4,$5)',[p.id,p.revision,`customer_review:${next==='artwork_approved'?'approve':'correct'}`,note||'Customer approved',user.username]);
- // Notify only the next responsible employee after the validated stage transition.
+ // Notify the next responsible employee and, for customer milestones, administrators.
  if(p.stage==='artwork' && action==='submit'){
    await notifyArtwork(c,p.reviewer_id,'Artwork ready for review',`Revision A${p.revision} has been submitted. Open Artwork & Sampling to review the artwork.`,p.id);
  } else if(p.stage==='internal_review' && action==='correct'){
@@ -179,8 +182,10 @@ router.post('/:id/action',async(req,res)=>{
    await notifyArtwork(c,p.designer_id,'Artwork internally approved','Artwork is ready for customer communication. Open Artwork & Sampling.',p.id);
  } else if(p.stage==='customer_review' && next==='artwork'){
    await notifyArtwork(c,p.designer_id,'Customer artwork correction',`Revision A${rev} is ready for correction in Artwork & Sampling.`,p.id);
+ } else if(p.stage==='customer_review' && action==='sent'){
+   await notifyArtwork(c,'','Artwork sent for customer approval',`Revision A${p.revision} has been sent to the customer via ${req.body.method}. Open Artwork & Sampling.`,p.id,true);
  } else if(p.stage==='customer_review' && next==='artwork_approved'){
-   await notifyArtwork(c,p.responsible_employee_id || p.designer_id,'Customer artwork approved',`Revision A${p.revision} is approved. Open Artwork & Sampling to choose the next step.`,p.id);
+   await notifyArtwork(c,p.responsible_employee_id || p.designer_id,'Customer artwork approved',`Revision A${p.revision} is approved. Open Artwork & Sampling to choose the next step.`,p.id,true);
  }
  await c.query('COMMIT');res.json({success:true});
  }catch(e){await c.query('ROLLBACK');res.status(400).json({message:e instanceof Error?e.message:'Action failed'});}finally{c.release();}

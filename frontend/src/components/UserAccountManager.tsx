@@ -1,3 +1,4 @@
+import { useReadIndex, fields } from "../utils/readUnread";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { Employee } from "../types/employee";
@@ -45,6 +46,7 @@ function Icon({ name, size = 18 }: { name: "shield" | "user-plus" | "users" | "c
 
 export default function UserAccountManager({ employees }: Props) {
   const [accounts, setAccounts] = useState<UserAccount[]>([]);
+  const reads=useReadIndex("account",accounts,a=>a.id,a=>fields(a,["id","username","role","employee_id","is_active","updated_at","wg_read_version"]));
   const [employeeId, setEmployeeId] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -266,7 +268,7 @@ export default function UserAccountManager({ employees }: Props) {
           <div className="wg-ua-account-list">
             {filteredAccounts.map(account => {
               const name = employeeName(account);
-              return <div className="wg-ua-account" key={account.id}>
+              return <div className="wg-ua-account" key={account.id} {...reads.passive(account)}>
                 <div className="wg-ua-person"><span className="wg-ua-avatar">{initials(name)}</span><div><strong>{name}</strong><small>@{account.username}</small></div></div>
                 <span className={`wg-ua-status ${account.is_active ? "wg-ua-active" : "wg-ua-inactive"}`}>{account.is_active ? "Active" : "Inactive"}</span>
                 <div className="wg-ua-menu-wrap">

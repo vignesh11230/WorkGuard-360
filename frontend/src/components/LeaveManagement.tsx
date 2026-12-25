@@ -1,3 +1,4 @@
+import { useReadIndex } from "../utils/readUnread";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Employee } from "../types/employee";
@@ -81,6 +82,7 @@ function LeaveManagement({ employees, user, onClose }: LeaveManagementProps) {
   const isAdmin = user.role === "admin";
   const [applyOpen, setApplyOpen] = useState(false);
   const [leaves, setLeaves] = useState<LeaveRecord[]>([]);
+  const reads=useReadIndex("leave",leaves);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [balanceError, setBalanceError] = useState("");
   const [dashboardBalances, setDashboardBalances] = useState<LeaveBalance[]>([]);
@@ -680,7 +682,7 @@ function LeaveManagement({ employees, user, onClose }: LeaveManagementProps) {
           ) : (
             <div className="leave-request-list"><div className="pto-request-row pto-table-head"><span>Leave type{isAdmin ? " / Employee" : ""}</span><span>Dates</span><span>Duration</span><span>Status</span></div>
               {filteredLeaves.map((leave) => (
-                <article className={`leave-request-item wg-pto-${leave.status}`} key={leave.id}>
+                <article className={`leave-request-item wg-pto-${leave.status}`} key={leave.id} {...reads.passive(leave)}>
                   <div className="pto-request-row">
                     <div><strong>{leaveLabels[leave.leave_type]}</strong>{isAdmin && <small>{leave.first_name} {leave.last_name ?? ""} · {leave.employee_code}</small>}</div>
                     <span>{displayDate(leave.start_date)}{leave.start_date !== leave.end_date ? ` – ${displayDate(leave.end_date)}` : ""}</span>
@@ -755,7 +757,7 @@ function LeaveManagement({ employees, user, onClose }: LeaveManagementProps) {
           </div></header>
           <div className="lh-totals">{([['Allocated',totals.allocated],['Used',totals.used],['Remaining',totals.remaining]] as const).map(([label,value])=><div key={label}><span>{label}</span><strong>{ready?value:'—'} <small>days</small></strong></div>)}</div>
           {!balanceEmployeeId ? <p className="lh-note">Select an employee.</p> : balanceLoading ? <p className="lh-note" role="status">Loading leave balance…</p> : balanceError ? <p className="lh-note" role="alert">{balanceError} <button type="button" onClick={()=>void fetchDashboardBalances()}>Retry</button></p> : !ready ? <p className="lh-note">Leave allowance not configured for {balanceDashboardYear}.</p> : <div className="leave-balance-table-wrap"><table className="leave-balance-table"><thead><tr><th>Leave type</th><th>Allocated</th><th>Used</th><th>Remaining</th></tr></thead><tbody>{dashboardBalances.map(r=><tr key={r.id}><td>{leaveLabels[r.leave_type]}</td><td>{Number(r.total_days)}</td><td>{Number(r.used_days)}</td><td><strong>{Number(r.remaining_days)}</strong></td></tr>)}</tbody></table></div>}
-          <div className="lh-history"><h4>Requests</h4>{!balanceEmployeeId ? <p>Select an employee.</p> : loading ? <p>Loading requests…</p> : error ? <p role="alert">{error}</p> : !history.length ? <p>No requests for this year.</p> : <div className="leave-balance-table-wrap"><table className="leave-balance-table"><thead><tr><th>Leave type</th><th>Date</th><th>Status</th></tr></thead><tbody>{history.map(r=><tr key={r.id}><td>{leaveLabels[r.leave_type]}</td><td>{displayDate(r.start_date)}{r.start_date!==r.end_date?' – '+displayDate(r.end_date):''}</td><td><span className={'leave-status-badge '+r.status}>{r.status}</span></td></tr>)}</tbody></table></div>}</div>
+          <div className="lh-history"><h4>Requests</h4>{!balanceEmployeeId ? <p>Select an employee.</p> : loading ? <p>Loading requests…</p> : error ? <p role="alert">{error}</p> : !history.length ? <p>No requests for this year.</p> : <div className="leave-balance-table-wrap"><table className="leave-balance-table"><thead><tr><th>Leave type</th><th>Date</th><th>Status</th></tr></thead><tbody>{history.map(r=><tr key={r.id} {...reads.passive(r)}><td>{leaveLabels[r.leave_type]}</td><td>{displayDate(r.start_date)}{r.start_date!==r.end_date?' – '+displayDate(r.end_date):''}</td><td><span className={'leave-status-badge '+r.status}>{r.status}</span></td></tr>)}</tbody></table></div>}</div>
         </section>;
       })()}
     </section>

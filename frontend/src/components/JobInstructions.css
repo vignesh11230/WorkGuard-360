@@ -1,0 +1,43 @@
+.wgji-trigger{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;white-space:nowrap;padding:7px 11px!important;border:1px solid #c8d8ee!important;background:#eef5ff!important;color:#174b9c!important;border-radius:8px!important;font:inherit;font-size:12px!important;font-weight:600;cursor:pointer;width:auto!important;min-width:0!important;height:auto!important}
+.wgji-trigger:disabled{opacity:.55;cursor:not-allowed}
+.wgji-trigger.wgji-unread{font-weight:800;background:#deecff!important}
+.wgji-count{font-size:10px;font-weight:700;background:#245ddb;color:#fff;border-radius:12px;padding:2px 6px}
+.wgji-backdrop{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.54);font-family:inherit}
+.wgji-dialog{width:min(720px,100%);max-height:92vh;background:#fff;color:#17253d;display:flex;flex-direction:column;border:1px solid #dce3ed;border-radius:16px;box-shadow:0 24px 80px #0f172a42;overflow:hidden;outline:none}
+.wgji-header{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 22px;border-bottom:1px solid #dce3ed;background:#f7f9fc}
+.wgji-header h2{font-size:21px;line-height:1.2;margin:0 0 6px;color:#17253d}
+.wgji-header p{margin:3px 0;color:#56667d;font-size:13px}
+.wgji-body{overflow-y:auto;min-height:0;padding:18px 22px}
+.wgji-dialog h3{font-size:16px;margin:0 0 10px;color:#192b47}
+.wgji-dialog button{font:inherit;cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#243b5a;border-radius:7px;padding:8px 12px;font-size:13px;font-weight:600}
+.wgji-dialog button:disabled{opacity:.55;cursor:not-allowed}
+.wgji-dialog .wgji-close{font-size:23px;line-height:1;padding:5px 10px}
+.wgji-dialog .wgji-primary{color:white;background:#1757c6;border-color:#1757c6}
+.wgji-compose{border:1px solid #dce4f1;border-radius:10px;background:#f9fbff;padding:14px;display:grid;gap:11px;margin-bottom:19px}
+.wgji-compose h3{margin:0}
+.wgji-label{display:grid;gap:6px;color:#35465d;font-size:13px;font-weight:600}
+.wgji-label select,.wgji-label textarea,.wgji-label input{font:inherit;padding:9px 10px;border:1px solid #c7d2e2;border-radius:7px;background:#fff;color:#17253d;min-width:0;width:100%;box-sizing:border-box}
+.wgji-label textarea{resize:vertical;min-height:90px;font-weight:400}
+.wgji-hint{font-size:12px;line-height:1.45;color:#65758b;margin:4px 0}
+.wgji-history-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.wgji-history-head h3{margin:0}
+.wgji-item{border:1px solid #dce4ed;border-radius:9px;margin-bottom:8px;background:#fff;overflow:hidden}
+.wgji-item-unread{border-color:#b8d4ff;background:#f1f7ff}
+.wgji-dialog .wgji-item-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:100%;border:none;border-radius:0;background:transparent;text-align:left;padding:13px;font-weight:400}
+.wgji-item-head div{min-width:0;flex:1;display:grid;gap:4px}
+.wgji-item-title{font-weight:600;color:#17253d}
+.wgji-item-unread .wgji-item-title,.wgji-item-unread .wgji-preview{font-weight:800}
+.wgji-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3c4e66}
+.wgji-item-head small{font-size:11px;color:#6b7b91}
+.wgji-status{font-size:11px;font-weight:600;background:#edf2f8;color:#415b7b;padding:4px 8px;border-radius:100px;text-align:center;max-width:145px}
+.wgji-ack{background:#e1edff;color:#174b9c}
+.wgji-done{background:#def5e8;color:#17673d}
+.wgji-item-body{border-top:1px solid #e0e7f0;padding:13px}
+.wgji-message{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5;margin:0 0 12px}
+.wgji-timestamps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:10px 0 13px}
+.wgji-timestamps dt{font-size:11px;color:#687890}
+.wgji-timestamps dd{font-size:12px;margin:3px 0 0;overflow-wrap:anywhere}
+.wgji-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.wgji-error,.wgji-notice{margin:0 0 14px;border-radius:7px;padding:10px;font-size:13px;background:#fff0f0;color:#a32727}
+.wgji-notice{background:#e9f6ee;color:#215e40}
+@media(max-width:600px){.wgji-backdrop{padding:8px}.wgji-header,.wgji-body{padding:13px}.wgji-item-head{gap:6px}.wgji-timestamps{grid-template-columns:1fr}.wgji-trigger{white-space:normal}}

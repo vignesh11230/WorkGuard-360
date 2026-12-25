@@ -1,3 +1,6 @@
+import ActivityDecisionBadge from "./ActivityDecisionBadge";
+import JobInstructions from "./JobInstructions";
+import { useReadIndex } from "../utils/readUnread";
 import {
   Download, Pencil, Trash2,
   X,
@@ -51,18 +54,22 @@ type Sample = {
 };
 
 type SampleProcessRequirement = { id: string; label: string; detail?: string };
+type SampleEvent = {
+  id: string;
+  action: string;
+  note: string;
+  actor: string;
+  created_at: string;
+  sample_revision?: number;
+};
 type Detail = {
   sample: Sample;
   checks: Record<string, boolean> | null;
   process_requirements?: SampleProcessRequirement[];
   process_confirmation?: { actor: string; created_at: string } | null;
-  events: {
-    id: string;
-    action: string;
-    note: string;
-    actor: string;
-    created_at: string;
-  }[];
+  events: SampleEvent[];
+  // Display-only timeline includes authorized decisions from earlier sample revisions.
+  history_events?: SampleEvent[];
   files: {
     id: string;
     file_type: string;
@@ -164,6 +171,7 @@ export default function DigitalSampleStudio({
   const admin = user.role === 'admin';
 
   const [rows, R] = useState<Sample[]>([]);
+  const reads=useReadIndex("samples",rows);
   const [selected, S] = useState('');
   const [groupKey, setGroupKey] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -214,7 +222,7 @@ export default function DigitalSampleStudio({
       .then(x => {
         if (live) {
           R(x);
-          if(notificationSampleId){const match=x.find(s=>String(s.id)===notificationSampleId);if(match) S(match.id);else E('This sample is no longer available to your account.');onNotificationConsumed?.();}else S(old => x.some(s => s.id === old) ? old : '');
+          if(notificationSampleId){const match=x.find(s=>String(s.id)===notificationSampleId);if(match){reads.markRead(match);S(match.id);}else E('This sample is no longer available to your account.');onNotificationConsumed?.();}else S(old => x.some(s => s.id === old) ? old : '');
         }
       })
       .catch(e => {
@@ -305,6 +313,7 @@ export default function DigitalSampleStudio({
   };
 
   const s = detail?.sample;
+  const historyEvents = detail?.history_events ?? detail?.events ?? [];
   const processRequirementsAvailable=Array.isArray(detail?.process_requirements);
   const processRequirements=processRequirementsAvailable?(detail?.process_requirements??[]):[];
   const confirmedProcessCount=processRequirements.filter(step=>processChecks.includes(step.id)).length;
@@ -601,7 +610,7 @@ export default function DigitalSampleStudio({
                       if(items.some(x=>!x.physical_product_name||!Number.isSafeInteger(x.requested_quantity)||x.requested_quantity<1||!x.material_details||!x.target_date)) throw new Error('Complete all product specifications before saving.');
                       await api('/physical-sample-batch',{product_id:plan.product_id,items});
                     } else await api('/sample-batch',{items:[item]});
-                  } else await api(
+                  } else { const result=await api<{instruction_notified?:boolean}>(
                     editing ? `/samples/${editing.id}` : `/${plan.product_id}/samples`,
                     {
                       ...plan,
@@ -613,6 +622,8 @@ export default function DigitalSampleStudio({
                       ), status: editing?.status || "planning"
                     }, editing ? "PATCH" : "POST"
                   );
+                    if(result.instruction_notified===false)E("Plan saved. Instruction recorded, but the assigned employee has no active login for notification.");
+                  }
 
                   closePlan();
                 });
@@ -805,7 +816,7 @@ export default function DigitalSampleStudio({
                   >
                     {busy
                       ? 'Saving...'
-                      : editing ? 'Save changes' : 'Create sample plan'} 
+                      : editing ? 'Save changes & notify' : 'Create sample plan'} 
                   </button>
                 </div>
               </div>
@@ -910,8 +921,8 @@ export default function DigitalSampleStudio({
               const combined = members.length > 1;
               const stages = Array.from(new Set(members.map(x => displayStage(x.status))));
               const revisions = Array.from(new Set(members.map(x => `S${x.sample_revision}`)));
-              const open = () => { if (!busy) { E(''); if (combined) { S(''); setGroupKey(key); } else S(r.id); } };
-              return <tr key={key} tabIndex={0} className={members.some(x=>x.id===selected) || groupKey===key ? 'chosen' : ''} onClick={open} onKeyDown={e=>{if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){e.preventDefault();open();}}}>
+              const open = () => { if (!busy) { E(''); if (combined) { S(''); setGroupKey(key); } else {reads.markRead(r);S(r.id);} } };
+              return <tr key={key} {...reads.groupAttrs(members)} tabIndex={0} className={members.some(x=>x.id===selected) || groupKey===key ? 'chosen' : ''} onClick={open} onKeyDown={e=>{if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){e.preventDefault();open();}}}>
                 <td><strong>{members.map(x=>x.product).join(' / ')}</strong></td>
                 <td>{r.customer}</td><td>A{r.artwork_revision}</td><td>{revisions.join(' / ')}</td>
                 <td>{members.reduce((n,x)=>n+Number(x.prepared_quantity||0),0)} / {members.reduce((n,x)=>n+Number(x.requested_quantity||0),0)}</td>
@@ -937,7 +948,7 @@ export default function DigitalSampleStudio({
           <div className="ds-plan-modal" role="dialog" aria-modal="true" aria-label="Sample products" onClick={e=>e.stopPropagation()}>
             <div className="ds-plan-header"><div><h3>Sample products</h3><small>{groupMembers[0]?.customer} · Artwork A{groupMembers[0]?.artwork_revision}</small></div><button type="button" aria-label="Close" disabled={busy} onClick={()=>setGroupKey('')}><X size={20}/></button></div>
             <div style={{padding:16,display:'grid',gap:8,maxHeight:'65vh',overflowY:'auto'}}>
-              {groupMembers.map(r=><div key={r.id} role="button" tabIndex={busy?-1:0} aria-label={`Open sample workspace for ${r.product}`} aria-disabled={busy} onClick={()=>{if(!busy){E('');S(r.id);}}} onKeyDown={e=>{if(e.target===e.currentTarget&&!busy&&(e.key==='Enter'||e.key===' ')){e.preventDefault();E('');S(r.id);}}} style={{display:'flex',alignItems:'center',gap:12,padding:12,border:'1px solid #dbe2ea',borderRadius:8,flexWrap:'wrap',cursor:busy?'default':'pointer'}}>
+              {groupMembers.map(r=><div key={r.id} {...reads.attrs(r)} role="button" tabIndex={busy?-1:0} aria-label={`Open sample workspace for ${r.product}`} aria-disabled={busy} onClick={()=>{if(!busy){reads.markRead(r);E('');S(r.id);}}} onKeyDown={e=>{if(e.target===e.currentTarget&&!busy&&(e.key==='Enter'||e.key===' ')){e.preventDefault();reads.markRead(r);E('');S(r.id);}}} style={{display:'flex',alignItems:'center',gap:12,padding:12,border:'1px solid #dbe2ea',borderRadius:8,flexWrap:'wrap',cursor:busy?'default':'pointer'}}>
                 <div style={{flex:1,minWidth:140}}><strong>{r.product}</strong><div style={{fontSize:12,color:'#64748b'}}>A{r.artwork_revision} / S{r.sample_revision} · {r.prepared_quantity} / {r.requested_quantity} pcs</div></div>
                 <span className="po-record-status" data-stage={displayStage(r.status)}>{label(displayStage(r.status))}</span>
                 <div className="ds-row-actions" onClick={e => e.stopPropagation()}>
@@ -971,6 +982,7 @@ export default function DigitalSampleStudio({
             <header>
               <h3>Sample workspace</h3>
               <div style={{display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto', flexShrink: 0}}>
+              <JobInstructions key={"sample:"+selected} scope="sample" jobId={String(selected)} admin={admin} eager disabled={busy}/>
               {(() => { const r = rows.find(x=>x.id===selected); return <>{admin&&r&&<button type="button" title="Edit sample plan" aria-label="Edit sample" disabled={busy} onClick={() => { E(''); S(''); setGroupKey(''); setEditing(r); setQueued([]);setAnchor('');setPhysicalName('');setPageRef('');setDraftMeta([]); F({product_id:r.product_id,sample_method:r.sample_method,requested_quantity:String(r.requested_quantity),assigned_employee_id:r.assigned_employee_id,quality_employee_id:r.quality_employee_id || '',target_date:String(r.target_date || '').slice(0,10)}); setSpec(readSpec(r)); P(true); }}><Pencil size={20}/></button>}</>; })()}
 
               <button
@@ -1183,7 +1195,7 @@ export default function DigitalSampleStudio({
                               <span><strong>Process confirmation recorded</strong><small>{detail.process_confirmation.actor} · {new Date(detail.process_confirmation.created_at).toLocaleString('en-IN')}</small></span>
                             </div>
                           )}
-                          <button type="button" className="ds-history-trigger" aria-expanded={historyOpen} aria-controls="ds-history-panel" onClick={() => setHistoryOpen(v => !v)}><History size={18}/><span>Activity history <small>{detail.events.length} events</small></span><ChevronRight size={17}/></button>
+                          <button type="button" className="ds-history-trigger" aria-expanded={historyOpen} aria-controls="ds-history-panel" onClick={() => setHistoryOpen(v => !v)}><History size={18}/><span>Activity history <small>{historyEvents.length} events</small></span><ChevronRight size={17}/></button>
                         </section>
                       </>;
                     })()}
@@ -1226,16 +1238,16 @@ export default function DigitalSampleStudio({
           </div>
           {historyOpen && detail && (
             <aside id="ds-history-panel" className="ds-history-panel" aria-label="Activity history" onClick={e => e.stopPropagation()}>
-              <header><div><h3>Activity history</h3><small>{detail.events.length} events · Sample timeline</small></div><button type="button" aria-label="Close activity history" onClick={() => setHistoryOpen(false)}><X size={19}/></button></header>
+              <header><div><h3>Activity history</h3><small>{historyEvents.length} events · Sample timeline</small></div><button type="button" aria-label="Close activity history" onClick={() => setHistoryOpen(false)}><X size={19}/></button></header>
                     <div className="ds-activity-content">
-                      {detail.events.map(e => (
+                      {historyEvents.map(e => (
                         <div className="ds-event" key={e.id}>
-                          <b>{label(e.action)}</b>
+                          <b>{label(e.action)} · <span style={{display:'inline-block',whiteSpace:'nowrap'}}>S{e.sample_revision ?? detail.sample.sample_revision}<ActivityDecisionBadge scope="sample" action={e.action}/></span></b>
                           {e.note && <p>{e.note.replace(/\s*\[\[sample-process-v1:[a-f0-9]{64}\]\]/g,'')}</p>}
                           <small>{e.actor} · {new Date(e.created_at).toLocaleString('en-IN')}</small>
                         </div>
                       ))}
-                      {!detail.events.length && <small>No activity recorded.</small>}
+                      {!historyEvents.length && <small>No activity recorded.</small>}
                     </div>
             </aside>
           )}

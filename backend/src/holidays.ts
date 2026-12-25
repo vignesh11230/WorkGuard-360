@@ -81,7 +81,8 @@ router.get("/", async (req, res) => {
             `SELECT
                id,
                TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date,
-               holiday_name
+               holiday_name, xmin::text AS wg_read_version,
+               EXISTS (SELECT 1 FROM public.wg_read_legacy_versions b WHERE b.scope='holiday' AND b.record_key=company_holidays.id::text AND b.version=company_holidays.xmin::text) AS wg_read_legacy
              FROM public.company_holidays
              WHERE holiday_date >= $1::date
                AND holiday_date < ($1::date + INTERVAL '1 month')
@@ -92,7 +93,8 @@ router.get("/", async (req, res) => {
             `SELECT
                id,
                TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date,
-               holiday_name
+               holiday_name, xmin::text AS wg_read_version,
+               EXISTS (SELECT 1 FROM public.wg_read_legacy_versions b WHERE b.scope='holiday' AND b.record_key=company_holidays.id::text AND b.version=company_holidays.xmin::text) AS wg_read_legacy
              FROM public.company_holidays
              ORDER BY holiday_date`
           );

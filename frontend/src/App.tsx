@@ -108,6 +108,7 @@ function App() {
     () => getSavedUser<LoggedInUser>()
   );
 
+  const [regularizationTarget, setRegularizationTarget] = useState<{version:number; message:string} | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -799,7 +800,7 @@ fiveS: {
       <main className="wg-main">
         <div className="wg-topbar wg-topbar-crystal">
           <div className="wg-topbar-left">
-            <NotificationCenter key={token} onOpenPreOrder={target => {setPreOrderTarget(target); setPreOrderVersion(v=>v+1); setActivePage("pre-order"); setNavQuery(""); setClosedGroups(groups=>groups.filter(g=>g!=="")); setShowForm(false); setError(""); setSuccess("");}} onOpenProduction={(notice) => { setJobTarget(previous => ({orderId: notice.order_id, taskId: notice.task_id, taken: notice.notification_type === "job_taken", version: (previous?.version ?? 0) + 1})); setActivePage(isAdmin ? "production" : "my-production"); setProductionExpanded(true); setNavQuery(""); setShowForm(false); setError(""); setSuccess(""); }} />
+            <NotificationCenter key={token} accountId={user.id} role={user.role} onOpenWorkspace={(page, notice) => { setJobTarget(null); setActivePage(page); setNavQuery(""); setShowForm(false); setError(""); setSuccess(""); if (page === "attendance") setRegularizationTarget(previous => ({ version: (previous?.version ?? 0) + 1, message: notice.message })); }} onOpenPreOrder={target => {setPreOrderTarget(target); setPreOrderVersion(v=>v+1); setActivePage("pre-order"); setNavQuery(""); setClosedGroups(groups=>groups.filter(g=>g!=="")); setShowForm(false); setError(""); setSuccess("");}} onOpenProduction={(notice) => { setJobTarget(previous => ({orderId: notice.order_id, taskId: notice.task_id, taken: notice.notification_type === "job_taken", version: (previous?.version ?? 0) + 1})); setActivePage(isAdmin ? "production" : "my-production"); setProductionExpanded(true); setNavQuery(""); setShowForm(false); setError(""); setSuccess(""); }} />
           </div>
         </div>
 
@@ -836,7 +837,7 @@ fiveS: {
 
           {activePage === "daily-report" && <section className="wg-module-page">{isAdmin ? <DailyReportWorkspace key={user.username} admin={isAdmin} /> : <button type="button" onClick={()=>setActivePage("fiveS")}>Open My Jobs</button>}</section>}
           {["attendance", "leave"].includes(activePage) && <section className="wg-module-page">
-            {activePage === "attendance" ? <AttendanceCalendar employees={employees} user={user} /> : <LeaveManagement employees={employees} user={user} />}
+            {activePage === "attendance" ? <AttendanceCalendar employees={employees} user={user} regularizationTarget={regularizationTarget} onRegularizationTargetHandled={() => setRegularizationTarget(null)} /> : <LeaveManagement employees={employees} user={user} />}
           </section>}
  {activePage === "pre-order" && (
    <section className="wg-module-page">

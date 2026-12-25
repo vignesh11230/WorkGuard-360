@@ -1,0 +1,34 @@
+/* Change record typography only. Workflow badges and controls retain styling. */
+[data-wg-read-state="unread"] { --wg-record-weight: 700; }
+[data-wg-read-state="read"] { --wg-record-weight: 400; }
+[data-wg-read-state="unknown"] { --wg-record-weight: 400; }
+[data-wg-read-state] :is(strong,b,h3,h4,.wg-read-title) {
+  font-weight: var(--wg-record-weight) !important;
+}
+tr[data-wg-read-state] > td:not(:last-child),
+[data-wg-read-state].pi-register-row > span:not(.pi-status),
+[data-wg-read-state].po-v2-job,
+[data-wg-read-state].wg-read-text {
+  font-weight: var(--wg-record-weight) !important;
+}
+[data-wg-read-state="unread"] :is(.pi-register-identity, .eps-job, .wgh-list-info) { font-weight: 700; }
+[data-wg-read-state][tabindex="0"]:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.wg-read-task-title {
+  appearance: none; background: transparent; border: 0; color: inherit;
+  padding: 0; font: inherit; text-align: left; cursor: pointer;
+}
+button.wg-read-task-title:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+[data-wg-read-state].dr-line > span,
+[data-wg-read-state].leave-request-item .pto-request-row > span:not(.leave-status-badge) {
+  font-weight: var(--wg-record-weight) !important;
+}
+[data-wg-read-state] > .pto-request-row > div > strong,
+[data-wg-read-state] .oc-heading h4,
+[data-wg-read-state] .s5-info h3,
+[data-wg-read-state] .pi-register-identity strong,
+[data-wg-read-state] .wg-directory-identity strong {
+  font-weight: var(--wg-record-weight) !important;
+}
+[data-wg-read-state] :is(.pi-status,.po-record-status,.leave-status-badge,.wg-ua-status,.regularization-status,.wgh-status,.edr-status) {
+  font-weight: 600 !important;
+}

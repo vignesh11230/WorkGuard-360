@@ -1,5 +1,7 @@
 
 import fiveSRouter from "./fiveS";
+import readReceiptsRouter from "./readReceipts";
+import jobInstructionsRouter from "./jobInstructions";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -39,6 +41,8 @@ app.use("/api/auth", authRouter);
 
 // Notifications API
 app.use("/api/notifications", notificationsRouter);
+app.use("/api/read-receipts", readReceiptsRouter);
+app.use("/api/job-instructions", jobInstructionsRouter);
 
 // 5S Policy Management
 app.use("/api/5s", fiveSRouter);

@@ -1,3 +1,4 @@
+import { useReadIndex } from "../utils/readUnread";
 import type { LoggedInUser } from "./Login";
 import LeaveManagement from "./LeaveManagement";
 import "./AttendanceCommand.css";
@@ -127,6 +128,8 @@ function formatWorkedDuration(
 interface AttendanceCalendarProps {
   employees: Employee[];
   user: LoggedInUser;
+  regularizationTarget?: {version:number; message:string} | null;
+  onRegularizationTargetHandled?: () => void;
 }
 
 const STATUS_LABELS: Record<AttendanceStatus, string> = {
@@ -289,7 +292,7 @@ function getTime(value: string | null): string {
   ).padStart(2, "0")}`;
 }
 
-function AttendanceCalendar({ employees, user }: AttendanceCalendarProps) {
+function AttendanceCalendar({ employees, user, regularizationTarget, onRegularizationTargetHandled }: AttendanceCalendarProps) {
   const isAdmin = user.role === "admin";
   const [ptoOpen, setPtoOpen] = useState(false);
   useEffect(() => { if (!ptoOpen) return; const close = (e: KeyboardEvent) => { if (e.key === "Escape") setPtoOpen(false); }; window.addEventListener("keydown", close); return () => window.removeEventListener("keydown", close); }, [ptoOpen]);
@@ -297,6 +300,7 @@ function AttendanceCalendar({ employees, user }: AttendanceCalendarProps) {
   const [selectedEmployee, setSelectedEmployee] = useState("");
   const [holidays, setHolidays] = useState<CompanyHoliday[]>([]);
   const [regularizations, setRegularizations] = useState<RegularizationRequest[]>([]);
+  const regularizationReads=useReadIndex("regularization",regularizations);
   const [regularizationReason, setRegularizationReason] = useState('');
   const [regularizationModal, setRegularizationModal] = useState<'form' | 'info' | 'admin' | null>(null);
   const [regularizationInfo, setRegularizationInfo] = useState('');
@@ -342,9 +346,28 @@ function AttendanceCalendar({ employees, user }: AttendanceCalendarProps) {
     localDateString(new Date())
   );
 
+  useEffect(() => {
+    if (!regularizationTarget) return;
+    setRegularizationError("");
+    if (isAdmin) {
+      setRegularizationModal("admin");
+    } else {
+      const date = regularizationTarget.message.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
+      if (date && !Number.isNaN(Date.parse(date))) {
+        setSelectedDate(date);
+        setMonthDate(new Date(date + "T12:00:00"));
+      }
+      setRegularizationInfo(regularizationTarget.message);
+      setRegularizationModal("info");
+    }
+    onRegularizationTargetHandled?.();
+  }, [regularizationTarget, isAdmin, onRegularizationTargetHandled]);
+
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const attendanceReads=useReadIndex("attendance",records);
   const [drafts, setDrafts] = useState<Record<string, AttendanceDraft>>({});
   const [breakRecords, setBreakRecords] = useState<AttendanceBreak[]>([]);
+  const breakReads=useReadIndex("attendance-break",breakRecords);
   const [breakLoading, setBreakLoading] = useState(false);
   const [breakActionLoading, setBreakActionLoading] = useState("");
 
@@ -1781,7 +1804,7 @@ useEffect(() => {
                 {regularizations.length === 0 && <p>No regularization requests yet.</p>}
                 <div className="regularization-modal-request-list">
                   {regularizations.map(item => (
-                    <div className="regularization-item" key={item.id}>
+                    <div className="regularization-item" key={item.id} {...regularizationReads.passive(item)}>
                       <div>
                         <strong>{String(item.attendance_date).slice(0, 10)}</strong> · {item.first_name} {item.last_name ?? ''} ({item.employee_code})
                         <span className={`regularization-status ${item.status}`}>{item.status}</span>
@@ -2203,7 +2226,7 @@ useEffect(() => {
                       return total + Math.floor((end - start) / 60000);
                     }, 0);
                     return (
-                      <tr key={record.id}>
+                      <tr key={record.id} {...attendanceReads.passive(record)}>
                         <td>
                           <strong>{`${record.first_name} ${record.last_name ?? ""}`.trim()}</strong>
                           <small>{record.employee_code}</small>
@@ -2259,7 +2282,7 @@ useEffect(() => {
                 </thead>
                 <tbody>
                   {breakRecords.map((item) => (
-                    <tr key={item.id}>
+                    <tr key={item.id} {...breakReads.passive(item)}>
                       <td>
                         <strong>{`${item.first_name ?? ""} ${item.last_name ?? ""}`.trim()}</strong>
                         <small>{item.employee_code ?? ""}</small>

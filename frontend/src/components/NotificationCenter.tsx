@@ -10,24 +10,13 @@ import {
 
 import { authHeaders } from "../utils/auth";
 import "./NotificationCenter.css";
+import { useImportantNotifications, alertWorkspace, type ImportantNotice } from "./ImportantNotifications";
 
 // =====================================================
 // TYPES
 // =====================================================
 
-type Notice = {
-  id: string;
-  title: string;
-  message: string;
-  notification_type: string;
-  is_read: boolean;
-  created_at: string;
-  source: "general" | "production";
-  priority: string;
-  task_id: string | null;
-  order_id: string | null;
-  live_status?: string | null;
-};
+type Notice = ImportantNotice;
 
 type Filter =
   | "All"
@@ -352,8 +341,11 @@ function getActionLabel(n: Notice) {
 // =====================================================
 
 export default function NotificationCenter({
-  onOpenProduction, onOpenPreOrder,
+  accountId, role, onOpenProduction, onOpenPreOrder, onOpenWorkspace,
 }: {
+  accountId: string;
+  role: "admin" | "employee";
+  onOpenWorkspace: (page: "attendance" | "holidays", notice: Notice) => void;
   onOpenProduction: (notice: Notice) => void;
   onOpenPreOrder: (target: {kind: "artwork" | "sample"; id: string} | null) => void;
 }) {
@@ -366,6 +358,7 @@ export default function NotificationCenter({
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [serverTime, setServerTime] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
   const [expanded, setExpanded] = useState<string[]>([]);
@@ -477,6 +470,7 @@ export default function NotificationCenter({
       if (version !== request.current) return;
 
       setItems(data.notifications ?? []);
+      setServerTime(typeof data.server_time === "string" ? data.server_time : "");
       setCount(total.unreadCount ?? 0);
       setError("");
       setLoaded(true);
@@ -686,6 +680,11 @@ export default function NotificationCenter({
   function navigateToJob(n: Notice) {
     setOpen(false);
 
+    const workspace = alertWorkspace(n);
+    if (workspace) {
+      onOpenWorkspace(workspace, n);
+      return;
+    }
     if (isPreOrder(n)) {
       const match = n.message.match(/\s\[preorder:(artwork|sample):(\d{1,18})\]$/);
       onOpenPreOrder(match ? {kind: match[1] === "sample" ? "sample" : "artwork", id: match[2]} : null);
@@ -703,12 +702,21 @@ export default function NotificationCenter({
     );
   }
 
+  const importantAlerts = useImportantNotifications({
+    accountId, role, notices: items, loaded, serverTime,
+    openNotice: n => {
+      navigateToJob(n);
+      if (!n.is_read) void markRead(n.id);
+    },
+  });
+
   // =====================================================
   // INTERFACE
   // =====================================================
 
   return (
     <div className="wgn-center" ref={root}>
+      {importantAlerts.popup}
       <button
         ref={bell}
         type="button"
@@ -798,6 +806,8 @@ export default function NotificationCenter({
               <Icon name="close" />
             </button>
           </div>
+
+          {importantAlerts.setting}
 
           {/* SUMMARY */}
 
@@ -1176,7 +1186,7 @@ export default function NotificationCenter({
                             {/* ACTIONS */}
 
                             <div className="wgn-actions">
-                              {(n.source === "production" || isPreOrder(n)) && (
+                              {(n.source === "production" || isPreOrder(n) || alertWorkspace(n)) && (
                                 <button
                                   type="button"
                                   className="wgn-primary-action"
@@ -1184,7 +1194,7 @@ export default function NotificationCenter({
                                     navigateToJob(n)
                                   }
                                 >
-                                  {isPreOrder(n) ? "Open pre-order" : getActionLabel(n)}
+                                  {isPreOrder(n) ? "Open pre-order" : alertWorkspace(n) === "attendance" ? "Open regularization" : alertWorkspace(n) === "holidays" ? "Open announcements" : getActionLabel(n)}
 
                                   <Icon
                                     name="arrow"

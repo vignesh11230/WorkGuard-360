@@ -1,0 +1,67 @@
+/* Global, non-blocking important notification — independent of workspace layout. */
+.wg-pulse-host {
+  position: fixed;
+  z-index: 2147483000;
+  bottom: 24px;
+  right: 24px;
+  width: min(410px, calc(100vw - 32px));
+  pointer-events: none;
+  font-family: inherit;
+}
+.wg-pulse-card {
+  --wg-pulse-color: #2563eb;
+  pointer-events: auto;
+  position: relative;
+  border: 2px solid var(--wg-pulse-color);
+  border-radius: 18px;
+  background: #fff;
+  color: #17273c;
+  padding: 15px 17px 14px;
+  box-sizing: border-box;
+  isolation: isolate;
+  animation: wg-pulse-enter .28s cubic-bezier(.2,.8,.2,1) both,
+             wg-pulse-glow 1.65s ease-in-out infinite;
+  overflow: hidden;
+}
+@keyframes wg-pulse-enter {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes wg-pulse-glow {
+  0%, 100% { box-shadow: 0 14px 30px #0f172a20, 0 0 0 2px color-mix(in srgb,var(--wg-pulse-color) 15%,transparent), 0 0 7px color-mix(in srgb,var(--wg-pulse-color) 26%,transparent); }
+  50% { box-shadow: 0 14px 30px #0f172a20, 0 0 0 5px color-mix(in srgb,var(--wg-pulse-color) 28%,transparent), 0 0 25px color-mix(in srgb,var(--wg-pulse-color) 48%,transparent); }
+}
+.wg-pulse-top, .wg-pulse-brand, .wg-pulse-actions { display: flex; align-items: center; gap: 8px; }
+.wg-pulse-top { padding-bottom: 12px; border-bottom: 1px solid #edf0f5; }
+.wg-pulse-brand { font-size: 12px; font-weight: 750; color: #41536b; }
+.wg-pulse-brand-mark { width: 21px; height: 21px; border-radius: 7px; display: grid; place-items: center; background: #153d9e; color: #fff; font-weight: 800; font-size: 11px; }
+.wg-pulse-time { font-size: 11px; color: #718096; margin-left: auto; white-space: nowrap; }
+.wg-pulse-close { background: #f2f5f9; border: 0; color: #54647b; border-radius: 7px; width: 26px; height: 26px; font-size: 20px; line-height: 1; cursor: pointer; }
+.wg-pulse-close:hover { background: #e4e9f0; color: #17273c; }
+.wg-pulse-content { display: flex; align-items: flex-start; gap: 12px; padding: 16px 0; }
+.wg-pulse-icon { flex: 0 0 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; color: var(--wg-pulse-color); background: color-mix(in srgb,var(--wg-pulse-color) 10%,white); border: 1px solid color-mix(in srgb,var(--wg-pulse-color) 24%,white); }
+.wg-pulse-icon svg { width: 25px; height: 25px; }
+.wg-pulse-details { min-width: 0; flex: 1; }
+.wg-pulse-category { color: var(--wg-pulse-color); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .65px; margin: 0 0 5px; }
+.wg-pulse-details h3 { font-size: 16px; line-height: 1.35; margin: 0 0 6px; font-weight: 750; overflow-wrap: anywhere; }
+.wg-pulse-details p { font-size: 12px; line-height: 1.5; color: #56647a; margin: 0; max-height: 90px; overflow: auto; overflow-wrap: anywhere; }
+.wg-pulse-actions { gap: 8px; margin-bottom: 4px; }
+.wg-pulse-actions button { cursor: pointer; border-radius: 8px; font-size: 12px; font-weight: 700; min-height: 34px; padding: 7px 12px; }
+.wg-pulse-open { background: var(--wg-pulse-color); color: #fff; border: 1px solid var(--wg-pulse-color); flex: 1; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.wg-pulse-open:hover { filter: brightness(.92); }
+.wg-pulse-later { border: 1px solid #dce2eb; color: #485b72; background: #fff; }
+.wg-pulse-later:hover { background: #f3f6fa; }
+.wg-pulse-queued { font-size: 11px; color: #68778a; white-space: nowrap; }
+.wg-pulse-progress { height: 3px; position: absolute; bottom: 0; left: 0; width: 100%; background: color-mix(in srgb,var(--wg-pulse-color) 11%,white); }
+.wg-pulse-progress > div { height: 100%; width: 100%; background: var(--wg-pulse-color); transform-origin: left; animation: wg-pulse-countdown 10s linear forwards; }
+@keyframes wg-pulse-countdown { to { transform: scaleX(0); } }
+.wg-pulse-settings { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-bottom: 1px solid #e5ebf3; background: #f7f9fc; color: #21354e; flex-wrap: wrap; }
+.wg-pulse-settings-copy { flex: 1 1 140px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wg-pulse-settings-copy strong { font-size: 12px; }
+.wg-pulse-settings-copy span { font-size: 10px; color: #68798c; }
+.wg-pulse-setting-button { font: inherit; font-size: 11px; font-weight: 650; background: #fff; color: #465a73; border: 1px solid #d6deeb; border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+.wg-pulse-setting-button[aria-pressed="true"] { color: #174ca4; border-color: #98b8ee; background: #eaf2ff; }
+.wg-pulse-setting-button:disabled { opacity: .65; cursor: not-allowed; }
+.wg-pulse-card button:focus-visible, .wg-pulse-setting-button:focus-visible { outline: 2px solid #17273c; outline-offset: 2px; }
+@media (max-width: 540px) { .wg-pulse-host { right: 16px; bottom: 16px; } .wg-pulse-card { padding: 12px; } }
+@media (prefers-reduced-motion: reduce) { .wg-pulse-card { animation: none; box-shadow: 0 10px 30px #0f172a20, 0 0 0 3px color-mix(in srgb,var(--wg-pulse-color) 19%,transparent); } .wg-pulse-progress > div { animation: none; } }

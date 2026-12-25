@@ -259,8 +259,8 @@ async function logEvent(
   } else if (action === 'instructions_updated' || action === 'instructions_removed') {
     if (task.assigned_employee_id || task.status === 'ready') await notifyJob(client, taskId, task.assigned_employee_id ? 'assigned' : 'queue', 'instructions_updated', 'Job instructions changed', 'Open My Production to view current instructions.', key);
   } else if (action === 'task_submitted') {
-    await notifyJob(client, taskId, 'admins', 'job_submitted', 'Job submitted', 'An operation was submitted for completion.', key);
     if(task.status==='awaiting_approval'&&task.approver_user_id) await notifyJob(client,taskId,'approver','job_submitted','Approval required','Review this operation.',key);
+    await notifyJob(client, taskId, 'admins', 'job_submitted', 'Job submitted', 'An operation was submitted for completion.', key);
   } else if (action === 'task_approved' || action === 'task_rejected') {
     await notifyJob(client, taskId, 'assigned', action, 'Job review updated', action === 'task_approved' ? 'Your job was approved.' : 'Corrections are required.', key);
   }
@@ -744,6 +744,7 @@ router.get("/orders", requireRole("admin"), async (req, res) => {
     const result = await pool.query(
       `SELECT
          o.*,
+         (SELECT MAX(pt.updated_at) FROM public.production_order_tasks pt WHERE pt.order_id=o.id) AS read_changed_at,
          TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
          TO_CHAR(o.delivery_date, 'YYYY-MM-DD') AS delivery_date,
          (SELECT concat_ws(' ', e.first_name, e.last_name) FROM public.employees e WHERE e.id=o.owner_employee_id) AS owner_name,
@@ -751,6 +752,9 @@ router.get("/orders", requireRole("admin"), async (req, res) => {
          (SELECT COALESCE(jsonb_agg(to_jsonb(d) ORDER BY d.design_number), '[]'::jsonb) FROM (
            SELECT pd.id, pd.design_number, pd.design_name, pd.quantity, pd.print_method,
              TO_CHAR(pd.delivery_date, 'YYYY-MM-DD') AS delivery_date,
+             pd.xmin::text AS wg_read_version,
+             EXISTS (SELECT 1 FROM public.wg_read_legacy_versions b WHERE b.scope='production-product' AND b.record_key=pd.id::text AND b.version=pd.xmin::text) AS wg_read_legacy,
+             (SELECT MAX(pt.updated_at) FROM public.production_order_tasks pt WHERE pt.design_id=pd.id) AS read_changed_at,
              (SELECT COUNT(*)::int FROM public.production_order_tasks pt WHERE pt.design_id=pd.id) AS total_tasks,
              (SELECT COUNT(*)::int FROM public.production_order_tasks pt WHERE pt.design_id=pd.id AND pt.status IN ('completed','skipped')) AS completed_tasks
            FROM public.production_designs pd WHERE pd.order_id=o.id
@@ -1576,7 +1580,7 @@ router.get("/orders/:id", requireRole("admin"), async (req, res) => {
          WHERE order_id = $1`,
         [orderId]
       ),
-     pool.query(`SELECT pd.*, (SELECT COUNT(*)::int FROM public.production_order_tasks t WHERE t.design_id=pd.id) AS total_tasks, (SELECT COUNT(*)::int FROM public.production_order_tasks t WHERE t.design_id=pd.id AND t.status IN ('completed','skipped')) AS completed_tasks FROM public.production_designs pd WHERE pd.order_id=$1 ORDER BY pd.design_number`, [orderId]),
+     pool.query(`SELECT pd.*, pd.xmin::text AS wg_read_version, EXISTS (SELECT 1 FROM public.wg_read_legacy_versions b WHERE b.scope='production-product' AND b.record_key=pd.id::text AND b.version=pd.xmin::text) AS wg_read_legacy, (SELECT MAX(pt.updated_at) FROM public.production_order_tasks pt WHERE pt.design_id=pd.id) AS read_changed_at, (SELECT COUNT(*)::int FROM public.production_order_tasks t WHERE t.design_id=pd.id) AS total_tasks, (SELECT COUNT(*)::int FROM public.production_order_tasks t WHERE t.design_id=pd.id AND t.status IN ('completed','skipped')) AS completed_tasks FROM public.production_designs pd WHERE pd.order_id=$1 ORDER BY pd.design_number`, [orderId]),
     ]);
 
     return res.json({
